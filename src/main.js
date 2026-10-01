@@ -5,6 +5,7 @@ import { createBreakoutGame } from './breakoutGame.js';
 import { createBridgeGame } from './bridgeGame.js';
 import { createDotsGame } from './dotsGame.js';
 import { createGuessNumberGame } from './guessNumberGame.js';
+import { createGuandanGame } from './guandanGame.js';
 import { createIdiomGame } from './idiomGame.js';
 import { createKlotskiGame } from './klotskiGame.js';
 import { createLinkGame } from './linkGame.js';
@@ -308,6 +309,17 @@ const games = [
     keywords: ['蛇梯棋', '梯子', '赛跑', '骰子'],
     summary: '掷骰爬梯避蛇，抢先精确抵达第 100 格。',
     mount: createSnakesLaddersGame,
+    isNew: true
+  },
+  {
+    id: 'guandan',
+    name: '掼蛋',
+    icon: '🃏',
+    tag: '卡牌',
+    category: '纸牌桌游',
+    keywords: ['掼蛋', '逢人配', '升级', '2v2', '江苏'],
+    summary: '江苏规则人机 2v2，逢人配变牌、进贡升级、能压必须压。',
+    mount: createGuandanGame,
     isNew: true
   },
   {

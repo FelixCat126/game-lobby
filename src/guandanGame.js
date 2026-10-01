@@ -4,10 +4,10 @@
  */
 
 import { createMatch, deal, settleRound, applyTribute, applyReturn } from './guandan/match.js';
-import { playCards, passTurn, legalPlays, SEAT_NAMES, TEAM_NAMES, teamOf, isTeammate } from './guandan/table.js';
+import { playCards, passTurn, legalPlays, SEAT_NAMES, TEAM_NAMES, teamOf, isTeammate, tableResult } from './guandan/table.js';
 import { decide } from './guandan/ai.js';
 import { sortHand, enumerateMoves } from './guandan/moves.js';
-import { isWildcard, RANK_LABELS, SUIT_BY_KEY } from './guandan/cards.js';
+import { isWildcard, RANK_LABELS, SUIT_BY_KEY, cardLabel } from './guandan/cards.js';
 
 const AI_DELAY_MS = 720;
 
@@ -114,13 +114,16 @@ export function createGuandanGame(root) {
   let table = null;
   let selected = new Set(); // 选中的牌 id
   let busy = false;
+  let pendingSettle = null; // { result, settle } 待处理的局结算
 
   function log(text) {
     logEl.textContent = text;
   }
 
   function opponentsRemaining(seat) {
-    return [0, 1, 2, 3].filter((s) => !isTeammate(seat, s) && s !== seat).map((s) => table.hands[s].length);
+    // 返回两个对手的剩余牌数（用于 AI 报牌判断）
+    const opponents = [0, 1, 2, 3].filter((s) => s !== seat && !isTeammate(seat, s));
+    return opponents.map((s) => table.hands[s].length);
   }
 
   function render() {
@@ -170,8 +173,71 @@ export function createGuandanGame(root) {
     document.body.dataset.status = table.finishedSeats.length >= 3 ? 'gameover' : 'running';
   }
 
+  /** 局结束：结算并提示进贡/升级，然后开新局 */
+  function settleAndAdvance() {
+    if (!table || table.finishedSeats.length < 3) return;
+    const result = tableResult(table);
+    const settle = settleRound(match, result);
+    pendingSettle = { result, settle };
+
+    const placeNames = ['头游', '二游', '三游', '末游'];
+    const placeText = result.places.map((seat, i) => `${placeNames[i]}${SEAT_NAMES[seat]}`).join(' ');
+    let message = `本局结束：${placeText}。${TEAM_NAMES[result.winnerTeam]} 升 ${result.levelUp} 级`;
+
+    if (settle.champion !== null) {
+      message = `🎉 ${TEAM_NAMES[settle.champion]} 打 A 通关，整场获胜！`;
+    } else if (settle.tribute) {
+      const card = settle.tribute.card;
+      message += `。${SEAT_NAMES[settle.tribute.from]} 向 ${SEAT_NAMES[settle.tribute.to]} 进贡 ${cardLabel(card)}`;
+    } else if (settle.doubleDown) {
+      message += `（双下革命免贡）`;
+    }
+
+    log(message);
+    document.body.dataset.status = 'gameover';
+    render();
+
+    // 延迟开新局，让玩家看到结算
+    window.setTimeout(() => {
+      if (settle.champion !== null) {
+        startMatch();
+        return;
+      }
+      nextRound(settle);
+    }, 2600);
+  }
+
+  function nextRound(settle) {
+    deal(match);
+    table = match.table;
+    selected = new Set();
+
+    // 执行进贡
+    if (settle?.tribute) {
+      const card = applyTribute(match);
+      if (card) {
+        log(`进贡：${SEAT_NAMES[settle.tribute.from]} 把 ${cardLabel(card)} 交给 ${SEAT_NAMES[settle.tribute.to]}`);
+        // 还贡：胜方自动回一张 ≤10 的最小牌
+        const toHand = table.hands[settle.tribute.to];
+        const returnCard = toHand.filter((c) => c.rank <= 10).sort((a, b) => a.rank - b.rank)[0];
+        if (returnCard) {
+          applyReturn(match, returnCard);
+          log(`还贡：${SEAT_NAMES[settle.tribute.to]} 回 ${cardLabel(returnCard)} 给 ${SEAT_NAMES[settle.tribute.from]}`);
+        }
+      }
+    }
+
+    log(`第 ${match.round} 局开始，级数 ${RANK_LABELS[match.levelRank]}。`);
+    render();
+    aiLoop();
+  }
+
   function aiLoop() {
-    if (!table || table.finishedSeats.length >= 3) return;
+    if (!table) return;
+    if (table.finishedSeats.length >= 3) {
+      settleAndAdvance();
+      return;
+    }
     if (table.turn === 0) {
       render();
       return;
@@ -185,7 +251,6 @@ export function createGuandanGame(root) {
       if (decision === 'pass') {
         const result = passTurn(table, seat);
         if (!result.ok) {
-          // AI 判定能压必须压但被自己过掉时，强制出最小压
           const beats = legalPlays(table, seat);
           if (beats.length > 0) {
             playCards(table, seat, beats[0].cards);
@@ -248,6 +313,10 @@ export function createGuandanGame(root) {
       log(`你出完了！第 ${result.place} 名`);
     }
     render();
+    if (table.finishedSeats.length >= 3) {
+      settleAndAdvance();
+      return;
+    }
     aiLoop();
   }
 

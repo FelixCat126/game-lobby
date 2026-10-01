@@ -49,6 +49,11 @@ export function decide(table, seat, opponentsRemaining = [27, 27, 27]) {
   const current = table.current;
   const lastPlay = table.lastPlay;
 
+  const minOpponentRemaining = opponentsRemaining.length > 0
+    ? Math.min(...opponentsRemaining.filter((count) => count > 0), 99)
+    : 99;
+  const opponentThreat = minOpponentRemaining <= 5;
+
   // 残局冲刺：只剩 ≤6 张时尽量一把出完
   if (hand.length <= 6) {
     const all = enumerateMoves(hand, levelRank);
@@ -82,12 +87,11 @@ export function decide(table, seat, opponentsRemaining = [27, 27, 27]) {
     return 'pass';
   }
 
-  // 队友压场：倾向过牌（除非能压且牌很小，或对手报牌需拦截）
+  // 队友压场：倾向过牌（除非对手报牌需拦截）
   if (isTeammate(lastPlay.seat, seat)) {
     const beats = enumerateBeats(hand, lastPlay.combo, levelRank);
     const smallest = smallestNonBomb(beats);
-    const opponentsThreat = opponentsRemaining.some((count) => count <= 5 && count > 0);
-    if (opponentsThreat && smallest) {
+    if (opponentThreat && smallest) {
       return { cards: smallest.cards };
     }
     return 'pass';
@@ -99,20 +103,33 @@ export function decide(table, seat, opponentsRemaining = [27, 27, 27]) {
     return 'pass';
   }
 
+  const nonBombs = beats.filter((combo) => !isBomb(combo));
   const smallest = smallestNonBomb(beats);
+
+  // 对手报牌（≤5 张）：优先用大牌拦截，保留炸弹；若只有炸弹则必炸
+  if (opponentThreat) {
+    if (nonBombs.length > 0) {
+      // 选能压的非炸弹里 key 最大的（大牌拦截）
+      nonBombs.sort((a, b) => keyOf(b) - keyOf(a));
+      return { cards: nonBombs[0].cards };
+    }
+    // 只有炸弹：必炸
+    const bomb = smallestBomb(beats);
+    if (bomb) {
+      return { cards: bomb.cards };
+    }
+    return 'pass';
+  }
+
+  // 常规：最小非炸弹压
   if (smallest) {
     return { cards: smallest.cards };
   }
 
-  // 只有炸弹能压
+  // 只有炸弹能压：本轮不炸即失去出牌权才炸
   const bomb = smallestBomb(beats);
-  if (bomb) {
-    // 对手报牌或本轮不炸即失去出牌权 → 炸
-    const opponentsThreat = opponentsRemaining.some((count) => count <= 5 && count > 0);
-    const mustBomb = beats.every((combo) => isBomb(combo));
-    if (opponentsThreat || mustBomb) {
-      return { cards: bomb.cards };
-    }
+  if (bomb && beats.every((combo) => isBomb(combo))) {
+    return { cards: bomb.cards };
   }
 
   return 'pass';

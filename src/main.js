@@ -1,0 +1,555 @@
+import { create2048Game } from './game2048.js';
+import { createBlackjackGame } from './blackjackGame.js';
+import { createBreakoutGame } from './breakoutGame.js';
+import { createBridgeGame } from './bridgeGame.js';
+import { createDotsGame } from './dotsGame.js';
+import { createGuessNumberGame } from './guessNumberGame.js';
+import { createKlotskiGame } from './klotskiGame.js';
+import { createLinkGame } from './linkGame.js';
+import { createLightsGame } from './lightsGame.js';
+import { createMazeGame } from './mazeGame.js';
+import { createMemoryGame } from './memoryGame.js';
+import { createMinesweeperGame } from './minesweeperGame.js';
+import { createPokerDuelGame } from './pokerDuelGame.js';
+import { createPuzzle15Game } from './puzzle15Game.js';
+import { createReactionGame } from './reactionGame.js';
+import { createReversiGame } from './reversiGame.js';
+import { createSimonGame } from './simonGame.js';
+import { createSnakeGame } from './snakeGame.js';
+import { createSokobanGame } from './sokobanGame.js';
+import { createSolitaireGame } from './solitaireGame.js';
+import { createSpiderGame } from './spiderGame.js';
+import { createSudokuGame } from './sudokuGame.js';
+import { createThreeCardGame } from './threeCardGame.js';
+import { createTicTacToeGame } from './tictactoeGame.js';
+import { createWaterSortGame } from './waterSortGame.js';
+import { createWhackGame } from './whackGame.js';
+
+const gameList = document.querySelector('#game-list');
+const gameFilters = document.querySelector('#game-filters');
+const gameSearch = document.querySelector('#game-search');
+const gameTitle = document.querySelector('#game-title');
+const gameSubtitle = document.querySelector('#game-subtitle');
+const gameTag = document.querySelector('#game-tag');
+const gameShell = document.querySelector('#game-shell');
+const gameCount = document.querySelector('#game-count');
+const stage = document.querySelector('.stage');
+const sidebar = document.querySelector('#sidebar');
+const sidebarBackdrop = document.querySelector('#sidebar-backdrop');
+const menuToggle = document.querySelector('#menu-toggle');
+const fullscreenToggle = document.querySelector('#fullscreen-toggle');
+
+const games = [
+  {
+    id: 'snake',
+    name: '经典贪吃蛇',
+    icon: '🐍',
+    tag: '街机',
+    category: '街机动作',
+    keywords: ['蛇', '方向键', '生存', '滑动'],
+    summary: '经典生存吃分，手机上直接滑动操控。',
+    mount: createSnakeGame
+  },
+  {
+    id: 'reaction',
+    name: '反应挑战',
+    icon: '⚡',
+    tag: '手速',
+    category: '街机动作',
+    keywords: ['点击', '反应', '限时'],
+    summary: '20 秒内尽可能多地点击目标。',
+    mount: createReactionGame
+  },
+  {
+    id: 'whack',
+    name: '打地鼠',
+    icon: '🔨',
+    tag: '反应',
+    category: '街机动作',
+    keywords: ['点击', '反应', '目标'],
+    summary: '在限时内尽量多击中冒出的目标。',
+    mount: createWhackGame
+  },
+  {
+    id: 'breakout',
+    name: '打砖块',
+    icon: '🧱',
+    tag: '街机',
+    category: '街机动作',
+    keywords: ['弹球', '砖块', '挡板', '触屏'],
+    summary: '手指拖动挡板反弹小球，击碎全部砖块通关。',
+    mount: createBreakoutGame
+  },
+  {
+    id: 'maze',
+    name: '迷宫脱出',
+    icon: '🌀',
+    tag: '闯关',
+    category: '街机动作',
+    keywords: ['迷宫', '移动', '方向键'],
+    summary: '在随机迷宫中找到出口，支持方向键和按钮移动。',
+    mount: createMazeGame
+  },
+  {
+    id: 'sokoban',
+    name: '推箱子',
+    icon: '📦',
+    tag: '闯关',
+    category: '街机动作',
+    keywords: ['箱子', '关卡', '移动'],
+    summary: '把箱子逐个推进目标点，支持键盘和屏幕按钮。',
+    mount: createSokobanGame
+  },
+  {
+    id: 'memory',
+    name: '纹章翻牌',
+    icon: '🎴',
+    tag: '益智',
+    category: '益智谜题',
+    keywords: ['配对', '翻牌', '记忆'],
+    summary: '20 张纹章翻牌配对，尽量用更少步数清空牌面。',
+    mount: createMemoryGame
+  },
+  {
+    id: 'lights',
+    name: '熄灯谜阵',
+    icon: '💡',
+    tag: '逻辑',
+    category: '益智谜题',
+    keywords: ['开关', '逻辑', '点灯'],
+    summary: '点击切换灯阵，把全盘熄灭。',
+    mount: createLightsGame
+  },
+  {
+    id: 'sudoku',
+    name: '数独',
+    icon: '9️⃣',
+    tag: '数字',
+    category: '益智谜题',
+    keywords: ['数字', '九宫格', '填数'],
+    summary: '填写 1-9，完成整盘数独。',
+    mount: createSudokuGame
+  },
+  {
+    id: 'puzzle15',
+    name: '数字华容道',
+    icon: '🔀',
+    tag: '益智',
+    category: '益智谜题',
+    keywords: ['滑块', '拼图', '15'],
+    summary: '4x4 滑块拼图，把 1 到 15 依次归位。',
+    mount: createPuzzle15Game
+  },
+  {
+    id: 'klotski',
+    name: '华容道',
+    icon: '🧩',
+    tag: '滑块',
+    category: '益智谜题',
+    keywords: ['华容道', '曹操', '滑块', '横刀立马'],
+    summary: '经典「横刀立马」开局，送曹操逃出出口。',
+    mount: createKlotskiGame,
+    isNew: true
+  },
+  {
+    id: 'link',
+    name: '连连看',
+    icon: '🔗',
+    tag: '经典',
+    category: '益智谜题',
+    keywords: ['配对', '消除', '图块'],
+    summary: '10x12 图块阵列，两次转折内连通相同图块即可消除。',
+    mount: createLinkGame
+  },
+  {
+    id: '2048',
+    name: '数字合并',
+    icon: '🔢',
+    tag: '合成',
+    category: '益智谜题',
+    keywords: ['2048', '数字', '滑动'],
+    summary: '滑动数字方块，合成更大的数字，手机上滑屏即玩。',
+    mount: create2048Game
+  },
+  {
+    id: 'guess',
+    name: '猜数字',
+    icon: '🎯',
+    tag: '轻松',
+    category: '益智谜题',
+    keywords: ['数字', '猜谜', '区间'],
+    summary: '在 1 到 100 之间猜出隐藏数字。',
+    mount: createGuessNumberGame
+  },
+  {
+    id: 'simon',
+    name: '记忆音序',
+    icon: '🎵',
+    tag: '记忆',
+    category: '益智谜题',
+    keywords: ['记忆', '顺序', '色块'],
+    summary: '5x5 记忆阵列，按系统闪烁顺序逐步复现。',
+    mount: createSimonGame
+  },
+  {
+    id: 'water-sort',
+    name: '水排序',
+    icon: '🧪',
+    tag: '休闲',
+    category: '益智谜题',
+    keywords: ['颜色', '试管', '排序'],
+    summary: '把不同颜色液体倒回各自试管，全部归位即可通关。',
+    mount: createWaterSortGame
+  },
+  {
+    id: 'minesweeper',
+    name: '扫雷',
+    icon: '💣',
+    tag: '策略',
+    category: '棋盘策略',
+    keywords: ['雷区', '旗帜', '推理', '长按'],
+    summary: '20x20 雷区，手机长按或插旗模式标记地雷。',
+    mount: createMinesweeperGame
+  },
+  {
+    id: 'tictactoe',
+    name: '五子棋',
+    icon: '⚫',
+    tag: '双人',
+    category: '棋盘策略',
+    keywords: ['棋盘', '五连', '对战'],
+    summary: '15x15 标准棋盘，黑白双方先连成 5 子获胜。',
+    mount: createTicTacToeGame
+  },
+  {
+    id: 'reversi',
+    name: '黑白棋',
+    icon: '🌓',
+    tag: '策略',
+    category: '棋盘策略',
+    keywords: ['翻转', '棋子', '对战'],
+    summary: '8x8 本地双人对战，翻转更多棋子赢下棋局。',
+    mount: createReversiGame
+  },
+  {
+    id: 'dots',
+    name: '点格棋',
+    icon: '✏️',
+    tag: '对战',
+    category: '棋盘策略',
+    keywords: ['点格', '连线', '占地', '人机'],
+    summary: '连线围格占地盘，支持人机对战和双人同屏。',
+    mount: createDotsGame,
+    isNew: true
+  },
+  {
+    id: 'spider',
+    name: '蜘蛛纸牌',
+    icon: '🕷️',
+    tag: '卡牌',
+    category: '纸牌桌游',
+    keywords: ['蜘蛛', '接龙', '纸牌', '牌堆'],
+    summary: '入门单花色起步，带提示与撤销的休闲蜘蛛接龙。',
+    mount: createSpiderGame,
+    isNew: true
+  },
+  {
+    id: 'blackjack',
+    name: '二十一点',
+    icon: '🃏',
+    tag: '卡牌',
+    category: '纸牌桌游',
+    keywords: ['21点', '庄家', '要牌'],
+    summary: '要牌或停牌，和庄家比谁更接近 21 点。',
+    mount: createBlackjackGame
+  },
+  {
+    id: 'bridge',
+    name: '五张梭哈',
+    icon: '♣️',
+    tag: '卡牌',
+    category: '纸牌桌游',
+    keywords: ['扑克', '牌型', '开牌'],
+    summary: '发五张牌后可换最多 3 张，按牌型高低开牌决胜。',
+    mount: createBridgeGame
+  },
+  {
+    id: 'three-card',
+    name: '三张牌',
+    icon: '💎',
+    tag: '卡牌',
+    category: '纸牌桌游',
+    keywords: ['炸金花', '豹子', '对子', '三张'],
+    summary: '双方各发三张比牌型，豹子压对子、对子压散牌。',
+    mount: createThreeCardGame,
+    isNew: true
+  },
+  {
+    id: 'poker-duel',
+    name: '扑克对决',
+    icon: '⚔️',
+    tag: '卡牌',
+    category: '纸牌桌游',
+    keywords: ['扑克', '比大小', '对决'],
+    summary: '双方各抽一张比点数，A 最大，先攒够胜场。',
+    mount: createPokerDuelGame,
+    isNew: true
+  },
+  {
+    id: 'solitaire',
+    name: '纸牌接龙',
+    icon: '♠️',
+    tag: '卡牌',
+    category: '纸牌桌游',
+    keywords: ['扑克', '接龙', '基础堆'],
+    summary: '经典单人接龙，抽牌、移牌并把牌送入基础堆。',
+    mount: createSolitaireGame
+  }
+];
+
+const categoryOrder = ['全部', '街机动作', '益智谜题', '棋盘策略', '纸牌桌游'];
+
+let activeGameId = games[0].id;
+let activeInstance = null;
+let activeCategory = '全部';
+let searchText = '';
+
+function normalize(text) {
+  return text.toLowerCase().trim();
+}
+
+function matchesGame(game) {
+  if (activeCategory !== '全部' && game.category !== activeCategory) {
+    return false;
+  }
+
+  if (!searchText) {
+    return true;
+  }
+
+  const haystack = normalize([
+    game.name,
+    game.summary,
+    game.tag,
+    game.category,
+    ...(game.keywords || [])
+  ].join(' '));
+
+  return haystack.includes(searchText);
+}
+
+function getVisibleGames() {
+  return games.filter(matchesGame);
+}
+
+function ensureActiveGameVisible() {
+  const visibleGames = getVisibleGames();
+  if (visibleGames.some((game) => game.id === activeGameId)) {
+    return;
+  }
+  if (visibleGames.length > 0) {
+    mountGame(visibleGames[0].id);
+  }
+}
+
+function renderFilters() {
+  if (!gameFilters) {
+    return;
+  }
+
+  const counts = new Map(categoryOrder.map((category) => [category, 0]));
+  counts.set('全部', games.length);
+  games.forEach((game) => {
+    counts.set(game.category, (counts.get(game.category) || 0) + 1);
+  });
+
+  gameFilters.innerHTML = categoryOrder.map((category) => `
+    <button
+      type="button"
+      class="game-filter-chip ${category === activeCategory ? 'active' : ''}"
+      data-filter="${category}"
+    >
+      <span>${category}</span>
+      <small>${counts.get(category) || 0}</small>
+    </button>
+  `).join('');
+}
+
+function renderGameList() {
+  if (!gameList) {
+    return;
+  }
+
+  const visibleGames = getVisibleGames();
+
+  if (visibleGames.length === 0) {
+    gameList.innerHTML = `
+      <section class="game-nav-empty">
+        <strong>没有找到匹配游戏</strong>
+        <span>试试更短的关键词，或者切换到其他分类。</span>
+      </section>
+    `;
+    return;
+  }
+
+  const groups = categoryOrder
+    .filter((category) => category !== '全部')
+    .map((category) => ({
+      category,
+      items: visibleGames.filter((game) => game.category === category)
+    }))
+    .filter((group) => group.items.length > 0);
+
+  gameList.innerHTML = groups.map((group) => `
+    <section class="game-nav-group">
+      <header class="game-nav-group-title">${group.category}</header>
+      <div class="game-nav-group-list">
+        ${group.items.map((game) => `
+          <button type="button" class="game-nav-item ${game.id === activeGameId ? 'active' : ''}" data-game-id="${game.id}">
+            <span class="game-nav-icon" aria-hidden="true">${game.icon || '🎮'}</span>
+            <span class="game-nav-body">
+              <span class="game-nav-head">
+                <span class="game-nav-name">${game.name}</span>
+                <span class="game-nav-badges">
+                  ${game.isNew ? '<span class="game-badge new">新</span>' : ''}
+                  <span class="game-badge tag">${game.tag}</span>
+                </span>
+              </span>
+              <span class="game-nav-summary">${game.summary}</span>
+            </span>
+          </button>
+        `).join('')}
+      </div>
+    </section>
+  `).join('');
+}
+
+function setSidebarOpen(open) {
+  document.body.classList.toggle('sidebar-open', open);
+  menuToggle?.setAttribute('aria-expanded', String(open));
+  if (sidebarBackdrop) {
+    sidebarBackdrop.hidden = !open;
+  }
+}
+
+function isSidebarOverlayMode() {
+  return window.matchMedia('(max-width: 980px)').matches;
+}
+
+function mountGame(gameId) {
+  const nextGame = games.find((entry) => entry.id === gameId);
+  if (!nextGame || !gameShell) {
+    return;
+  }
+
+  if (activeInstance && typeof activeInstance.destroy === 'function') {
+    activeInstance.destroy();
+  }
+
+  activeGameId = gameId;
+  document.body.dataset.status = 'running';
+  gameTitle.textContent = `${nextGame.icon || ''} ${nextGame.name}`.trim();
+  gameSubtitle.textContent = nextGame.summary;
+  gameTag.textContent = nextGame.tag;
+  gameShell.innerHTML = '';
+  activeInstance = nextGame.mount(gameShell);
+  renderGameList();
+
+  if (isSidebarOverlayMode()) {
+    setSidebarOpen(false);
+  }
+
+  if (window.innerWidth <= 640) {
+    requestAnimationFrame(() => {
+      stage?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+  }
+}
+
+gameList?.addEventListener('click', (event) => {
+  const target = event.target;
+  if (!(target instanceof HTMLElement)) {
+    return;
+  }
+
+  const button = target.closest('.game-nav-item');
+  if (!(button instanceof HTMLButtonElement)) {
+    return;
+  }
+
+  const { gameId } = button.dataset;
+  if (!gameId || gameId === activeGameId) {
+    setSidebarOpen(false);
+    return;
+  }
+
+  mountGame(gameId);
+});
+
+gameFilters?.addEventListener('click', (event) => {
+  const target = event.target;
+  if (!(target instanceof HTMLElement)) {
+    return;
+  }
+
+  const button = target.closest('.game-filter-chip');
+  if (!(button instanceof HTMLButtonElement)) {
+    return;
+  }
+
+  const nextCategory = button.dataset.filter;
+  if (!nextCategory || nextCategory === activeCategory) {
+    return;
+  }
+
+  activeCategory = nextCategory;
+  renderFilters();
+  ensureActiveGameVisible();
+  renderGameList();
+});
+
+gameSearch?.addEventListener('input', () => {
+  searchText = normalize(gameSearch.value);
+  ensureActiveGameVisible();
+  renderGameList();
+});
+
+menuToggle?.addEventListener('click', () => {
+  setSidebarOpen(!document.body.classList.contains('sidebar-open'));
+});
+
+sidebarBackdrop?.addEventListener('click', () => {
+  setSidebarOpen(false);
+});
+
+window.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape') {
+    setSidebarOpen(false);
+  }
+});
+
+fullscreenToggle?.addEventListener('click', async () => {
+  try {
+    if (document.fullscreenElement) {
+      await document.exitFullscreen();
+    } else {
+      await document.documentElement.requestFullscreen();
+    }
+  } catch {
+    /* 部分浏览器不支持全屏，忽略 */
+  }
+});
+
+window.addEventListener('resize', () => {
+  if (activeInstance && typeof activeInstance.resize === 'function') {
+    activeInstance.resize();
+  }
+});
+
+if (gameCount) {
+  gameCount.textContent = `共 ${games.length} 款游戏`;
+}
+
+renderFilters();
+renderGameList();
+mountGame(activeGameId);

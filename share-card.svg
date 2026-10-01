@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" role="img" aria-label="游戏大厅分享图">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0a1826"/>
+      <stop offset="55%" stop-color="#0d2033"/>
+      <stop offset="100%" stop-color="#07111b"/>
+    </linearGradient>
+    <linearGradient id="card" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#184664"/>
+      <stop offset="100%" stop-color="#0b1f30"/>
+    </linearGradient>
+    <linearGradient id="accent" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#79d4ff"/>
+      <stop offset="100%" stop-color="#55e4a8"/>
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="630" fill="url(#bg)"/>
+  <circle cx="180" cy="120" r="180" fill="#1b5c87" fill-opacity="0.18"/>
+  <circle cx="1020" cy="520" r="220" fill="#3ce2a7" fill-opacity="0.08"/>
+  <rect x="76" y="72" width="1048" height="486" rx="34" fill="#0b1723" fill-opacity="0.7" stroke="#7ed2ff" stroke-opacity="0.18"/>
+  <text x="110" y="152" fill="#79cfff" font-size="28" font-family="Segoe UI, Arial, sans-serif" letter-spacing="6">GAME.CIDER-BAR.COM</text>
+  <text x="110" y="252" fill="#f0fbff" font-size="86" font-weight="700" font-family="Segoe UI, Arial, sans-serif">游戏大厅</text>
+  <text x="110" y="320" fill="#a7c2d3" font-size="32" font-family="Segoe UI, Arial, sans-serif">中文休闲小游戏合集，打开即玩。</text>
+  <text x="110" y="370" fill="#a7c2d3" font-size="32" font-family="Segoe UI, Arial, sans-serif">贪吃蛇、扫雷、数独、连连看、二十一点等。</text>
+  <g transform="translate(720 140)">
+    <rect width="320" height="120" rx="24" fill="url(#card)" stroke="#7ed2ff" stroke-opacity="0.16"/>
+    <text x="28" y="48" fill="#d7f6ff" font-size="22" font-family="Segoe UI, Arial, sans-serif">已收录</text>
+    <text x="28" y="90" fill="url(#accent)" font-size="46" font-weight="700" font-family="Segoe UI, Arial, sans-serif">多款小游戏</text>
+  </g>
+  <g transform="translate(720 288)">
+    <rect width="320" height="180" rx="28" fill="url(#card)" stroke="#7ed2ff" stroke-opacity="0.16"/>
+    <circle cx="84" cy="66" r="22" fill="#ffd166"/>
+    <circle cx="144" cy="66" r="22" fill="#ff7a59"/>
+    <circle cx="204" cy="66" r="22" fill="#8f7cff"/>
+    <rect x="44" y="106" width="232" height="20" rx="10" fill="#7ed2ff" fill-opacity="0.16"/>
+    <rect x="44" y="140" width="168" height="20" rx="10" fill="#7ed2ff" fill-opacity="0.12"/>
+  </g>
+</svg>

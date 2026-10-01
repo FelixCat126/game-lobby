@@ -1,0 +1,365 @@
+/**
+ * 点格棋 Dots & Boxes
+ * - 6×6 个点构成 5×5=25 个格子，轮流在相邻两点间连线。
+ * - 谁补上格子的第 4 条边就占下该格并额外获得一次行动。
+ * - 支持人机对战与双人同屏；AI 会优先补格、避免送格，但不算深，适合休闲对局。
+ */
+
+const DOTS = 6; // 每边点数
+const BOXES = DOTS - 1;
+const AI_DELAY_MS = 520;
+
+// hEdges[y][x]：点 (x,y)-(x+1,y) 之间的横线，y∈[0,BOXES]，x∈[0,BOXES-1]
+// vEdges[y][x]：点 (x,y)-(x,y+1) 之间的竖线，y∈[0,BOXES-1]，x∈[0,BOXES]
+function createEdges(rows, cols) {
+  return Array.from({ length: rows }, () => Array(cols).fill(null));
+}
+
+function availableEdges(state) {
+  const result = [];
+  for (let y = 0; y <= BOXES; y += 1) {
+    for (let x = 0; x < BOXES; x += 1) {
+      if (!state.hEdges[y][x]) {
+        result.push({ type: 'h', x, y });
+      }
+    }
+  }
+  for (let y = 0; y < BOXES; y += 1) {
+    for (let x = 0; x <= BOXES; x += 1) {
+      if (!state.vEdges[y][x]) {
+        result.push({ type: 'v', x, y });
+      }
+    }
+  }
+  return result;
+}
+
+function boxEdgeCount(state, x, y) {
+  let count = 0;
+  if (state.hEdges[y][x]) count += 1;
+  if (state.hEdges[y + 1][x]) count += 1;
+  if (state.vEdges[y][x]) count += 1;
+  if (state.vEdges[y][x + 1]) count += 1;
+  return count;
+}
+
+function edgeNeighborBoxes(edge) {
+  return edge.type === 'h'
+    ? [[edge.x, edge.y - 1], [edge.x, edge.y]]
+    : [[edge.x - 1, edge.y], [edge.x, edge.y]];
+}
+
+function inBounds(x, y) {
+  return x >= 0 && y >= 0 && x < BOXES && y < BOXES;
+}
+
+function givesAwayBox(state, edge) {
+  return edgeNeighborBoxes(edge).some(([x, y]) => inBounds(x, y) && boxEdgeCount(state, x, y) === 3);
+}
+
+function completesBox(state, edge) {
+  return edgeNeighborBoxes(edge).some(([x, y]) => inBounds(x, y) && boxEdgeCount(state, x, y) === 3);
+}
+
+function chooseAiEdge(state) {
+  const edges = availableEdges(state);
+  if (edges.length === 0) {
+    return null;
+  }
+
+  const completing = edges.filter((edge) => completesBox(state, edge));
+  if (completing.length > 0) {
+    return completing[0];
+  }
+
+  const safe = edges.filter((edge) => !givesAwayBox(state, edge));
+  const pool = safe.length > 0 ? safe : edges;
+  return pool[Math.floor(Math.random() * pool.length)];
+}
+
+const PLAYERS = {
+  one: { label: '青队', short: '青', className: 'one' },
+  two: { label: '橙队', short: '橙', className: 'two' }
+};
+
+export function createDotsGame(root) {
+  root.innerHTML = `
+    <section class="panel dots-game">
+      <section class="stats" aria-label="游戏信息">
+        <div class="stat-card">
+          <span class="label">青队</span>
+          <strong data-role="score-one">0</strong>
+        </div>
+        <div class="stat-card">
+          <span class="label">橙队</span>
+          <strong data-role="score-two">0</strong>
+        </div>
+        <div class="stat-card">
+          <span class="label">当前行动</span>
+          <strong data-role="turn" class="status-badge">青队</strong>
+        </div>
+      </section>
+
+      <div class="actions">
+        <div class="difficulty-chips" data-role="mode" role="radiogroup" aria-label="对战模式">
+          <button type="button" role="radio" aria-checked="true" class="difficulty-chip active" data-mode="ai">人机对战</button>
+          <button type="button" role="radio" aria-checked="false" class="difficulty-chip" data-mode="duo">双人同屏</button>
+        </div>
+        <span class="actions-spacer"></span>
+        <button data-action="reset" type="button">重新开始</button>
+      </div>
+
+      <div class="board-area dots-area">
+        <div class="dots-board" data-role="board"></div>
+      </div>
+
+      <p class="help">点击两点之间的空隙连线；补上某格第 4 条边即占领该格并可继续行动，占格多者获胜。</p>
+
+      <div class="dots-overlay hidden" data-role="overlay">
+        <strong data-role="overlay-title">青队获胜</strong>
+        <span data-role="overlay-detail"></span>
+        <button type="button" data-action="overlay-reset">再来一局</button>
+      </div>
+    </section>
+  `;
+
+  const boardEl = root.querySelector('[data-role="board"]');
+  const scoreOneEl = root.querySelector('[data-role="score-one"]');
+  const scoreTwoEl = root.querySelector('[data-role="score-two"]');
+  const turnEl = root.querySelector('[data-role="turn"]');
+  const modeEl = root.querySelector('[data-role="mode"]');
+  const overlayEl = root.querySelector('[data-role="overlay"]');
+  const overlayTitleEl = root.querySelector('[data-role="overlay-title"]');
+  const overlayDetailEl = root.querySelector('[data-role="overlay-detail"]');
+  const resetButton = root.querySelector('[data-action="reset"]');
+  const overlayResetButton = root.querySelector('[data-action="overlay-reset"]');
+
+  let state = null;
+  let current = 'one';
+  let mode = 'ai';
+  let busy = false; // AI 思考中，屏蔽玩家输入
+  let aiTimerId = 0;
+
+  function freshState() {
+    return {
+      hEdges: createEdges(BOXES + 1, BOXES),
+      vEdges: createEdges(BOXES, BOXES + 1),
+      boxes: Array.from({ length: BOXES }, () => Array(BOXES).fill(null))
+    };
+  }
+
+  function scores(stateArg) {
+    let one = 0;
+    let two = 0;
+    stateArg.boxes.forEach((row) => row.forEach((owner) => {
+      if (owner === 'one') one += 1;
+      if (owner === 'two') two += 1;
+    }));
+    return { one, two };
+  }
+
+  function isFinished(stateArg) {
+    return stateArg.boxes.every((row) => row.every(Boolean));
+  }
+
+  function claimBoxes(edge, owner) {
+    const claimed = [];
+    edgeNeighborBoxes(edge).forEach(([x, y]) => {
+      if (inBounds(x, y) && !state.boxes[y][x] && boxEdgeCount(state, x, y) === 4) {
+        state.boxes[y][x] = owner;
+        claimed.push({ x, y });
+      }
+    });
+    return claimed;
+  }
+
+  function playEdge(edge) {
+    const owner = current;
+    if (edge.type === 'h') {
+      state.hEdges[edge.y][edge.x] = owner;
+    } else {
+      state.vEdges[edge.y][edge.x] = owner;
+    }
+    const claimed = claimBoxes(edge, owner);
+
+    if (claimed.length === 0) {
+      current = owner === 'one' ? 'two' : 'one';
+    }
+
+    render();
+
+    if (isFinished(state)) {
+      finishGame();
+      return;
+    }
+
+    if (mode === 'ai' && current === 'two') {
+      scheduleAi();
+    }
+  }
+
+  function scheduleAi() {
+    if (aiTimerId) {
+      return;
+    }
+    busy = true;
+    render();
+    aiTimerId = window.setTimeout(() => {
+      aiTimerId = 0;
+      busy = false;
+      if (!state || isFinished(state) || current !== 'two') {
+        render();
+        return;
+      }
+      const edge = chooseAiEdge(state);
+      if (!edge) {
+        finishGame();
+        return;
+      }
+      playEdge(edge);
+    }, AI_DELAY_MS);
+  }
+
+  function finishGame() {
+    const { one, two } = scores(state);
+    overlayTitleEl.textContent = one === two ? '平局！' : one > two ? '青队获胜！' : '橙队获胜！';
+    overlayDetailEl.textContent = `最终比分 青 ${one} : ${two} 橙`;
+    overlayEl.classList.remove('hidden');
+    document.body.dataset.status = 'gameover';
+  }
+
+  function resetGame() {
+    if (aiTimerId) {
+      clearTimeout(aiTimerId);
+      aiTimerId = 0;
+    }
+    state = freshState();
+    current = 'one';
+    busy = false;
+    overlayEl.classList.add('hidden');
+    render();
+  }
+
+  function render() {
+    const gridLines = DOTS * 2 - 1;
+    boardEl.style.setProperty('--dots-lines', String(gridLines));
+
+    const cells = [];
+    for (let row = 0; row < gridLines; row += 1) {
+      for (let col = 0; col < gridLines; col += 1) {
+        if (row % 2 === 0 && col % 2 === 0) {
+          cells.push('<span class="dots-dot"></span>');
+          continue;
+        }
+
+        if (row % 2 === 0 && col % 2 === 1) {
+          const x = (col - 1) / 2;
+          const y = row / 2;
+          const owner = state.hEdges[y][x];
+          cells.push(`
+            <button
+              type="button"
+              class="dots-edge h ${owner ? `owned ${PLAYERS[owner].className}` : ''}"
+              data-edge="h" data-x="${x}" data-y="${y}"
+              aria-label="横线 第${y + 1}行 第${x + 1}段"
+            ></button>
+          `);
+          continue;
+        }
+
+        if (row % 2 === 1 && col % 2 === 0) {
+          const x = col / 2;
+          const y = (row - 1) / 2;
+          const owner = state.vEdges[y][x];
+          cells.push(`
+            <button
+              type="button"
+              class="dots-edge v ${owner ? `owned ${PLAYERS[owner].className}` : ''}"
+              data-edge="v" data-x="${x}" data-y="${y}"
+              aria-label="竖线 第${y + 1}行 第${x + 1}列"
+            ></button>
+          `);
+          continue;
+        }
+
+        const bx = (col - 1) / 2;
+        const by = (row - 1) / 2;
+        const owner = state.boxes[by][bx];
+        cells.push(`
+          <span class="dots-box ${owner ? `owned ${PLAYERS[owner].className}` : ''}">
+            ${owner ? `<i>${PLAYERS[owner].short}</i>` : ''}
+          </span>
+        `);
+      }
+    }
+    boardEl.innerHTML = cells.join('');
+
+    const { one, two } = scores(state);
+    scoreOneEl.textContent = String(one);
+    scoreTwoEl.textContent = String(two);
+    turnEl.textContent = busy ? '橙队思考中…' : PLAYERS[current].label;
+    if (!isFinished(state)) {
+      document.body.dataset.status = 'running';
+    }
+  }
+
+  function onBoardClick(event) {
+    if (busy) {
+      return;
+    }
+    const target = event.target instanceof HTMLElement ? event.target : null;
+    const edgeButton = target?.closest('.dots-edge');
+    if (!(edgeButton instanceof HTMLButtonElement) || edgeButton.classList.contains('owned')) {
+      return;
+    }
+    if (mode === 'ai' && current === 'two') {
+      return;
+    }
+    playEdge({
+      type: edgeButton.dataset.edge,
+      x: Number(edgeButton.dataset.x),
+      y: Number(edgeButton.dataset.y)
+    });
+  }
+
+  function onModeClick(event) {
+    const chip = event.target.closest('[data-mode]');
+    if (!(chip instanceof HTMLElement)) {
+      return;
+    }
+    const next = chip.dataset.mode;
+    if (next !== mode) {
+      mode = next;
+      modeEl.querySelectorAll('.difficulty-chip').forEach((el) => {
+        if (!(el instanceof HTMLElement)) {
+          return;
+        }
+        const active = el.dataset.mode === mode;
+        el.classList.toggle('active', active);
+        el.setAttribute('aria-checked', String(active));
+      });
+      resetGame();
+    }
+  }
+
+  boardEl.addEventListener('click', onBoardClick);
+  modeEl.addEventListener('click', onModeClick);
+  resetButton?.addEventListener('click', resetGame);
+  overlayResetButton?.addEventListener('click', resetGame);
+
+  resetGame();
+
+  return {
+    destroy() {
+      if (aiTimerId) {
+        clearTimeout(aiTimerId);
+      }
+      boardEl.removeEventListener('click', onBoardClick);
+      modeEl.removeEventListener('click', onModeClick);
+      resetButton?.removeEventListener('click', resetGame);
+      overlayResetButton?.removeEventListener('click', resetGame);
+      root.innerHTML = '';
+    },
+    resize() {}
+  };
+}

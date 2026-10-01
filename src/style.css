@@ -1527,6 +1527,11 @@ button.active-toggle {
   box-shadow: 0 14px 26px rgba(2, 8, 20, 0.4), 0 0 22px rgba(255, 195, 100, 0.2);
 }
 
+/* 按压时保留选中抬升，避免被全局 button:active 打断 */
+button.tube:active {
+  transform: translateY(-4px) scale(0.99);
+}
+
 .tube-inner {
   height: 100%;
   display: grid;
@@ -1642,6 +1647,15 @@ button.active-toggle {
 
 .klotski-piece:active {
   cursor: grabbing;
+}
+
+.klotski-piece:active {
+  /* 覆盖全局 button:active 的 transform，按压时保留格子定位 */
+  transform: translate(
+      calc(var(--x) * 100% / var(--w)),
+      calc(var(--y) * 100% / var(--h))
+    )
+    scale(0.97);
 }
 
 .klotski-piece.kind-cao {
@@ -3092,6 +3106,11 @@ button.hint-flash {
     0 0 0 2px rgba(53, 226, 197, 0.4),
     0 10px 20px rgba(2, 8, 20, 0.36);
   transform: translateY(-4px);
+}
+
+/* 锁定骰按压时不掉回原位 */
+button.die.held:active {
+  transform: translateY(-4px) scale(0.98);
 }
 
 .die-face {

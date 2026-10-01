@@ -1,21 +1,25 @@
 import { create2048Game } from './game2048.js';
+import { createBattleshipGame } from './battleshipGame.js';
 import { createBlackjackGame } from './blackjackGame.js';
 import { createBreakoutGame } from './breakoutGame.js';
 import { createBridgeGame } from './bridgeGame.js';
 import { createDotsGame } from './dotsGame.js';
 import { createGuessNumberGame } from './guessNumberGame.js';
+import { createIdiomGame } from './idiomGame.js';
 import { createKlotskiGame } from './klotskiGame.js';
 import { createLinkGame } from './linkGame.js';
 import { createLightsGame } from './lightsGame.js';
 import { createMazeGame } from './mazeGame.js';
 import { createMemoryGame } from './memoryGame.js';
 import { createMinesweeperGame } from './minesweeperGame.js';
+import { createPegSolitaireGame } from './pegSolitaireGame.js';
 import { createPokerDuelGame } from './pokerDuelGame.js';
 import { createPuzzle15Game } from './puzzle15Game.js';
 import { createReactionGame } from './reactionGame.js';
 import { createReversiGame } from './reversiGame.js';
 import { createSimonGame } from './simonGame.js';
 import { createSnakeGame } from './snakeGame.js';
+import { createSnakesLaddersGame } from './snakesLaddersGame.js';
 import { createSokobanGame } from './sokobanGame.js';
 import { createSolitaireGame } from './solitaireGame.js';
 import { createSpiderGame } from './spiderGame.js';
@@ -24,6 +28,8 @@ import { createThreeCardGame } from './threeCardGame.js';
 import { createTicTacToeGame } from './tictactoeGame.js';
 import { createWaterSortGame } from './waterSortGame.js';
 import { createWhackGame } from './whackGame.js';
+import { createXiangqiGame } from './xiangqiGame.js';
+import { createYahtzeeGame } from './yahtzeeGame.js';
 
 const gameList = document.querySelector('#game-list');
 const gameFilters = document.querySelector('#game-filters');
@@ -232,6 +238,28 @@ const games = [
     mount: createReversiGame
   },
   {
+    id: 'xiangqi',
+    name: '中国象棋',
+    icon: '🐴',
+    tag: '棋类',
+    category: '棋盘策略',
+    keywords: ['象棋', '楚河汉界', '将帅', 'AI'],
+    summary: '完整规则人机对弈，点子走棋带合法落点提示。',
+    mount: createXiangqiGame,
+    isNew: true
+  },
+  {
+    id: 'battleship',
+    name: '海战棋',
+    icon: '🚢',
+    tag: '推理',
+    category: '棋盘策略',
+    keywords: ['海战', '战舰', 'Battleship', '开火'],
+    summary: '布阵开火搜索敌舰，和跳格 AI 来场炮战对决。',
+    mount: createBattleshipGame,
+    isNew: true
+  },
+  {
     id: 'dots',
     name: '点格棋',
     icon: '✏️',
@@ -239,7 +267,50 @@ const games = [
     category: '棋盘策略',
     keywords: ['点格', '连线', '占地', '人机'],
     summary: '连线围格占地盘，支持人机对战和双人同屏。',
-    mount: createDotsGame,
+    mount: createDotsGame
+  },
+  {
+    id: 'idiom',
+    name: '猜成语',
+    icon: '🀄',
+    tag: '文字',
+    category: '益智谜题',
+    keywords: ['成语', '文字', 'Wordle', '猜词'],
+    summary: '成语版 Wordle：6 次机会，按颜色提示锁定四字答案。',
+    mount: createIdiomGame,
+    isNew: true
+  },
+  {
+    id: 'peg',
+    name: '孔明棋',
+    icon: '⚪',
+    tag: '单人棋',
+    category: '益智谜题',
+    keywords: ['孔明棋', '独立钻石', '跳棋', '单身贵族'],
+    summary: '十字棋盘跳子吃子，挑战只剩一颗且位居中心。',
+    mount: createPegSolitaireGame,
+    isNew: true
+  },
+  {
+    id: 'yahtzee',
+    name: '快艇骰子',
+    icon: '🎲',
+    tag: '骰子',
+    category: '骰子桌游',
+    keywords: ['骰子', 'Yahtzee', '快艇', '计分'],
+    summary: '13 轮掷骰组牌型，锁骰定计分卡，冲 63 分奖励。',
+    mount: createYahtzeeGame,
+    isNew: true
+  },
+  {
+    id: 'snakes-ladders',
+    name: '蛇梯棋',
+    icon: '🪜',
+    tag: '骰子',
+    category: '骰子桌游',
+    keywords: ['蛇梯棋', '梯子', '赛跑', '骰子'],
+    summary: '掷骰爬梯避蛇，抢先精确抵达第 100 格。',
+    mount: createSnakesLaddersGame,
     isNew: true
   },
   {
@@ -307,7 +378,7 @@ const games = [
   }
 ];
 
-const categoryOrder = ['全部', '街机动作', '益智谜题', '棋盘策略', '纸牌桌游'];
+const categoryOrder = ['全部', '街机动作', '益智谜题', '棋盘策略', '骰子桌游', '纸牌桌游'];
 
 let activeGameId = games[0].id;
 let activeInstance = null;

@@ -976,7 +976,7 @@ button.active-toggle {
 
 .maze-board {
   display: grid;
-  grid-template-columns: repeat(13, minmax(0, 1fr));
+  grid-template-columns: repeat(var(--maze-size, 13), minmax(0, 1fr));
   gap: 4px;
   max-width: 600px;
   width: 100%;
@@ -993,6 +993,7 @@ button.active-toggle {
   aspect-ratio: 1;
   border-radius: 7px;
   background: rgba(140, 200, 240, 0.16);
+  transition: background 120ms ease, opacity 160ms ease;
 }
 
 .maze-cell.wall {
@@ -1011,6 +1012,27 @@ button.active-toggle {
     radial-gradient(circle at 35% 30%, rgba(255, 255, 255, 0.72), transparent 24%),
     linear-gradient(180deg, #58dba0, #19734c);
   box-shadow: 0 0 14px rgba(88, 219, 160, 0.5);
+}
+
+.maze-cell.fog-hidden {
+  background: rgba(4, 10, 20, 0.92);
+  box-shadow: none;
+}
+
+.maze-cell.fog-hidden.exit-beacon {
+  background:
+    radial-gradient(circle at 50% 50%, rgba(255, 192, 94, 0.32), rgba(4, 10, 20, 0.92) 68%);
+  box-shadow: 0 0 10px rgba(255, 192, 94, 0.14);
+  animation: beacon-pulse 2.4s ease-in-out infinite;
+}
+
+@keyframes beacon-pulse {
+  0%, 100% { opacity: 0.7; }
+  50% { opacity: 1; }
+}
+
+.maze-cell.fog-dim {
+  opacity: 0.42;
 }
 
 .maze-controls {

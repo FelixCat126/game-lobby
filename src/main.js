@@ -89,8 +89,8 @@ const games = [
     icon: '🌀',
     tag: '闯关',
     category: '街机动作',
-    keywords: ['迷宫', '移动', '方向键'],
-    summary: '在随机迷宫中找到出口，支持方向键和按钮移动。',
+    keywords: ['迷宫', '迷雾', '探索', '方向键'],
+    summary: '迷雾迷宫：只看清周围一格，凭记忆找到出口。',
     mount: createMazeGame
   },
   {

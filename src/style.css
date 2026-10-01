@@ -1981,6 +1981,7 @@ button.tube:active {
   border-radius: 9px;
   font-size: 17px;
   padding: 0;
+  position: relative;
 }
 
 .ttt-gomoku-cell[data-player="sun"] {
@@ -3601,6 +3602,210 @@ button.die.held:active {
 
 .die-roll-button:disabled .die {
   opacity: 0.8;
+}
+
+/* ============================================================
+   渲染走查改进
+   ============================================================ */
+
+/* ---------- 猜数字：区间可视化 ---------- */
+
+.guess-stage {
+  display: grid;
+  gap: 16px;
+  justify-items: center;
+  padding: 22px 10px;
+}
+
+.guess-rangebar-wrap {
+  width: min(100%, 560px);
+  display: grid;
+  gap: 7px;
+}
+
+.guess-scale {
+  display: flex;
+  justify-content: space-between;
+  font-size: 10.5px;
+  color: var(--muted-2);
+  font-variant-numeric: tabular-nums;
+  padding: 0 2px;
+}
+
+.guess-rangebar {
+  position: relative;
+  height: 30px;
+  border-radius: 999px;
+  border: 1px solid rgba(126, 178, 224, 0.18);
+  background: rgba(8, 16, 30, 0.8);
+  overflow: visible;
+}
+
+.guess-zone {
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, rgba(53, 226, 197, 0.32), rgba(74, 168, 255, 0.32));
+  border: 1px solid rgba(94, 200, 230, 0.45);
+  box-shadow: 0 0 18px rgba(63, 180, 226, 0.18);
+  transition: left 300ms cubic-bezier(0.32, 0.9, 0.36, 1), width 300ms cubic-bezier(0.32, 0.9, 0.36, 1);
+  min-width: 10px;
+}
+
+.guess-zone.hit {
+  background: linear-gradient(90deg, rgba(70, 214, 151, 0.5), rgba(70, 214, 151, 0.3));
+  border-color: rgba(70, 214, 151, 0.7);
+  box-shadow: 0 0 24px rgba(70, 214, 151, 0.35);
+}
+
+.guess-marks {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.guess-mark {
+  position: absolute;
+  top: 50%;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  box-shadow: 0 0 0 2px rgba(5, 10, 22, 0.9);
+}
+
+.guess-mark.low {
+  background: #4aa8ff;
+}
+
+.guess-mark.high {
+  background: #ff8a6b;
+}
+
+.guess-mark.hit {
+  background: #3fe08f;
+  width: 12px;
+  height: 12px;
+  box-shadow: 0 0 0 2px rgba(5, 10, 22, 0.9), 0 0 14px rgba(63, 224, 143, 0.8);
+}
+
+.guess-controls {
+  display: flex;
+  gap: 9px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.guess-log.low {
+  color: #a8d4ff;
+}
+
+.guess-log.high {
+  color: #ffc2ae;
+}
+
+.guess-log.hit {
+  color: #b8ffd9;
+  border-color: rgba(63, 224, 143, 0.5);
+  background: rgba(63, 224, 143, 0.14);
+}
+
+/* ---------- 反应挑战：飘字 / 待机视觉 / 目标脉冲 ---------- */
+
+.reaction-overlay-icon {
+  font-size: 44px;
+  line-height: 1;
+  filter: drop-shadow(0 6px 14px rgba(2, 8, 20, 0.5));
+}
+
+.reaction-target-glow {
+  position: absolute;
+  width: 220px;
+  height: 220px;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 170, 70, 0.14), transparent 62%);
+  pointer-events: none;
+}
+
+.reaction-target::after {
+  content: "";
+  position: absolute;
+  inset: -9px;
+  border-radius: 50%;
+  border: 2px dashed rgba(255, 214, 140, 0.65);
+  animation: target-ring 1.6s linear infinite;
+}
+
+@keyframes target-ring {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+.reaction-float {
+  position: absolute;
+  z-index: 3;
+  font-size: 15px;
+  font-weight: 800;
+  color: #ffe9b8;
+  text-shadow: 0 2px 6px rgba(2, 8, 20, 0.6);
+  pointer-events: none;
+  animation: float-up 600ms ease-out forwards;
+}
+
+@keyframes float-up {
+  from { opacity: 1; transform: translateY(0); }
+  to { opacity: 0; transform: translateY(-26px); }
+}
+
+/* ---------- 五子棋：盘面质感 ---------- */
+
+.ttt-gomoku-cell.star-point::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: rgba(150, 195, 240, 0.4);
+  pointer-events: none;
+}
+
+.ttt-gomoku-cell[data-player] {
+  background:
+    radial-gradient(circle at 34% 28%, rgba(255, 255, 255, 0.24), transparent 40%),
+    linear-gradient(180deg, rgba(30, 60, 88, 0.5), rgba(10, 24, 40, 0.7));
+  border-color: rgba(126, 178, 224, 0.3);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1);
+}
+
+.ttt-gomoku-cell.last::after {
+  content: "";
+  position: absolute;
+  inset: 4px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 205, 112, 0.9);
+  animation: drop-ok-pulse 1.2s ease-in-out infinite;
+  pointer-events: none;
+}
+
+/* ---------- 五张梭哈：空手牌区收窄 ---------- */
+
+.blackjack-cards:empty {
+  min-height: 56px;
+  border: 1px dashed rgba(126, 178, 224, 0.16);
+  border-radius: 12px;
+}
+
+.blackjack-cards:empty::after {
+  content: "等待发牌";
+  margin: auto;
+  font-size: 12px;
+  color: var(--muted-2);
 }
 
 /* ---------- 动画偏好 ---------- */

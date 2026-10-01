@@ -13,7 +13,6 @@ import { createMazeGame } from './mazeGame.js';
 import { createMemoryGame } from './memoryGame.js';
 import { createMinesweeperGame } from './minesweeperGame.js';
 import { createPegSolitaireGame } from './pegSolitaireGame.js';
-import { createPokerDuelGame } from './pokerDuelGame.js';
 import { createPuzzle15Game } from './puzzle15Game.js';
 import { createReactionGame } from './reactionGame.js';
 import { createReversiGame } from './reversiGame.js';
@@ -24,9 +23,7 @@ import { createSokobanGame } from './sokobanGame.js';
 import { createSolitaireGame } from './solitaireGame.js';
 import { createSpiderGame } from './spiderGame.js';
 import { createSudokuGame } from './sudokuGame.js';
-import { createThreeCardGame } from './threeCardGame.js';
-import { createTicTacToeGame } from './tictactoeGame.js';
-import { createWaterSortGame } from './waterSortGame.js';
+import { createTicTacToeGame } from './tictactoeGame.js';import { createWaterSortGame } from './waterSortGame.js';
 import { createWhackGame } from './whackGame.js';
 import { createXiangqiGame } from './xiangqiGame.js';
 import { createYahtzeeGame } from './yahtzeeGame.js';
@@ -343,28 +340,6 @@ const games = [
     keywords: ['扑克', '牌型', '开牌'],
     summary: '发五张牌后可换最多 3 张，按牌型高低开牌决胜。',
     mount: createBridgeGame
-  },
-  {
-    id: 'three-card',
-    name: '三张牌',
-    icon: '💎',
-    tag: '卡牌',
-    category: '纸牌桌游',
-    keywords: ['炸金花', '豹子', '对子', '三张'],
-    summary: '双方各发三张比牌型，豹子压对子、对子压散牌。',
-    mount: createThreeCardGame,
-    isNew: true
-  },
-  {
-    id: 'poker-duel',
-    name: '扑克对决',
-    icon: '⚔️',
-    tag: '卡牌',
-    category: '纸牌桌游',
-    keywords: ['扑克', '比大小', '对决'],
-    summary: '双方各抽一张比点数，A 最大，先攒够胜场。',
-    mount: createPokerDuelGame,
-    isNew: true
   },
   {
     id: 'solitaire',

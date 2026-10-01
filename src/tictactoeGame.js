@@ -90,6 +90,7 @@ export function createTicTacToeGame(root) {
   let board = emptyBoard();
   let turn = 'sun';
   let moves = 0;
+  let lastMove = null;
 
   function render() {
     boardEl.innerHTML = '';
@@ -103,9 +104,17 @@ export function createTicTacToeGame(root) {
         cell.className = 'ttt-cell ttt-gomoku-cell';
         cell.dataset.row = String(row);
         cell.dataset.col = String(col);
+        if (row === 3 || row === 7 || row === 11) {
+          if (col === 3 || col === 7 || col === 11) {
+            cell.classList.add('star-point');
+          }
+        }
         if (board[row][col]) {
           cell.textContent = PLAYERS[board[row][col]].symbol;
           cell.dataset.player = board[row][col];
+        }
+        if (lastMove && lastMove.row === row && lastMove.col === col) {
+          cell.classList.add('last');
         }
         fragment.appendChild(cell);
       }
@@ -133,6 +142,7 @@ export function createTicTacToeGame(root) {
     }
 
     board[row][col] = turn;
+    lastMove = { row, col };
     moves += 1;
     if (!winnerOf(board)) {
       turn = turn === 'sun' ? 'moon' : 'sun';
@@ -156,6 +166,7 @@ export function createTicTacToeGame(root) {
     board = emptyBoard();
     turn = 'sun';
     moves = 0;
+    lastMove = null;
     render();
   }
 

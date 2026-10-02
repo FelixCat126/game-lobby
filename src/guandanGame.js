@@ -95,7 +95,7 @@ export function createGuandanGame(root) {
         </div>
       </div>
 
-      <p class="help" data-role="log">按江苏规则：能压必须压，队友的牌可自由过。点选手牌后点「出牌」。</p>
+      <p class="help" data-role="log">按江苏休闲规则：能压可不压，队友的牌可自由过。点选手牌后点「出牌」。</p>
     </section>
   `;
 
@@ -134,8 +134,12 @@ export function createGuandanGame(root) {
 
     // 各座位出牌区与剩余数
     for (let seat = 0; seat < 4; seat += 1) {
+      const seatEl = root.querySelector(`[data-seat="${seat}"]`);
       const playedEl = root.querySelector(`[data-role="played-${seat}"]`);
       const countEl = root.querySelector(`[data-role="count-${seat}"]`);
+      if (seatEl) {
+        seatEl.classList.toggle('active-turn', table.turn === seat && table.finishedSeats.length < 3);
+      }
       if (playedEl) {
         const played = table.lastPlay && table.lastPlay.seat === seat ? table.lastPlay.combo : null;
         playedEl.innerHTML = played
@@ -257,6 +261,15 @@ export function createGuandanGame(root) {
             log(`${SEAT_NAMES[seat]} 出 ${comboLabel(beats[0])}`);
           }
         } else {
+          // 过牌气泡
+          const seatEl = root.querySelector(`[data-seat="${seat}"]`);
+          if (seatEl && !seatEl.querySelector(".gd-pass-badge")) {
+            const badge = document.createElement("span");
+            badge.className = "gd-pass-badge";
+            badge.textContent = "过";
+            seatEl.querySelector("header").appendChild(badge);
+            window.setTimeout(() => badge.remove(), 1600);
+          }
           log(`${SEAT_NAMES[seat]} 过`);
         }
       } else {

@@ -39,11 +39,7 @@ export function remainingCount(table, seat) {
 
 /** 当前玩家是否必须出牌（非队友压场时能压必须压） */
 export function mustPlay(table) {
-  const { turn, current, lastPlay } = table;
-  if (!current || !lastPlay) return false;
-  if (lastPlay.seat === turn) return false;
-  if (isTeammate(lastPlay.seat, turn)) return false;
-  return true;
+  return false; // 休闲规则：能压可不压
 }
 
 /** 当前玩家的合法出牌列表 */
@@ -51,9 +47,7 @@ export function legalPlays(table, seat = table.turn) {
   const hand = table.hands[seat];
   const levelRank = table.levelRank;
   if (table.current && table.lastPlay) {
-    const beats = enumerateBeats(hand, table.lastPlay.combo, levelRank);
-    // 队友压场时可自由过，但这里仍返回能压的（由 UI 决定是否出过牌按钮）
-    return beats;
+    return enumerateBeats(hand, table.lastPlay.combo, levelRank);
   }
   return enumerateMoves(hand, levelRank);
 }
@@ -68,19 +62,12 @@ export function playCards(table, seat, cards) {
     return { ok: false, reason: '无效牌型' };
   }
 
-  // 能压必须压（非队友压场时）
-  if (table.current && table.lastPlay && !isTeammate(table.lastPlay.seat, seat)) {
+  // 休闲规则：能压可不压，所以不校验能压必须压，只校验牌型合法性
+  if (table.current && table.lastPlay) {
     const beats = enumerateBeats(hand, table.lastPlay.combo, levelRank);
     const legal = beats.some((beat) => sameCards(beat.cards, cards));
     if (!legal) {
-      return { ok: false, reason: '能压必须压' };
-    }
-  } else if (table.current && table.lastPlay) {
-    // 队友压场：仍需能压才能跟（否则只能过）
-    const beats = enumerateBeats(hand, table.lastPlay.combo, levelRank);
-    const legal = beats.some((beat) => sameCards(beat.cards, cards));
-    if (!legal) {
-      return { ok: false, reason: '压不住队友的牌，请选择「过」' };
+      return { ok: false, reason: '压不住当前牌' };
     }
   } else {
     // 首出：任意合法牌型
@@ -137,15 +124,8 @@ export function playCards(table, seat, cards) {
   return { ok: true };
 }
 
-/** 过牌。能压必须压时不允许过（非队友压场且能压）。 */
+/** 过牌。休闲规则：能压可不压，任何情况下都可以过。 */
 export function passTurn(table, seat) {
-  if (mustPlay(table) && table.turn === seat) {
-    const beats = enumerateBeats(table.hands[seat], table.lastPlay.combo, table.levelRank);
-    if (beats.length > 0) {
-      return { ok: false, reason: '能压必须压' };
-    }
-  }
-
   table.passes += 1;
   table.log.push({ seat, type: 'pass' });
 

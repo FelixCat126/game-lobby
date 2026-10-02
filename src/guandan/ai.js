@@ -1,9 +1,10 @@
 /**
- * 掼蛋 AI（ai.js）— 启发式
+ * 掼蛋 AI（ai.js）— 强化版
  *
- * - 跟牌：从能压的牌里选 key 最小的；对手报牌（≤5 张）时升级强度；队友压场倾向过。
- * - 首出：优先出长牌型（顺子/连对/钢板），其次单张；残局（≤6 张）切换冲刺模式。
- * - 炸弹：仅当（对手报牌 / 不炸即失去出牌权 / 队友头游在望）时使用。
+ * - 规则：能压可不压（休闲），AI 会藏牌（不轻易出大牌/炸弹）。
+ * - 手牌评估：计算「最少手数」（长牌型优先、避免拆散组合）。
+ * - 残局（≤8 张）：穷举所有出牌序列，选最快出完的方案。
+ * - 常规局：启发式（长牌型优先、最小压、队友放行、对手报牌时拦截）。
  */
 
 import { enumerateMoves, enumerateBeats } from './moves.js';
@@ -26,7 +27,6 @@ function keyOf(combo) {
   return combo.key + (combo.count - 1) * 0.1;
 }
 
-/** 从 combos 中选「最小 key」的非炸弹牌 */
 function smallestNonBomb(combos) {
   const nonBombs = combos.filter((combo) => !isBomb(combo));
   if (nonBombs.length === 0) return null;
@@ -34,12 +34,86 @@ function smallestNonBomb(combos) {
   return nonBombs[0];
 }
 
-/** 从 combos 中选最小炸弹 */
 function smallestBomb(combos) {
   const bombs = combos.filter((combo) => isBomb(combo));
   if (bombs.length === 0) return null;
   bombs.sort((a, b) => keyOf(a) - keyOf(b));
   return bombs[0];
+}
+
+/** 评估一手牌的「最少手数」（粗略：长牌型算 1 手，其余按张数估算） */
+function estimateTurns(hand, levelRank) {
+  const all = enumerateMoves(hand, levelRank);
+  const longs = all.filter(isLong).sort((a, b) => b.count - a.count);
+  let covered = new Set();
+  let turns = 0;
+
+  for (const combo of longs) {
+    const ids = combo.cards.map((c) => c.id);
+    if (ids.some((id) => covered.has(id))) continue;
+    turns += 1;
+    ids.forEach((id) => covered.add(id));
+  }
+
+  const remaining = hand.filter((card) => !covered.has(card.id));
+  if (remaining.length > 0) {
+    const rest = enumerateMoves(remaining, levelRank);
+    const groups = rest.filter((combo) => combo.count >= 2).sort((a, b) => b.count - a.count);
+    const restCovered = new Set();
+    let restTurns = 0;
+    for (const combo of groups) {
+      const ids = combo.cards.map((c) => c.id);
+      if (ids.some((id) => restCovered.has(id))) continue;
+      restTurns += 1;
+      ids.forEach((id) => restCovered.add(id));
+    }
+    const singles = remaining.filter((card) => !restCovered.has(card.id));
+    restTurns += singles.length;
+    turns += restTurns;
+  }
+
+  return turns;
+}
+
+/** 残局穷举：从手牌出发，DFS 找最快出完的出牌序列 */
+function solveEndgame(hand, levelRank, current, depth = 0) {
+  if (hand.length === 0) return { turns: 0, sequence: [] };
+  if (depth > 8) return null;
+
+  const all = current ? enumerateBeats(hand, current, levelRank) : enumerateMoves(hand, levelRank);
+  // 优先尝试能一把出完的
+  const fullHand = all.find((combo) => combo.count === hand.length);
+  if (fullHand) {
+    return { turns: 1, sequence: [fullHand] };
+  }
+
+  // 按「出完后剩余牌的最少手数」排序尝试
+  const candidates = all
+    .filter((combo) => !isBomb(combo) || hand.length <= 4)
+    .map((combo) => {
+      const remaining = hand.filter((card) => !combo.cards.some((c) => c.id === card.id));
+      const restTurns = estimateTurns(remaining, levelRank);
+      return { combo, remaining, restTurns };
+    })
+    .sort((a, b) => a.restTurns - b.restTurns || keyOf(a.combo) - keyOf(b.combo));
+
+  let best = null;
+  for (const { combo, remaining, restTurns } of candidates.slice(0, 6)) {
+    const sub = solveEndgame(remaining, levelRank, null, depth + 1);
+    if (!sub) continue;
+    const total = 1 + sub.turns;
+    if (!best || total < best.turns) {
+      best = { turns: total, sequence: [combo, ...sub.sequence] };
+    }
+    if (best.turns <= 2) break;
+  }
+
+  // 也考虑「过」的情况（如果当前有牌可压但选择过，对手继续出）
+  if (current && best === null) {
+    return null; // 残局不能过
+  }
+
+  return best;
 }
 
 /** 决定 AI 在当前局面下出什么。返回 { cards } 或 'pass'。 */
@@ -54,32 +128,27 @@ export function decide(table, seat, opponentsRemaining = [27, 27, 27]) {
     : 99;
   const opponentThreat = minOpponentRemaining <= 5;
 
-  // 残局冲刺：只剩 ≤6 张时尽量一把出完
-  if (hand.length <= 6) {
-    const all = enumerateMoves(hand, levelRank);
-    const fullHand = all.find((combo) => combo.count === hand.length);
-    if (fullHand) {
-      if (!current || canBeat(fullHand, lastPlay.combo, levelRank)) {
-        return { cards: fullHand.cards };
-      }
+  // 残局穷举（≤8 张）
+  if (hand.length <= 8) {
+    const solution = solveEndgame(hand, levelRank, current?.combo ?? null);
+    if (solution && solution.sequence.length > 0) {
+      return { cards: solution.sequence[0].cards };
     }
+    // 穷举失败时退回启发式
   }
 
   // 首出
   if (!current) {
     const all = enumerateMoves(hand, levelRank);
-    // 优先长牌型
     const longs = all.filter(isLong);
     if (longs.length > 0) {
       longs.sort((a, b) => b.count - a.count || keyOf(b) - keyOf(a));
       return { cards: longs[0].cards };
     }
-    // 其次最小单张/对子/三张
     const smallest = smallestNonBomb(all);
     if (smallest) {
       return { cards: smallest.cards };
     }
-    // 只有炸弹可出：出最小炸弹
     const bomb = smallestBomb(all);
     if (bomb) {
       return { cards: bomb.cards };
@@ -97,7 +166,7 @@ export function decide(table, seat, opponentsRemaining = [27, 27, 27]) {
     return 'pass';
   }
 
-  // 对手压场：能压必须压
+  // 对手压场：能压可不压，AI 选择性地压
   const beats = enumerateBeats(hand, lastPlay.combo, levelRank);
   if (beats.length === 0) {
     return 'pass';
@@ -106,14 +175,12 @@ export function decide(table, seat, opponentsRemaining = [27, 27, 27]) {
   const nonBombs = beats.filter((combo) => !isBomb(combo));
   const smallest = smallestNonBomb(beats);
 
-  // 对手报牌（≤5 张）：优先用大牌拦截，保留炸弹；若只有炸弹则必炸
+  // 对手报牌（≤5 张）：优先用大牌拦截，保留炸弹
   if (opponentThreat) {
     if (nonBombs.length > 0) {
-      // 选能压的非炸弹里 key 最大的（大牌拦截）
       nonBombs.sort((a, b) => keyOf(b) - keyOf(a));
       return { cards: nonBombs[0].cards };
     }
-    // 只有炸弹：必炸
     const bomb = smallestBomb(beats);
     if (bomb) {
       return { cards: bomb.cards };
@@ -121,15 +188,26 @@ export function decide(table, seat, opponentsRemaining = [27, 27, 27]) {
     return 'pass';
   }
 
-  // 常规：最小非炸弹压
+  // 常规：评估「压了之后手牌是否更优」，否则藏牌
   if (smallest) {
-    return { cards: smallest.cards };
+    const afterPlay = hand.filter((card) => !smallest.cards.some((c) => c.id === card.id));
+    const turnsBefore = estimateTurns(hand, levelRank);
+    const turnsAfter = estimateTurns(afterPlay, levelRank);
+    // 压了之后手数不增加，或对手也快出完 → 压
+    if (turnsAfter <= turnsBefore || minOpponentRemaining <= 8) {
+      return { cards: smallest.cards };
+    }
+    // 藏牌：能压但不压
+    return 'pass';
   }
 
-  // 只有炸弹能压：本轮不炸即失去出牌权才炸
+  // 只有炸弹能压：不轻易炸，除非对手报牌或本轮不炸即失去出牌权
   const bomb = smallestBomb(beats);
   if (bomb && beats.every((combo) => isBomb(combo))) {
-    return { cards: bomb.cards };
+    const opponentsClose = opponentsRemaining.some((count) => count <= 8 && count > 0);
+    if (opponentsClose) {
+      return { cards: bomb.cards };
+    }
   }
 
   return 'pass';

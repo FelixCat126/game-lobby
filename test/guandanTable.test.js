@@ -62,7 +62,7 @@ test('完整一轮：能压必须压 + 连续过结束本轮', () => {
   assert.ok(!r9.ok || r9.reason); // 南压不住对 K，出牌应失败
 });
 
-test('能压必须压：压不住时不允许过', () => {
+test('休闲规则：能压可不压，任何情况都可以过', () => {
   const hands = [
     [c('S', 3, 1), c('D', 3, 2), c('S', 7, 9), c('D', 7, 10), c('H', 8, 11)],
     [c('S', 4, 3), c('D', 4, 4), c('S', 9, 12), c('D', 9, 13), c('H', 10, 14)],
@@ -71,11 +71,14 @@ test('能压必须压：压不住时不允许过', () => {
   ];
   const table = createTable(hands, LEVEL, 0);
 
-  // 南出对 3（西的对 4 能压，不能过）
+  // 南出对 3，西有对 4 能压，但休闲规则下可以过
   playCards(table, 0, [table.hands[0][0], table.hands[0][1]]);
   const westPass = passTurn(table, 1);
-  assert.ok(!westPass.ok);
-  assert.ok(westPass.reason.includes('能压必须压'));
+  assert.ok(westPass.ok);
+
+  // 北也可以过
+  const northPass = passTurn(table, 2);
+  assert.ok(northPass.ok);
 });
 
 test('队友的牌可以自由过', () => {
@@ -88,9 +91,9 @@ test('队友的牌可以自由过', () => {
   const table = createTable(hands, LEVEL, 0);
 
   playCards(table, 0, [table.hands[0][0]]); // 南出 3
-  // 西（对手）有 5 能压，不能过
+  // 西（对手）有 5，休闲规则下可以过
   const westPass = passTurn(table, 1);
-  assert.ok(!westPass.ok);
+  assert.ok(westPass.ok);
 
   // 北（南的队友）有 6，队友的牌可自由过
   const northPass = passTurn(table, 2);

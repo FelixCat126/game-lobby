@@ -318,7 +318,7 @@ const games = [
     tag: '卡牌',
     category: '纸牌桌游',
     keywords: ['掼蛋', '逢人配', '升级', '2v2', '江苏'],
-    summary: '江苏规则人机 2v2，逢人配变牌、进贡升级、能压必须压。',
+    summary: '江苏休闲规则人机 2v2，能压可不压，逢人配变牌、进贡升级。',
     mount: createGuandanGame,
     isNew: true
   },

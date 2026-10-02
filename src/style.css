@@ -3909,6 +3909,60 @@ button.die.held:active {
   justify-content: center;
 }
 
+.gd-played .gd-card {
+  animation: card-play-in 260ms cubic-bezier(0.2, 0.9, 0.3, 1.2);
+}
+
+@keyframes card-play-in {
+  0% {
+    opacity: 0;
+    transform: translateY(-24px) scale(0.7) rotate(-8deg);
+  }
+  60% {
+    opacity: 1;
+    transform: translateY(2px) scale(1.04) rotate(2deg);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1) rotate(0deg);
+  }
+}
+
+.gd-seat.active-turn {
+  border-color: rgba(53, 226, 197, 0.45);
+  box-shadow:
+    inset 0 0 0 1px rgba(53, 226, 197, 0.3),
+    0 0 22px rgba(53, 226, 197, 0.12);
+}
+
+.gd-seat.active-turn header::after {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 10px rgba(53, 226, 197, 0.8);
+  animation: pulse-dot 1.6s ease-in-out infinite;
+}
+
+.gd-pass-badge {
+  display: inline-block;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--muted);
+  background: rgba(126, 178, 224, 0.12);
+  border: 1px solid rgba(126, 178, 224, 0.2);
+  animation: pass-pop 300ms ease;
+}
+
+@keyframes pass-pop {
+  0% { opacity: 0; transform: scale(0.7); }
+  70% { transform: scale(1.08); }
+  100% { opacity: 1; transform: scale(1); }
+}
+
 .gd-count {
   font-size: 11px;
   color: var(--muted-2);

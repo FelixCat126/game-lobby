@@ -2,7 +2,7 @@
 // 本文件不 import events.js（避免循环依赖），运行时能力全部通过 ctx 提供。
 
 import { isRed, isBlack } from './cards.js';
-import { hasSkill, aliveFromSeat, othersFromSeat, distanceTo } from './state.js';
+import { hasSkill, aliveFromSeat, othersFromSeat, distanceTo, lordPlayer } from './state.js';
 import { findGeneral } from './generals.js';
 
 // 事件钩子：按座次（从当前回合角色起）遍历存活角色的技能
@@ -136,11 +136,41 @@ export function activeSkills(ctx, player) {
   if (hasSkill(player, 'guhuo') && hand.length > 0) {
     list.push({ skill: 'guhuo', label: '蛊惑', mode: 'guhuo' });
   }
+  // 重铸铁索（任何人持有铁索连环；庞统连环可用梅花手牌）
+  if (hand.some((c) => c.sub === 'tiesuo' || (c.suit === '♣' && hasSkill(player, 'lianhuan')))) {
+    list.push({ skill: 'chongzhu', label: '重铸（铁索/梅花）', mode: 'chongzhu' });
+  }
+  // 制霸（主公技）：其他吴角色与主公孙策拼点
+  const lordP = lordPlayer(ctx.state);
+  if (lordP && lordP.general === 'sunce' && lordP.alive && lordP.seat !== player.seat
+    && player.faction === '吴' && !tf.zhiba) {
+    list.push({ skill: 'zhiba', label: '制霸（与主公拼点）', mode: 'zhiba' });
+  }
+  if (hasSkill(player, 'quhu') && !tf.quhu && hand.length > 0) {
+    list.push({ skill: 'quhu', label: '驱虎（拼点）', mode: 'quhu' });
+  }
+  if (hasSkill(player, 'dimeng') && !tf.dimeng && hand.length > 0) {
+    list.push({ skill: 'dimeng', label: '缔盟', mode: 'dimeng' });
+  }
+  if (hasSkill(player, 'zhijian') && hand.some((c) => c.type === 'equip')) {
+    list.push({ skill: 'zhijian', label: '直谏', mode: 'zhijian' });
+  }
+  if (hasSkill(player, 'jixi') && (player.fields?.length || 0) > 0) {
+    list.push({ skill: 'jixi', label: '急袭（田当顺手）', mode: 'jixi' });
+  }
   // 牌转化类（选牌 + 目标）
   if (hasSkill(player, 'wusheng')) list.push({ skill: 'wusheng', label: '武圣→杀', mode: 'convert', as: '杀', filter: (c) => isRed(c) });
   if (hasSkill(player, 'longdan')) list.push({ skill: 'longdan', label: '龙胆→杀', mode: 'convert', as: '杀', filter: (c) => c.sub === 'shan' });
   if (hasSkill(player, 'qixi')) list.push({ skill: 'qixi', label: '奇袭→拆', mode: 'convert', as: '过河拆桥', filter: (c) => isBlack(c) });
   if (hasSkill(player, 'guose')) list.push({ skill: 'guose', label: '国色→乐', mode: 'convert', as: '乐不思蜀', filter: (c) => isRed(c) });
+  if (hasSkill(player, 'huoji')) list.push({ skill: 'huoji', label: '火计→火攻', mode: 'convert', as: '火攻', filter: (c) => isRed(c) });
+  if (hasSkill(player, 'lianhuan')) list.push({ skill: 'lianhuan', label: '连环→铁索', mode: 'convert', as: '铁索连环', filter: (c) => c.suit === '♣' });
+  if (hasSkill(player, 'duanliang')) list.push({ skill: 'duanliang', label: '断粮→兵粮', mode: 'convert', as: '兵粮寸断', filter: (c) => isBlack(c) && (c.type === 'basic' || c.type === 'equip') });
+  if (hasSkill(player, 'jiuchi')) list.push({ skill: 'jiuchi', label: '酒池→酒', mode: 'convert', as: '酒', filter: (c) => c.suit === '♠' });
+  if (hasSkill(player, 'shuangxiong') && tf.shuangxiong) {
+    const wantRed = tf.shuangxiong === 'red';
+    list.push({ skill: 'shuangxiong', label: `双雄→决斗（${wantRed ? '红' : '黑'}）`, mode: 'convert', as: '决斗', filter: (c) => isRed(c) === wantRed });
+  }
   return list;
 }
 

@@ -115,8 +115,12 @@ export function lordPlayer(state) {
 }
 
 export function hasSkill(player, skillId) {
+  if (player.skillsLost) return false; // 断肠：失去所有武将技能
   const g = findGeneral(player.general);
-  return !!g && g.skills.includes(skillId);
+  if (g && g.skills.includes(skillId)) return true;
+  if (player.awakenedSkills?.includes(skillId)) return true; // 凿险/魂姿/志继觉醒后获得
+  // 左慈化身：当前亮出的化身技能视为拥有
+  return player.huashenActive?.skillId === skillId;
 }
 
 // ---------- 距离与攻击范围 ----------
@@ -137,6 +141,7 @@ export function distanceTo(state, fromSeat, toSeat) {
   const to = state.players[toSeat];
   let d = baseDistance(state, fromSeat, toSeat);
   if (from && hasSkill(from, 'mashu')) d -= 1;
+  if (from && hasSkill(from, 'tuntian')) d -= (from.fields?.length || 0); // 屯田：距离-X
   if (from && from.equips.horseMinus) d -= 1;
   if (to && to.equips.horsePlus) d += 1;
   return Math.max(1, d);

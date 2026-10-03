@@ -180,6 +180,20 @@ const SURNAME = {
   xiaoqiao:      '小乔',
   zhangjiao:     '张',
   yuji:          '于',
+  xunyu:         '荀',
+  wolong:        '诸葛',
+  yanliang:      '颜',
+  pangde:        '庞',
+  xuhuang:       '徐',
+  zhurong:       '祝融',
+  sunjian:       '孙',
+  dongzhuo:      '董',
+  caiwenji:      '蔡',
+  liushan:       '刘',
+  zhanghe:       '张',
+  dengai:        '邓',
+  zhangzhao:     '张昭',
+  zuoci:         '左',
 };
 
 const FACTIONS = {
@@ -229,6 +243,20 @@ const FACTIONS = {
     xiaoqiao:      '吴',
     zhangjiao:     '群',
     yuji:          '群',
+    xunyu:         '魏',
+    wolong:        '蜀',
+    yanliang:      '群',
+    pangde:        '群',
+    xuhuang:       '魏',
+    zhurong:       '群',
+    sunjian:       '吴',
+    dongzhuo:      '群',
+    caiwenji:      '群',
+    liushan:       '蜀',
+    zhanghe:       '魏',
+    dengai:        '魏',
+    zhangzhao:     '吴',
+    zuoci:         '群',
 };
 
 const PORTRAITS = {
@@ -278,6 +306,20 @@ const PORTRAITS = {
   xiaoqiao:      { head: 'bun', beard: 'none', weapon: 'fan', extra: null },
   zhangjiao:     { head: 'cloth', beard: 'long', weapon: 'sword', extra: null },
   yuji:          { head: 'cloth', beard: 'goatee', weapon: 'gourd', extra: null },
+  xunyu:         { head: 'lordcap', beard: 'goatee', weapon: 'roundfan', extra: null },
+  wolong:        { head: 'cloth', beard: 'none', weapon: 'fan', extra: null },
+  yanliang:      { head: 'helmet', beard: 'full', weapon: 'blade', extra: null },
+  pangde:        { head: 'helmet', beard: 'short', weapon: 'spear', extra: null },
+  xuhuang:       { head: 'helmet', beard: 'short', weapon: 'halberd', extra: null },
+  zhurong:       { head: 'bun', beard: 'none', weapon: 'dagger', extra: null },
+  sunjian:       { head: 'guanjin', beard: 'full', weapon: 'guandao', extra: null },
+  dongzhuo:      { head: 'lordcap', beard: 'full', weapon: 'sword', extra: null },
+  caiwenji:      { head: 'bun', beard: 'none', weapon: 'roundfan', extra: null },
+  liushan:       { head: 'topknot', beard: 'none', weapon: 'roundfan', extra: null },
+  zhanghe:       { head: 'helmet', beard: 'goatee', weapon: 'spear', extra: null },
+  dengai:        { head: 'helmet', beard: 'none', weapon: 'blade', extra: null },
+  zhangzhao:     { head: 'lordcap', beard: 'long', weapon: 'roundfan', extra: null },
+  zuoci:         { head: 'cloth', beard: 'long', weapon: 'gourd', extra: null },
 };
 
 

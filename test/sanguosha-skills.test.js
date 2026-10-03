@@ -503,6 +503,7 @@ test('流离：把杀转移给距离1内的其他角色', async () => {
   s.players[0].hand = [];
   s.players[1].identity = 'rebel';
   s.players[1].hand = [grab(s, 'sha')];
+  s.drawPile.push(grab(s, 'shan'), grab(s, 'shan')); // 固定摸牌，避免 AI 摸到其他进攻牌
   s.players[7].hand = [];
   const hp7 = s.players[7].hp;
   await theirTurn(s, 1, [

@@ -34,11 +34,11 @@ export const GENERALS = [
   // 风 / 火扩展
   { id: 'huangzhong', name: '黄忠', faction: '蜀', hp: 4, gender: 'm', skills: ['liegong'] },
   { id: 'weiyan', name: '魏延', faction: '蜀', hp: 4, gender: 'm', skills: ['kuanggu'] },
-  { id: 'jiangwei', name: '姜维', faction: '蜀', hp: 4, gender: 'm', skills: ['tiaoxin'] },
-  { id: 'pangtong', name: '庞统', faction: '蜀', hp: 3, gender: 'm', skills: ['niepan'] },
+  { id: 'jiangwei', name: '姜维', faction: '蜀', hp: 4, gender: 'm', skills: ['tiaoxin', 'ziji'] },
+  { id: 'pangtong', name: '庞统', faction: '蜀', hp: 3, gender: 'm', skills: ['lianhuan', 'niepan'] },
   { id: 'xiahouyuan', name: '夏侯渊', faction: '魏', hp: 4, gender: 'm', skills: ['shensu'] },
   { id: 'caoren', name: '曹仁', faction: '魏', hp: 4, gender: 'm', skills: ['jushou'] },
-  { id: 'sunce', name: '孙策', faction: '吴', hp: 4, gender: 'm', skills: ['jiangang'] },
+  { id: 'sunce', name: '孙策', faction: '吴', hp: 4, gender: 'm', skills: ['jiangang', 'hunzi', 'zhiba'] },
   // 林 / 其他扩展
   { id: 'caopi', name: '曹丕', faction: '魏', hp: 3, gender: 'm', skills: ['xingshang', 'fangzhu'] },
   { id: 'xushu', name: '徐庶', faction: '蜀', hp: 3, gender: 'm', skills: ['wuyan'] },
@@ -54,6 +54,23 @@ export const GENERALS = [
   { id: 'xiaoqiao', name: '小乔', faction: '吴', hp: 3, gender: 'f', skills: ['hongyan', 'tianxiang'] },
   { id: 'zhangjiao', name: '张角', faction: '群', hp: 3, gender: 'm', skills: ['jilei', 'guidao'] },
   { id: 'yuji', name: '于吉', faction: '群', hp: 3, gender: 'm', skills: ['guhuo'] },
+  // ===== 火包（官方 8 将：典韦/荀彧/庞统/卧龙诸葛/袁绍/颜良&文丑/贾诩/庞德） =====
+  { id: 'xunyu', name: '荀彧', faction: '魏', hp: 3, gender: 'm', skills: ['quhu', 'jiemin'] },
+  { id: 'wolong', name: '卧龙诸葛', faction: '蜀', hp: 3, gender: 'm', skills: ['bazhen', 'huoji', 'kanpo'] },
+  { id: 'yanliang', name: '颜良&文丑', faction: '群', hp: 4, gender: 'm', skills: ['shuangxiong'] },
+  { id: 'pangde', name: '庞德', faction: '群', hp: 4, gender: 'm', skills: ['mashu', 'mengjin'] },
+  // ===== 林包（官方 8 将：曹丕/徐晃/孟获/祝融/孙坚/鲁肃/董卓/蔡文姬） =====
+  { id: 'xuhuang', name: '徐晃', faction: '魏', hp: 4, gender: 'm', skills: ['duanliang'] },
+  { id: 'zhurong', name: '祝融', faction: '群', hp: 4, gender: 'f', skills: ['juxiang', 'lieren'] },
+  { id: 'sunjian', name: '孙坚', faction: '吴', hp: 4, gender: 'm', skills: ['yinghun'] },
+  { id: 'dongzhuo', name: '董卓', faction: '群', hp: 8, gender: 'm', skills: ['jiuchi', 'roulin', 'benghuai', 'baonve'] },
+  { id: 'caiwenji', name: '蔡文姬', faction: '群', hp: 3, gender: 'f', skills: ['bege', 'duanchang'] },
+  // ===== 山包（官方 8 将：刘禅/孙策/张郃/邓艾/姜维/张昭&张纮/左慈） =====
+  { id: 'liushan', name: '刘禅', faction: '蜀', hp: 3, gender: 'm', skills: ['xiangle', 'fangquan', 'ruoyu'] },
+  { id: 'zhanghe', name: '张郃', faction: '魏', hp: 4, gender: 'm', skills: ['qiaobian'] },
+  { id: 'dengai', name: '邓艾', faction: '魏', hp: 4, gender: 'm', skills: ['tuntian', 'zaoxian'] },
+  { id: 'zhangzhao', name: '张昭&张纮', faction: '吴', hp: 3, gender: 'm', skills: ['zhijian', 'guzheng'] },
+  { id: 'zuoci', name: '左慈', faction: '群', hp: 3, gender: 'm', skills: ['huashen', 'xinsheng'] },
 ];
 
 export const SKILL_INFO = {
@@ -124,7 +141,40 @@ export const SKILL_INFO = {
   jilei: { name: '雷击', desc: '当你使用或打出【闪】时，可令一名角色判定：若结果为黑桃，你对其造成2点雷电伤害。' },
   guidao: { name: '鬼道', desc: '在一名角色的判定牌生效前，你可以打出一张黑色牌替换之。' },
   guhuo: { name: '蛊惑', desc: '你可以扣置一张手牌当任意基本牌或普通锦囊牌使用或打出。有角色质疑则亮出此牌：为假则此牌作废，为真则质疑者各失去1点体力。' },
-  luanwu: { name: '乱武', desc: '限定技，出牌阶段：令所有其他角色选择——对与其距离最近的另一名角色使用一张杀，或失去1点体力。' }
+  luanwu: { name: '乱武', desc: '限定技，出牌阶段：令所有其他角色选择——对与其距离最近的另一名角色使用一张杀，或失去1点体力。' },
+  // ===== 火包技能（官方文本） =====
+  quhu: { name: '驱虎', desc: '出牌阶段限一次：与一名体力值大于你的角色拼点，赢则令其对其攻击范围内你选择的一名角色造成1点伤害，没赢则其对你造成1点伤害。' },
+  jiemin: { name: '节命', desc: '当你受到1点伤害后，可令一名角色摸X张牌（X为其体力上限且至多为5）。' },
+  bazhen: { name: '八阵', desc: '锁定：若你的装备区没有防具，视为你装备着八卦阵。' },
+  huoji: { name: '火计', desc: '出牌阶段限一次（转化）：将一张红色手牌当【火攻】使用。' },
+  kanpo: { name: '看破', desc: '你可以将一张黑色手牌当【无懈可击】使用。' },
+  shuangxiong: { name: '双雄', desc: '摸牌阶段结束时，你可判定：若为红色，本回合你可将一张红色手牌当【决斗】使用；若为黑色，则将黑色手牌当【决斗】使用。' },
+  mengjin: { name: '猛进', desc: '当你使用的【杀】被目标角色的【闪】抵消时，你可以弃置其一张牌。' },
+  lianhuan: { name: '连环', desc: '你可以将一张梅花手牌当【铁索连环】使用或重铸。' },
+  // ===== 林包技能（官方文本） =====
+  duanliang: { name: '断粮', desc: '你可以将一张黑色的基本牌或装备牌当【兵粮寸断】使用；距离2以内的角色均可成为目标。' },
+  juxiang: { name: '巨象', desc: '锁定：【南蛮入侵】对你无效；其他角色使用的【南蛮入侵】结算结束后置入弃牌堆时，你获得之。' },
+  lieren: { name: '烈刃', desc: '当你使用【杀】对目标角色造成伤害后，可与其拼点：若你赢，你获得其一张牌。' },
+  yinghun: { name: '英魂', desc: '回合开始阶段，若你已受伤，可选择一项：令一名其他角色摸X张牌然后弃置一张手牌；或令其摸一张牌然后弃置X张手牌（X为你已损失的体力值）。' },
+  jiuchi: { name: '酒池', desc: '你可以将一张黑桃手牌当【酒】使用。' },
+  roulin: { name: '肉林', desc: '锁定：你对女性角色、女性角色对你使用【杀】时，该【杀】需两张【闪】抵消。' },
+  benghuai: { name: '崩坏', desc: '锁定：回合结束时，若你的体力值不是全场最高的，你须减1点体力或减1点体力上限。' },
+  baonve: { name: '暴虐', desc: '主公技：其他群雄角色对你造成伤害后，你可判定：若为黑桃，你回复1点体力。', lord: true },
+  bege: { name: '悲歌', desc: '一名角色受到【杀】造成的伤害后，你可弃置一张牌令其判定：♥其回复1点体力；♦其摸两张牌；♣伤害来源弃置两张牌；♠伤害来源翻面。' },
+  duanchang: { name: '断肠', desc: '锁定：当你死亡时，杀死你的角色失去所有武将技能。' },
+  // ===== 山包技能（官方文本） =====
+  xiangle: { name: '享乐', desc: '锁定：当其他角色使用【杀】指定你为目标时，其需额外弃置一张基本牌，否则此【杀】对你无效。' },
+  fangquan: { name: '放权', desc: '你可以跳过出牌阶段；若如此做，回合结束时你弃置一张手牌并令一名其他角色获得一个额外回合。' },
+  ruoyu: { name: '若愚', desc: '主公技，锁定：当你进入濒死状态时，你加1点体力上限并回复1点体力。', lord: true },
+  qiaobian: { name: '巧变', desc: '你可以弃置一张手牌跳过摸牌/出牌/弃牌阶段：跳过摸牌可获得至多两名角色各一张手牌；跳过出牌可移动场上一张牌到另一名角色的对应区域。' },
+  tuntian: { name: '屯田', desc: '当你于回合外失去牌后，可判定：若为红色，判定牌置于你的武将牌上称为【田】；你计算与其他角色的距离-X（X为田数）。' },
+  zaoxian: { name: '凿险', desc: '觉醒技：准备阶段开始时，若【田】数达到3或更多，你减1点体力上限并获得【急袭】。' },
+  jixi: { name: '急袭', desc: '你可以将一张【田】当【顺手牵羊】使用。' },
+  zhijian: { name: '直谏', desc: '出牌阶段：你可以将手牌中的一张装备牌置于一名其他角色的装备区里（替换原装备），然后摸一张牌。' },
+  guzheng: { name: '固政', desc: '其他角色的弃牌阶段结束时，你可以将其于此阶段内弃置的一张牌返还给该角色，然后你获得其余于此阶段内弃置的牌。' },
+  ziji: { name: '志继', desc: '觉醒技：结束阶段开始时，若你没有手牌，你选择回复1点体力或摸两张牌，然后获得【观星】。' },
+  hunzi: { name: '魂姿', desc: '觉醒技：准备阶段开始时，若你的体力值为1，你减1点体力上限，然后获得【英姿】和【英魂】。' },
+  zhiba: { name: '制霸', desc: '主公技：其他吴势力角色的出牌阶段限一次，该角色可以与你拼点：若其赢，视为其对你使用一张【决斗】；若其没赢，你获得此次拼点的两张牌。', lord: true }
 };
 
 const byId = new Map(GENERALS.map((g) => [g.id, g]));

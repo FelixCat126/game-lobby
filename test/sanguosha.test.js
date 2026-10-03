@@ -18,10 +18,10 @@ const SILENT_IO = { log() {}, onState() {}, wait: async () => {}, isAborted: () 
 
 // ---------- 牌堆 ----------
 
-test('标准牌堆共 104 张且 id 唯一', () => {
+test('牌堆共 127 张（标准 104 + 军争 23）且 id 唯一', () => {
   const deck = buildDeck();
-  assert.equal(deck.length, 104);
-  assert.equal(new Set(deck.map((c) => c.id)).size, 104);
+  assert.equal(deck.length, 127);
+  assert.equal(new Set(deck.map((c) => c.id)).size, 127);
 });
 
 test('关键牌张数与标准版一致', () => {
@@ -41,8 +41,8 @@ test('关键牌张数与标准版一致', () => {
   assert.equal(count('horseMinus'), 3);
 });
 
-test('全部 46 名武将定义完整且无重复', () => {
-  assert.equal(GENERALS.length, 46);
+test('全部 60 名武将定义完整且无重复', () => {
+  assert.equal(GENERALS.length, 60);
   const seen = new Set();
   for (const g of GENERALS) {
     assert.ok(g.name && g.faction && g.hp >= 3, `${g.name} 定义不完整`);

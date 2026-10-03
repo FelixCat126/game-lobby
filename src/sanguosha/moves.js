@@ -25,6 +25,10 @@ export function cardUseInfo(ctx, player, card, asName = null) {
     return { ok: true, targets: [], min: 0, max: 0 };
   }
   if (sub === 'wuxie') return { ok: false, reason: '无懈可击只能在锦囊结算时打出', targets: [], min: 0, max: 0 };
+  if (sub === 'jiu') {
+    if (player.turnFlags.jiuUsed) return { ok: false, reason: '本回合已使用过酒', targets: [], min: 0, max: 0 };
+    return { ok: true, targets: [], min: 0, max: 0 };
+  }
 
   if (NO_TARGET_CARDS.has(sub)) {
     if (sub === 'shandian' && player.judgement.some((c) => c.sub === 'shandian')) {
@@ -102,6 +106,25 @@ export function cardUseInfo(ctx, player, card, asName = null) {
     return { ok: true, targets, min: 1, max: 1 };
   }
 
+  if (sub === 'huogong') {
+    const targets = candidates.filter((t) => t.hand.length > 0).map((t) => t.seat);
+    if (!targets.length) return { ok: false, reason: '无人有手牌可展示', targets: [], min: 0, max: 0 };
+    return { ok: true, targets, min: 1, max: 1 };
+  }
+  if (sub === 'tiesuo') {
+    if (!candidates.length) return { ok: false, reason: '无合法目标', targets: [], min: 0, max: 0 };
+    return { ok: true, targets: candidates.map((t) => t.seat), min: 1, max: 2 };
+  }
+  if (sub === 'bingliang') {
+    // 普通兵粮寸断距离1；徐晃断粮转换后距离2
+    const dist = asName && hasSkill(player, 'duanliang') ? 2 : 1;
+    const targets = candidates.filter((t) => !t.judgement.some((c) => c.sub === 'bingliang')
+      && distanceTo(state, player.seat, t.seat) <= dist
+      && !targetFilter(ctx, player, '兵粮寸断', t)).map((t) => t.seat);
+    if (!targets.length) return { ok: false, reason: '距离内无合法目标', targets: [], min: 0, max: 0 };
+    return { ok: true, targets, min: 1, max: 1 };
+  }
+
   if (sub === 'jiedao') {
     const holders = candidates.filter((t) => t.equips.weapon && t.hand.length >= 0).map((t) => t.seat);
     if (!holders.length) return { ok: false, reason: '无人装备武器', targets: [], min: 0, max: 0 };
@@ -122,7 +145,8 @@ export function subOfName(name) {
     '杀': 'sha', '闪': 'shan', '桃': 'tao', '无中生有': 'wuzhong', '过河拆桥': 'chai',
     '顺手牵羊': 'shunshou', '决斗': 'juedou', '借刀杀人': 'jiedao', '无懈可击': 'wuxie',
     '南蛮入侵': 'nanman', '万箭齐发': 'wanjian', '桃园结义': 'taoyuan',
-    '乐不思蜀': 'lebusishu', '闪电': 'shandian'
+    '乐不思蜀': 'lebusishu', '闪电': 'shandian',
+    '酒': 'jiu', '火攻': 'huogong', '铁索连环': 'tiesuo', '兵粮寸断': 'bingliang'
   }[name] || name;
 }
 
@@ -178,6 +202,26 @@ export function skillUseInfo(ctx, player, skill) {
     case 'guhuo':
       // 蛊惑：先选 1 张扣置手牌，声称与目标在结算时询问
       return { targets: [], min: 0, max: 0, cards: 1 };
+    case 'chongzhu':
+      return { targets: [], min: 0, max: 0, cards: 1 };
+    case 'zhiba':
+      return { targets: [], min: 0, max: 0, cards: 1 };
+    case 'quhu': {
+      // 驱虎：只能与体力值大于自己的角色拼点
+      const ts = others.filter((t) => t.hp > player.hp && t.hand.length > 0).map((t) => t.seat);
+      return { targets: ts, min: 1, max: 1, cards: 1 };
+    }
+    case 'dimeng':
+      return { targets: others.map((t) => t.seat), min: 2, max: 2, cards: 1 };
+    case 'zhijian': {
+      const ts = others.map((t) => t.seat);
+      return { targets: ts, min: 1, max: 1, cards: 1 };
+    }
+    case 'jixi': {
+      // 急袭：田当顺手牵羊，距离1（屯田已减距离）
+      const ts = others.filter((t) => distanceTo(state, player.seat, t.seat) <= 1 && hasAnyCard(t)).map((t) => t.seat);
+      return { targets: ts, min: 1, max: 1, cards: 0 };
+    }
     case 'lijian': {
       const males = others.filter((t) => t.gender === 'm').map((t) => t.seat);
       return { targets: males, min: 2, max: 2, cards: 1, note: '先选决斗使用者，再选目标' };
@@ -193,6 +237,26 @@ export function skillUseInfo(ctx, player, skill) {
       return { targets: chaiTargets(ctx, player), min: 1, max: 1, cards: 1, as: '过河拆桥' };
     case 'guose':
       return { targets: leTargets(ctx, player), min: 1, max: 1, cards: 1, as: '乐不思蜀' };
+    case 'huoji': {
+      const t = othersFromSeat(state, player.seat).filter((x) => x.hand.length > 0 && !targetFilter(ctx, player, '火攻', x)).map((x) => x.seat);
+      return { targets: t, min: 1, max: 1, cards: 1, as: '火攻' };
+    }
+    case 'lianhuan': {
+      const t = othersFromSeat(state, player.seat).filter((x) => !targetFilter(ctx, player, '铁索连环', x)).map((x) => x.seat);
+      return { targets: t, min: 1, max: 2, cards: 1, as: '铁索连环' };
+    }
+    case 'duanliang': {
+      const t = othersFromSeat(state, player.seat).filter((x) => !x.judgement.some((c) => c.sub === 'bingliang')
+        && distanceTo(state, player.seat, x.seat) <= 2
+        && !targetFilter(ctx, player, '兵粮寸断', x)).map((x) => x.seat);
+      return { targets: t, min: 1, max: 1, cards: 1, as: '兵粮寸断' };
+    }
+    case 'jiuchi':
+      return { targets: [], min: 0, max: 0, cards: 1, as: '酒' };
+    case 'shuangxiong': {
+      const t = othersFromSeat(state, player.seat).filter((x) => !targetFilter(ctx, player, '决斗', x)).map((x) => x.seat);
+      return { targets: t, min: 1, max: 1, cards: 1, as: '决斗' };
+    }
     default:
       return { targets: [], min: 0, max: 0, cards: 0 };
   }

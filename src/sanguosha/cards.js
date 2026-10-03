@@ -16,7 +16,10 @@ export const CARD_TYPES = {
   lebusishu: 'delay', shandian: 'delay',
   gongnu: 'equip', cixiong: 'equip', qinggang: 'equip', qinglong: 'equip',
   zhangba: 'equip', guanshi: 'equip', fangtian: 'equip', qilin: 'equip',
-  bagua: 'equip', horsePlus: 'equip', horseMinus: 'equip'
+  bagua: 'equip', horsePlus: 'equip', horseMinus: 'equip',
+  jiu: 'basic',
+  huogong: 'trick', tiesuo: 'trick', bingliang: 'delay',
+  hanbing: 'equip', zhuque: 'equip', guding: 'equip', tengjia: 'equip', baiyin: 'equip'
 };
 
 export const CARD_NAMES = {
@@ -26,20 +29,24 @@ export const CARD_NAMES = {
   taoyuan: '桃园结义', lebusishu: '乐不思蜀', shandian: '闪电',
   gongnu: '诸葛连弩', cixiong: '雌雄双股剑', qinggang: '青釭剑', qinglong: '青龙偃月刀',
   zhangba: '丈八蛇矛', guanshi: '贯石斧', fangtian: '方天画戟', qilin: '麒麟弓',
-  bagua: '八卦阵', horsePlus: '+1马', horseMinus: '-1马'
+  bagua: '八卦阵', horsePlus: '+1马', horseMinus: '-1马',
+  jiu: '酒', huogong: '火攻', tiesuo: '铁索连环', bingliang: '兵粮寸断',
+  hanbing: '寒冰剑', zhuque: '朱雀羽扇', guding: '古锭刀', tengjia: '藤甲', baiyin: '白银狮子'
 };
 
 // 武器攻击范围
 export const WEAPON_RANGE = {
   gongnu: 1, cixiong: 2, qinggang: 2, qinglong: 3,
-  zhangba: 3, guanshi: 3, fangtian: 4, qilin: 5
+  zhangba: 3, guanshi: 3, fangtian: 4, qilin: 5,
+  hanbing: 2, zhuque: 4, guding: 2
 };
 
 // 武器名称（展示用）
 export const EQUIP_NAMES = {
   gongnu: '诸葛连弩', cixiong: '雌雄双股剑', qinggang: '青釭剑', qinglong: '青龙偃月刀',
   zhangba: '丈八蛇矛', guanshi: '贯石斧', fangtian: '方天画戟', qilin: '麒麟弓',
-  bagua: '八卦阵'
+  bagua: '八卦阵', hanbing: '寒冰剑', zhuque: '朱雀羽扇', guding: '古锭刀',
+  tengjia: '藤甲', baiyin: '白银狮子'
 };
 
 export const HORSE_NAMES = {
@@ -74,7 +81,10 @@ const TRICK_SPEC = [
   ['wanjian', [['♥', 1]]],
   ['taoyuan', [['♥', 1]]],
   ['lebusishu', [['♠', 6], ['♣', 6], ['♦', 6]]],
-  ['shandian', [['♠', 4], ['♥', 12]]]
+  ['shandian', [['♠', 4], ['♥', 12]]],
+  ['huogong', [['♥', 2], ['♥', 3], ['♦', 12]]],
+  ['tiesuo', [['♠', 11], ['♠', 12], ['♣', 10], ['♣', 11], ['♣', 12], ['♣', 13]]],
+  ['bingliang', [['♠', 10], ['♣', 3], ['♣', 4]]]
 ];
 
 const EQUIP_SPEC = [
@@ -87,6 +97,11 @@ const EQUIP_SPEC = [
   ['fangtian', 'weapon', [['♦', 12]]],
   ['qilin', 'weapon', [['♥', 5]]],
   ['bagua', 'armor', [['♠', 2], ['♣', 2]]],
+  ['hanbing', 'weapon', [['♠', 2]]],
+  ['zhuque', 'weapon', [['♦', 1]]],
+  ['guding', 'weapon', [['♠', 1]]],
+  ['tengjia', 'armor', [['♣', 2], ['♠', 2]]],
+  ['baiyin', 'armor', [['♣', 1]]],
   ['horseMinus', 'horse-', [['♥', 5], ['♠', 13], ['♦', 13]]],
   ['horsePlus', 'horse+', [['♣', 5], ['♠', 5], ['♥', 13]]]
 ];
@@ -129,8 +144,11 @@ export function cardLabel(card) {
 }
 
 // 构建 104 张的完整牌堆
+const JIU_SPEC = [['♠', 3], ['♠', 9], ['♣', 3], ['♣', 9], ['♦', 9]];
+
 export function buildDeck() {
   const deck = [];
+  JIU_SPEC.forEach(([s, r]) => deck.push(makeCard('jiu', s, r)));
   SHA_SPEC.forEach(([s, r]) => deck.push(makeCard('sha', s, r)));
   SHAN_SPEC.forEach(([s, r]) => deck.push(makeCard('shan', s, r)));
   TAO_SPEC.forEach(([s, r]) => deck.push(makeCard('tao', s, r)));

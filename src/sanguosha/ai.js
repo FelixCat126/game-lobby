@@ -82,7 +82,14 @@ export function predictedSide(ctx, viewer, other) {
 }
 
 function enemiesOf(ctx, player) {
-  return othersFromSeat(ctx.state, player.seat).filter((p) => predictedSide(ctx, player, p) === 'enemy');
+  const others = othersFromSeat(ctx.state, player.seat).filter((p) => p.alive);
+  const enemy = others.filter((p) => predictedSide(ctx, player, p) === 'enemy');
+  if (enemy.length) return enemy;
+  if (player.identity === 'spy') return enemy; // 内奸保持隐忍，不主动树敌
+  // 残局兜底：无法确定敌人时把非确定友方视为潜在敌人，避免无人进攻的僵局（限存活≤4）
+  const aliveN = ctx.state.players.filter((p) => p.alive).length;
+  if (aliveN <= 4) return others.filter((p) => predictedSide(ctx, player, p) !== 'friend');
+  return enemy;
 }
 
 function friendsOf(ctx, player) {
@@ -279,12 +286,41 @@ function aiChoice(ctx, player, q) {
     case 'guhuo-challenge':
       // 质疑蛊惑：声称的牌对自己有害才赌一把
       return q.harmfulToMe ? 'challenge' : 'pass';
+    case 'jiemin':
+      return 'yes';
+    case 'yinghun':
+      // 英魂：默认选弃牌模式（配合 AI 目标选敌人）
+      return 'discard';
+    case 'fangquan':
+    case 'fangquan-give':
+      return 'no';
+    case 'benghuai':
+      return player.hp >= 3 ? 'hp' : 'max';
+    case 'guzheng':
+      return 'yes';
+    case 'ziji':
+      return player.hp < player.maxHp ? 'heal' : 'draw';
+    case 'qiaobian-摸牌':
+      return player.hand.length >= 2 ? 'yes' : 'no';
+    case 'qiaobian-弃牌':
+      return player.hand.length > player.hp + 1 ? 'yes' : 'no';
+    case 'qiaobian-出牌':
+      return 'no';
+    case 'tuntian':
+      return 'yes';
     default:
       return q.options?.[0]?.value ?? null;
   }
 }
 
 function aiTargets(ctx, player, q) {
+  // 放权：额外回合给主公或队友
+  if (q.tag === 'fangquan') {
+    const lord = lordPlayer(ctx.state);
+    const cands = (q.candidates || []).map((seat) => ctx.state.players[seat]).filter((p) => p && p.alive);
+    const friend = cands.find((p) => p.seat === lord?.seat) || cands.find((p) => predictedSide(ctx, player, p) === 'friend');
+    return friend ? [friend.seat] : null;
+  }
   // 目前唯一用途是突袭
   const candidates = (q.candidates || [])
     .map((seat) => ctx.state.players[seat])
@@ -378,6 +414,39 @@ function aiPlay(ctx, player) {
     const hasSha = hand.some((c) => c.sub === 'sha');
     const t = enemies.find((e) => e.hand.length > 0 && inAttackRange(state, player.seat, e.seat));
     if (big && hasSha && t) return { type: 'skill', skill: 'tianyi', cardIds: [big.id], targets: [t.seat] };
+  }
+
+  // 3.8 酒：出杀前先喝酒
+  if ((hasKillUnlimited || killsPlayed < 1) && !player.turnFlags.jiuUsed) {
+    const jiu = hand.find((c) => c.sub === 'jiu');
+    if (jiu && enemies.some((e) => inAttackRange(state, player.seat, e.seat))) return cardAns(jiu);
+    if (!jiu && hasSkill(player, 'jiuchi')) {
+      const spade = hand.find((c) => c.suit === '♠' && c.sub !== 'jiu' && keepValue(c) <= 5 && c.sub !== 'shan');
+      if (spade && enemies.some((e) => inAttackRange(state, player.seat, e.seat))) {
+        return { type: 'skill', skill: 'jiuchi', cardIds: [spade.id] };
+      }
+    }
+  }
+
+  // 3.9 火攻：敌人有手牌且我方有同花色牌可弃
+  const hg = hand.find((c) => c.sub === 'huogong');
+  if (hg) {
+    const t = enemies.find((e) => e.hand.length > 0 && useOk(ctx, player, hg, [e.seat]));
+    if (t) return cardAns(hg, [t.seat]);
+  }
+
+  // 3.95 兵粮寸断（真牌或断粮转化）：贴没贴过的敌人
+  const bl = hand.find((c) => c.sub === 'bingliang');
+  if (bl) {
+    const t = enemies.find((e) => !e.judgement.some((c) => c.sub === 'bingliang')
+      && useOk(ctx, player, bl, [e.seat]));
+    if (t) return cardAns(bl, [t.seat]);
+  } else if (hasSkill(player, 'duanliang')) {
+    const blackJunk = hand.find((c) => isBlack(c) && (c.type === 'basic' || c.type === 'equip') && keepValue(c) <= 5 && c.sub !== 'sha' && c.sub !== 'shan');
+    const t = blackJunk && enemies.find((e) => !e.judgement.some((c) => c.sub === 'bingliang')
+      && distanceTo(state, player.seat, e.seat) <= 2
+      && useOk(ctx, player, blackJunk, [e.seat], '兵粮寸断'));
+    if (t) return { type: 'skill', skill: 'duanliang', cardIds: [blackJunk.id], targets: [t.seat] };
   }
 
   // 4. 杀（真杀 / 武圣 / 龙胆 / 丈八）
@@ -538,6 +607,48 @@ function aiSkillAction(ctx, player, { enemies, friends }) {
     if (others.length >= 3 && enemyN > others.length - enemyN) {
       return { type: 'skill', skill: 'luanwu' };
     }
+  }
+  if (hasSkill(player, 'quhu') && !player.turnFlags.quhu && enemies.length) {
+    // 驱虎：与体力大于自己的敌人拼点，手里有大点数牌时（没赢会被打1点，要求大点数或体力健康）
+    const rival = enemies.find((e) => e.hp > player.hp && e.hand.length > 0);
+    const big = hand.slice().sort((a, b) => b.rank - a.rank)
+      .find((c) => c.sub !== 'tao' && c.sub !== 'wuxie' && c.rank >= 11);
+    if (rival && big && (player.hp >= 3 || player.hp > rival.hp - 1)) {
+      return { type: 'skill', skill: 'quhu', cardIds: [big.id], targets: [rival.seat] };
+    }
+  }
+  if (hasSkill(player, 'zhiba') === false && player.faction === '吴' && !player.turnFlags.zhiba) {
+    // 制霸：主公是孙策时吴角色可拼点（AI 保守：手里有大牌才拼）
+    const lord = lordPlayer(ctx.state);
+    if (lord && lord.general === 'sunce' && lord.alive && lord.seat !== player.seat) {
+      const big = hand.slice().sort((a, b) => b.rank - a.rank)
+        .find((c) => c.sub !== 'tao' && c.sub !== 'wuxie' && c.rank >= 12);
+      if (big) return { type: 'skill', skill: 'zhiba', cardIds: [big.id] };
+    }
+  }
+  if (hasSkill(player, 'huoji') && enemies.some((e) => e.hand.length > 0)) {
+    // 火计：红色废牌转火攻
+    const red = hand.find((c) => isRed(c) && c.sub !== 'sha' && c.sub !== 'tao' && keepValue(c) <= 4);
+    const t = enemies.find((e) => e.hand.length > 0);
+    if (red && t) return { type: 'skill', skill: 'huoji', cardIds: [red.id], targets: [t.seat] };
+  }
+  if (hasSkill(player, 'zhijian') && hand.some((c) => c.type === 'equip')) {
+    // 直谏：把装备给缺该槽位的队友
+    for (const c of hand.filter((x) => x.type === 'equip')) {
+      const friend = friendsOf(ctx, player).find((f) => f.alive && !f.equips[c.equipType]);
+      if (friend) return { type: 'skill', skill: 'zhijian', cardIds: [c.id], targets: [friend.seat] };
+    }
+  }
+  if ((player.fields?.length || 0) > 0 && hasSkill(player, 'jixi')) {
+    // 急袭：顺手牵羊偷距离1内敌人
+    const t = enemies.find((e) => distanceTo(state, player.seat, e.seat) <= 1
+      && (e.hand.length || Object.values(e.equips).some(Boolean)));
+    if (t) return { type: 'skill', skill: 'jixi', targets: [t.seat] };
+  }
+  if (hand.some((c) => c.sub === 'tiesuo') && hand.length >= 4) {
+    // 重铸铁索：手里多余时换牌
+    const ts = hand.find((c) => c.sub === 'tiesuo');
+    return { type: 'skill', skill: 'chongzhu', cardIds: [ts.id] };
   }
   if (hasSkill(player, 'guhuo') && hand.length >= 2) {
     // 蛊惑：攻击范围内有敌人且没有真杀时，用废牌声称杀

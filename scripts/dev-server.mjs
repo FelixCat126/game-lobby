@@ -36,7 +36,11 @@ const server = http.createServer(async (req, res) => {
   try {
     const content = await fs.readFile(filePath);
     const ext = path.extname(filePath);
-    res.writeHead(200, { 'Content-Type': MIME[ext] || 'application/octet-stream' });
+    res.writeHead(200, {
+      'Content-Type': MIME[ext] || 'application/octet-stream',
+      // 开发服务器禁用缓存：浏览器扩展资源（尤其 ES Module）改完即生效
+      'Cache-Control': 'no-store'
+    });
     res.end(content);
   } catch {
     res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });

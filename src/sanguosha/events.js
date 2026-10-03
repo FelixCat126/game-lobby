@@ -1,0 +1,841 @@
+// 事件/询问管线：所有决策统一为 question 对象，AI 同步作答，人类经 io.askHuman 返回 Promise。
+// 伤害 → 濒死 → 死亡奖惩 → 胜负、判定（鬼才/天妒）、无懈可击嵌套都集中在这里。
+
+import { cardLabel, isRed, isBlack } from './cards.js';
+import {
+  hasSkill, lordPlayer, identityName, pushLog, recordBehavior,
+  alivePlayers, aliveFromSeat, othersFromSeat, refillDrawPile, toDiscard, distanceTo
+} from './state.js';
+import { convertOptions, fireSkillHooks } from './skills.js';
+import { aiAnswer } from './ai.js';
+
+export const ABORT = Symbol('sg-abort');
+export const GAME_OVER = Symbol('sg-game-over');
+
+const DEFAULT_AI_DELAY = 680;
+const QUICK_AI_DELAY = 340;
+
+export function createCtx(state, io = {}) {
+  const ctx = {
+    state,
+    io,
+    // 可视化动作事件（UI 动画用）：{ type, sourceSeat, targetSeat, cardName?, amount?, hpDelta? }
+    emitAction(action) {
+      try { io.onAction?.(action); } catch { /* ignore */ }
+    },
+    log(text, kind = 'info') {
+      pushLog(state, text, kind);
+      io.log?.(text, kind);
+      ctx.notify();
+    },
+    notify() {
+      io.onState?.(state);
+    },
+    async wait(ms) {
+      if (io.wait) await io.wait(ms);
+      ctx.checkAbort();
+    },
+    checkAbort() {
+      if (state.aborted || io.isAborted?.()) {
+        state.aborted = true;
+        throw ABORT;
+      }
+    },
+    async ask(player, question) {
+      ctx.checkAbort();
+      if (state.phase === 'gameOver') throw GAME_OVER;
+      question.seat = player.seat;
+      ctx.notify();
+      let answer;
+      if (player.isHuman) {
+        answer = io.askHuman ? await io.askHuman(question) : null;
+        ctx.checkAbort();
+      } else {
+        await ctx.wait(question.quick ? QUICK_AI_DELAY : DEFAULT_AI_DELAY);
+        answer = aiAnswer(ctx, player, question);
+      }
+      ctx.checkAbort();
+      return answer;
+    }
+  };
+
+  ctx.draw = (player, n, opts = {}) => {
+    const cards = [];
+    for (let i = 0; i < n; i++) {
+      refillDrawPile(state);
+      const c = state.drawPile.pop();
+      if (c) { cards.push(c); player.hand.push(c); }
+    }
+    if (!opts.silent && cards.length) {
+      ctx.log(`${playerName(player)} 摸了 ${cards.length} 张牌`);
+    }
+    return cards;
+  };
+
+  ctx.discardCards = (cards, why = '') => {
+    if (!cards.length) return;
+    toDiscard(state, cards);
+    if (why) ctx.log(`${why}（${cards.map(cardLabel).join(' ')}）`);
+  };
+
+  // 把一张牌从其所在区域移除（手牌/装备/判定/弃牌堆/结算区），返回该牌或 null
+  ctx.takeCard = (cardOrId) => {
+    const id = typeof cardOrId === 'string' ? cardOrId : cardOrId.id;
+    for (const p of state.players) {
+      let idx = p.hand.findIndex((c) => c.id === id);
+      if (idx >= 0) return p.hand.splice(idx, 1)[0];
+      for (const slot of Object.keys(p.equips)) {
+        if (p.equips[slot]?.id === id) {
+          const card = p.equips[slot];
+          p.equips[slot] = null;
+          fireSkillHooks(ctx, 'loseEquip', { owner: p, card, slot });
+          return card;
+        }
+      }
+      idx = p.judgement.findIndex((c) => c.id === id);
+      if (idx >= 0) return p.judgement.splice(idx, 1)[0];
+    }
+    let di = state.inPlay.findIndex((c) => c.id === id);
+    if (di >= 0) return state.inPlay.splice(di, 1)[0];
+    di = state.discardPile.findIndex((c) => c.id === id);
+    if (di >= 0) return state.discardPile.splice(di, 1)[0];
+    di = state.drawPile.findIndex((c) => c.id === id);
+    if (di >= 0) return state.drawPile.splice(di, 1)[0];
+    return null;
+  };
+
+  ctx.gain = (player, cards, why = '') => {
+    if (!cards.length) return;
+    player.hand.push(...cards);
+    if (why) ctx.log(`${playerName(player)} 获得 ${cards.map(cardLabel).join(' ')}`);
+  };
+
+  ctx.heal = (player, amount = 1, source = null) => {
+    if (!player.alive || player.hp >= player.maxHp) return;
+    player.hp = Math.min(player.maxHp, player.hp + amount);
+    ctx.log(`${playerName(player)} 回复 ${amount} 点体力（${player.hp}/${player.maxHp}）`, 'heal');
+    if (source) recordBehavior(state, 'heal', source.seat, player.seat, amount);
+    ctx.emitAction({ type: 'heal', sourceSeat: source?.seat ?? null, targetSeat: player.seat, amount, hpDelta: amount });
+    // 恩怨：他人令法正回复体力 → 其摸一张牌
+    if (source && source.alive && source !== player && hasSkill(player, 'enyuan') && player.alive) {
+      ctx.log(`${playerName(player)} 【恩怨】：${playerName(source)} 摸一张牌`, 'skill');
+      ctx.draw(source, 1, { silent: true });
+    }
+  };
+
+  // 体力流失（无伤害来源，不触发受伤类技能）
+  ctx.loseHp = async (player, amount = 1, why = '') => {
+    if (!player.alive) return;
+    player.hp -= amount;
+    ctx.log(`${playerName(player)} 失去 ${amount} 点体力${why ? `（${why}）` : ''}`, 'damage');
+    if (player.hp <= 0) await dyingProcess(ctx, player, null);
+  };
+
+  ctx.dealDamage = (source, target, amount, opts = {}) => dealDamage(ctx, source, target, amount, opts);
+
+  // 可视化动作事件的便捷包装（UI 动画）
+  ctx.emitDamage = (source, target, amount, cardName) => {
+    ctx.emitAction({ type: 'damage', sourceSeat: source?.seat ?? null, targetSeat: target.seat, amount, cardName, hpDelta: -amount });
+  };
+
+  ctx.judge = (player, reason, favorable = null) => judge(ctx, player, reason, favorable);
+
+  ctx.requireResponse = (player, need, opts = {}) => requireResponse(ctx, player, need, opts);
+
+  ctx.askWuxie = (trickCard, targetPlayer, user) => askWuxie(ctx, trickCard, targetPlayer, user);
+
+  ctx.unequip = async (player, slot) => {
+    const card = player.equips[slot];
+    if (!card) return null;
+    player.equips[slot] = null;
+    toDiscard(state, [card]);
+    // 卸装备可能触发技能（枭姬/旋风），必须等待结算完成
+    await fireSkillHooks(ctx, 'loseEquip', { owner: player, card, slot });
+    return card;
+  };
+
+  ctx.playerName = playerName;
+  return ctx;
+}
+
+function playerName(p) {
+  return p.isHuman ? '你' : (p.generalName || p.name);
+}
+
+// ---------- 判定 ----------
+
+export async function judge(ctx, player, reason, favorable = null) {
+  const { state } = ctx;
+  refillDrawPile(state);
+  let card = state.drawPile.pop() || null;
+  ctx.log(`${playerName(player)} 进行【${reason}】判定：${card ? cardLabel(card) : '牌堆为空'}`, 'judge');
+  // 鬼才（任意黑/红手牌替换）/ 鬼道（黑色牌替换）：按座次询问（没有可换牌的不询问）
+  for (const p of aliveFromSeat(state, state.turnSeat ?? player.seat)) {
+    if (!p.alive) continue;
+    const guiCai = hasSkill(p, 'guicai');
+    const guiDao = hasSkill(p, 'guidao');
+    if (!guiCai && !guiDao) continue;
+    const hand = p.hand.filter((c) => c.id !== card.id && (!guiDao || guiCai || isBlack(c)));
+    if (!hand.length) continue;
+    const ans = await ctx.ask(p, {
+      kind: 'guicai',
+      quick: true,
+      currentCard: card,
+      hand: p.isHuman ? p.hand.filter((c) => c.id !== card.id && (guiCai || isBlack(c))) : hand,
+      reason,
+      judgerSeat: player.seat,
+      favorableFn: favorable,
+      prompt: guiCai ? `是否发动【鬼才】替换判定牌？（当前 ${cardLabel(card)}）` : `是否发动【鬼道】用黑色牌替换判定牌？（当前 ${cardLabel(card)}）`
+    });
+    if (ans && ans.cardId) {
+      const rep = ctx.takeCard(ans.cardId);
+      if (rep && (guiCai || isBlack(rep))) {
+        toDiscard(state, [card]);
+        card = rep;
+        ctx.log(`${playerName(p)} 发动【${guiCai ? '鬼才' : '鬼道'}】，判定牌改为 ${cardLabel(card)}`, 'skill');
+      } else if (rep) {
+        p.hand.push(rep); // 鬼道只能用黑色牌，退还
+      }
+    }
+  }
+  // 红颜：判定者的黑桃判定牌视为红桃（不影响物理牌，只影响结算与花色判断）
+  let view = card;
+  if (hasSkill(player, 'hongyan') && card && card.suit === '♠') view = { ...card, suit: '♥' };
+  const ok = favorable ? !!favorable(view) : null;
+  // 天妒：判定者自己拿走生效的判定牌
+  if (hasSkill(player, 'tiandu')) {
+    player.hand.push(card);
+    ctx.log(`${playerName(player)} 发动【天妒】获得判定牌 ${cardLabel(card)}`, 'skill');
+  } else {
+    toDiscard(state, [card]);
+  }
+  return { card: view, ok };
+}
+
+// ---------- 伤害 / 濒死 / 死亡 ----------
+
+export async function dealDamage(ctx, source, target, amount, opts = {}) {
+  const { state } = ctx;
+  if (state.phase === 'gameOver' || !target.alive || amount <= 0) return;
+  if (opts.depth && opts.depth > 4) return;
+  // 不屈：周泰体力 1 时不会因杀的伤害而阵亡（改为濒死状态）
+  if (hasSkill(target, 'buqu') && target.hp === 1 && opts.card?.sub === 'sha' && !opts.noGanglie) {
+    ctx.log(`${playerName(target)} 发动【不屈】，改入濒死状态（体力仍为 1）`, 'skill');
+    return; // 不扣体力，不进入死亡流程
+  }
+  // 天香：小乔受伤害时可弃红桃手牌（红颜：黑桃视为红桃），把伤害转移给一名其他角色
+  if (!opts.tianxiang && hasSkill(target, 'tianxiang') && target.alive) {
+    const moved = await tianxiangFlow(ctx, source, target, amount, opts);
+    if (moved) return;
+  }
+  target.hp -= amount;
+  if (source) state.turnDamage.dealt.add(source.seat);
+  state.turnDamage.taken.add(target.seat);
+  ctx.emitDamage(source, target, amount, opts.card?.name);
+  // 狂骨：对距离1以内的角色造成伤害后回复1点
+  if (source && source.alive && source !== target && hasSkill(source, 'kuanggu')
+    && source.hp < source.maxHp && distanceTo(state, source.seat, target.seat) <= 1) {
+    ctx.log(`${playerName(source)} 发动【狂骨】回复 1 点体力`, 'skill');
+    ctx.heal(source, 1);
+  }
+  ctx.log(
+    `${source ? playerName(source) : '伤害'} 对 ${playerName(target)} 造成 ${amount} 点伤害${opts.card ? `（${opts.card.name}）` : ''}，其体力降至 ${Math.max(0, target.hp)}`,
+    'damage'
+  );
+  if (source) recordBehavior(state, 'damage', source.seat, target.seat, amount);
+
+  // 自动明置①：对主公累计造成 2 点伤害（跳反）
+  if (source && source.alive && !source.identityRevealed && source.identity !== 'lord'
+    && target.identity === 'lord' && source.identity !== 'lord' && !opts.noReveal) {
+    state.lordDamage[source.seat] = (state.lordDamage[source.seat] || 0) + amount;
+    if (state.lordDamage[source.seat] >= 2) {
+      autoReveal(ctx, source, `对主公累计造成 ${state.lordDamage[source.seat]} 点伤害`);
+    } else if (state.lordDamage[source.seat] >= 1) {
+      // 首次打主公：主公方立刻知道是反贼（不被推迟），便于忠臣/反贼协同定位
+      autoReveal(ctx, source, '对主公发起攻击', false);
+    }
+  }
+
+  // 遗计：每受 1 点伤害摸 2 张并分配
+  if (hasSkill(target, 'yiji')) {
+    for (let i = 0; i < amount; i++) {
+      const cards = ctx.draw(target, 2, { silent: true });
+      ctx.log(`${playerName(target)} 发动【遗计】获得 2 张牌`, 'skill');
+      await distributeCards(ctx, target, cards);
+    }
+  }
+  // 反馈：拿伤害来源一张牌
+  if (source && source.alive && hasSkill(target, 'fankui')) {
+    const pick = pickCardFromPlayer(ctx, source);
+    if (pick) {
+      ctx.takeCard(pick.id);
+      target.hand.push(pick);
+      ctx.log(`${playerName(target)} 发动【反馈】获得 ${playerName(source)} 的 ${cardLabel(pick)}`, 'skill');
+    }
+  }
+  // 奸雄：获得造成伤害的牌
+  if (source && opts.card && hasSkill(target, 'jianxiong')) {
+    const got = ctx.takeCard(opts.card.id);
+    if (got) {
+      target.hand.push(got);
+      ctx.log(`${playerName(target)} 发动【奸雄】获得 ${cardLabel(got)}`, 'skill');
+    }
+  }
+  // 恩怨：他人对法正造成伤害后，交给其一张手牌，否则失去1点体力
+  if (source && source.alive && hasSkill(target, 'enyuan') && source !== target) {
+    if (source.hand.length > 0) {
+      const give = source.hand[Math.floor(state.rng() * source.hand.length)];
+      ctx.takeCard(give.id);
+      target.hand.push(give);
+      ctx.log(`${playerName(target)} 【恩怨】：${playerName(source)} 交给其 ${cardLabel(give)}`, 'skill');
+    } else {
+      ctx.log(`${playerName(target)} 【恩怨】：${playerName(source)} 无手牌，失去 1 点体力`, 'skill');
+      await ctx.loseHp(source, 1, '恩怨');
+      if (state.phase === 'gameOver' || !target.alive) return;
+    }
+  }
+  // 放逐：曹丕受伤后令一名其他角色翻面并摸X张牌（X=已损失体力值）
+  if (hasSkill(target, 'fangzhu') && target.alive && target.maxHp > target.hp) {
+    const lost = target.maxHp - target.hp;
+    const candidates = othersFromSeat(state, target.seat);
+    const want = await ctx.ask(target, {
+      kind: 'choice', tag: 'fangzhu', quick: !target.isHuman,
+      options: [{ value: 'yes', label: `发动放逐（摸${lost}张）` }, { value: 'no', label: '不发动' }],
+      prompt: `【放逐】令一名其他角色翻面并摸 ${lost} 张牌？`
+    });
+    if (want === 'yes' && candidates.length) {
+      const ans = await ctx.ask(target, { kind: 'targets', candidates: candidates.map((p) => p.seat), min: 1, max: 1, prompt: '【放逐】请选择翻面的角色' });
+      const seats = Array.isArray(ans) ? ans : [];
+      const victim = seats.length ? state.players[seats[0]] : null;
+      if (victim && victim.alive) {
+        victim.faceDown = true;
+        if (lost > 0) ctx.draw(victim, lost, { silent: true });
+        ctx.log(`${playerName(target)} 发动【放逐】：${playerName(victim)} 翻面${lost > 0 ? `并摸 ${lost} 张牌` : ''}`, 'skill');
+      }
+    }
+  }
+  // 刚烈：判定非 ♥ 则来源弃 2 手牌或受 1 点伤害
+  if (source && source.alive && hasSkill(target, 'ganglie') && !opts.noGanglie) {
+    const j = await judge(ctx, target, '刚烈', (c) => !isRed(c));
+    if (j.ok) {
+      ctx.log(`${playerName(target)} 发动【刚烈】生效`, 'skill');
+      const ans = await ctx.ask(source, {
+        kind: 'choice',
+        tag: 'ganglie',
+        quick: true,
+        options: [
+          { value: 'discard', label: '弃 2 张手牌' },
+          { value: 'damage', label: '受 1 点伤害' }
+        ],
+        prompt: `刚烈：被 ${playerName(target)} 刚烈，请选择`
+      });
+      if (ans === 'damage' || source.hand.length < 2) {
+        await dealDamage(ctx, target, source, 1, { depth: (opts.depth || 0) + 1, noGanglie: false });
+      } else {
+        const sel = ans === 'discard' ? await askDiscardHand(ctx, source, 2) : null;
+        if (sel && sel.length) {
+          ctx.discardCards(sel, `${playerName(source)} 弃置手牌`);
+        }
+      }
+    }
+  }
+
+  if (target.hp <= 0 && target.alive) {
+    await dyingProcess(ctx, target, source);
+  }
+}
+
+// 天香：小乔弃红桃手牌（红颜：黑桃视为红桃）将伤害转移给一名其他角色，其摸X张牌（X=已损失体力值）
+// 返回 true 表示伤害已转移
+async function tianxiangFlow(ctx, source, target, amount, opts) {
+  const { state } = ctx;
+  const hearts = target.hand.filter((c) => c.suit === '♥' || (c.suit === '♠' && hasSkill(target, 'hongyan')));
+  const candidates = othersFromSeat(state, target.seat).filter((p) => p.alive);
+  if (!hearts.length || !candidates.length) return false;
+  const options = [];
+  for (const c of hearts) {
+    for (const p of candidates) {
+      options.push({ value: `${c.id}|${p.seat}`, label: `弃 ${cardLabel(c)}，转移给 ${playerName(p)}` });
+    }
+  }
+  options.push({ value: 'no', label: '不发动天香' });
+  const ans = await ctx.ask(target, {
+    kind: 'choice', tag: 'tianxiang', quick: !target.isHuman,
+    options, prompt: '【天香】：是否弃置一张红桃手牌，将伤害转移给一名其他角色？',
+    lethal: amount >= target.hp, sourceSeat: source?.seat ?? null
+  });
+  if (!ans || ans === 'no') return false;
+  const [cardId, seatStr] = String(ans).split('|');
+  const card = ctx.takeCard(cardId);
+  const newT = state.players[Number(seatStr)];
+  if (!card || !newT || !newT.alive) return false;
+  toDiscard(state, [card]);
+  ctx.log(`${playerName(target)} 发动【天香】，将伤害转移给 ${playerName(newT)}`, 'skill');
+  await dealDamage(ctx, source, newT, amount, { ...opts, depth: (opts.depth || 0) + 1, tianxiang: true });
+  if (newT.alive && newT.maxHp > newT.hp) {
+    const x = newT.maxHp - newT.hp;
+    ctx.draw(newT, x, { silent: true });
+    ctx.log(`【天香】${playerName(newT)} 摸 ${x} 张牌`, 'skill');
+  }
+  return true;
+}
+
+export async function dyingProcess(ctx, player, killer) {
+  const { state } = ctx;
+  if (state.phase === 'gameOver' || !player.alive) return;
+  // 不屈：周泰体力 1 时不会因杀的伤害而阵亡（改为濒死状态）
+  if (hasSkill(player, 'buqu') && player.hp === 1 && killer) {
+    ctx.log(`${playerName(player)} 发动【不屈】，改入濒死状态（体力仍为 1）`, 'skill');
+    return;
+  }
+  ctx.log(`${playerName(player)} 处于濒死状态！`, 'danger');
+  // 涅槃：限定技，濒死时弃置所有牌并将体力回复至3点
+  if (hasSkill(player, 'niepan') && !player.limitFlags?.niepan) {
+    const want = await ctx.ask(player, {
+      kind: 'choice',
+      tag: 'niepan',
+      quick: !player.isHuman,
+      options: [{ value: 'yes', label: '发动涅槃' }, { value: 'no', label: '不发动' }],
+      prompt: '【涅槃】弃置所有牌，将体力回复至3点？'
+    });
+    if (want === 'yes') {
+      player.limitFlags = player.limitFlags || {};
+      player.limitFlags.niepan = true;
+      const hand = player.hand.splice(0, player.hand.length);
+      const judged = player.judgement.splice(0, player.judgement.length);
+      const equips = [];
+      for (const slot of ['weapon', 'armor', 'horsePlus', 'horseMinus']) {
+        const c = await ctx.unequip(player, slot);
+        if (c) equips.push(c);
+      }
+      toDiscard(state, [...hand, ...judged]);
+      player.hp = Math.min(3, player.maxHp);
+      ctx.log(`${playerName(player)} 发动【涅槃】！弃置 ${hand.length + judged.length + equips.length} 张牌，体力回复至 ${player.hp}`, 'skill');
+      if (player.hp > 0) return;
+    }
+  }
+  // 完杀：贾诩回合内，除自己和濒死角色外不能使用桃
+  const turnP = state.turnSeat != null ? state.players[state.turnSeat] : null;
+  const wansha = !!(turnP && turnP.alive && hasSkill(turnP, 'wansha') && turnP !== player);
+  if (wansha) ctx.log(`【完杀】：${playerName(turnP)} 的回合内，只有 ${playerName(turnP)} 能用桃`, 'skill');
+  while (player.alive && player.hp <= 0 && state.phase !== 'gameOver') {
+    let acted = false;
+    for (const p of aliveFromSeat(state, player.seat)) {
+      if (!p.alive || player.hp > 0 || state.phase === 'gameOver') continue;
+      if (p !== player && p.hp <= 0) continue; // 濒死中的角色不能救别人
+      if (wansha && p !== player && p.seat !== turnP.seat) continue;
+      const options = taoOptions(ctx, p, player);
+      if (!options.length) continue;
+      const ans = await ctx.ask(p, {
+        kind: 'respond',
+        quick: true,
+        need: 'tao',
+        dyingSeat: player.seat,
+        options,
+        prompt: `${playerName(player)} 濒死，是否使用桃？`
+      });
+      if (!ans || !ans.cardIds) continue;
+      const spent = await spendResponseCards(ctx, p, ans);
+      const lord = lordPlayer(state);
+      const amount = lord && player.identity === 'lord' && player.general === 'sunquan' && p !== player ? 2 : 1;
+      player.hp += amount;
+      acted = true;
+      ctx.log(`${playerName(p)} 使用桃，${playerName(player)} 回复 ${amount} 点体力（${player.hp}/${player.maxHp}）`, 'heal');
+      if (p !== player) recordBehavior(state, 'tao', p.seat, player.seat, amount);
+      // 注：救主不自动明置——忠臣的隐藏价值高于反贼的自我暴露，亮了会立刻被集火
+      if (player.hp > 0) break;
+    }
+    if (player.hp <= 0 && !acted) {
+      await deathProcess(ctx, player, killer);
+      return;
+    }
+  }
+}
+
+export async function deathProcess(ctx, player, killer) {
+  const { state } = ctx;
+  player.alive = false;
+  player.identityRevealed = true;
+  ctx.log(`${playerName(player)} 阵亡，身份是【${identityName(player)}】`, 'death');
+  const left = [
+    ...player.hand,
+    ...Object.values(player.equips).filter(Boolean),
+    ...player.judgement
+  ];
+  player.hand = [];
+  player.judgement = [];
+  for (const slot of Object.keys(player.equips)) player.equips[slot] = null;
+  // 行殇：其他角色死亡时曹丕获得其所有牌
+  const xingshangHolder = alivePlayers(state).find((p) => hasSkill(p, 'xingshang'));
+  if (xingshangHolder && left.length) {
+    xingshangHolder.hand.push(...left);
+    ctx.log(`${playerName(xingshangHolder)} 发动【行殇】获得 ${playerName(player)} 的 ${left.length} 张牌`, 'skill');
+  } else {
+    toDiscard(state, left);
+  }
+
+  // 自动明置③：击杀已明置的反贼
+  if (killer && killer.alive && player.identity === 'rebel' && !killer.identityRevealed
+    && killer.identity !== 'lord') {
+    autoReveal(ctx, killer, '击杀已明置的反贼');
+  }
+
+  // 死亡奖惩
+  if (killer && killer.alive) {
+    if (player.identity === 'rebel') {
+      ctx.draw(killer, 3, { silent: true });
+      ctx.log(`【奖惩】${playerName(killer)} 杀死反贼，摸 3 张牌`, 'reward');
+    } else if (killer.identity === 'lord' && player.identity === 'loyal') {
+      const all = [...killer.hand, ...Object.values(killer.equips).filter(Boolean)];
+      if (all.length) {
+        ctx.discardCards(all, `【奖惩】主公杀死忠臣，弃置全部牌`);
+        killer.hand = [];
+        for (const slot of Object.keys(killer.equips)) killer.equips[slot] = null;
+      }
+    }
+  }
+
+  const winner = checkVictory(state);
+  if (winner) {
+    state.winner = winner;
+    state.phase = 'gameOver';
+    const label = winner === 'lord' ? '主公与忠臣' : winner === 'rebel' ? '反贼' : '内奸';
+    ctx.log(`游戏结束：【${label}】获胜！`, 'gameover');
+    throw GAME_OVER;
+  }
+}
+
+// 自动明置：行为触发身份亮出（跳反/除贼）。
+// 规则：仅当场上有人类玩家时才展示明置，否则 AI 对战身份始终隐匿（用倾向分判断）。
+// revealDelay = true 让其他反贼不被立刻暴露，下回合入口翻牌；= false 立即公布。
+export function autoReveal(ctx, player, reason, revealDelay = true) {
+  if (!player.alive || player.identityRevealed || player.identity === 'lord') return;
+  const hasHuman = ctx.state.players.some((p) => p.isHuman);
+  if (!hasHuman) return; // AI 对战：身份始终隐匿
+  if (revealDelay) {
+    player.identityDelayed = true;
+    player.identityRevealReason = reason;
+  } else {
+    player.identityRevealed = true;
+    ctx.log(`【明置】${playerName(player)} ${reason}，亮出身份：${identityName(player)}`, 'reveal');
+  }
+}
+
+// 翻开所有延后明置的身份（每回合开始时调用）
+export function flushDelayedReveals(ctx) {
+  const { state } = ctx;
+  for (const p of state.players) {
+    if (p.identityDelayed) {
+      p.identityDelayed = false;
+      p.identityRevealed = true;
+      ctx.log(`【明置】${playerName(p)} ${p.identityRevealReason || ''}，亮出身份：${identityName(p)}`, 'reveal');
+    }
+  }
+}
+
+export function checkVictory(state) {
+  const lord = lordPlayer(state);
+  if (!lord) return null; // 主公被 swap 或初始化未完成时暂不判定
+  if (!lord.alive) {
+    const alive = alivePlayers(state);
+    if (alive.length === 1 && alive[0].identity === 'spy') return 'spy';
+    return 'rebel';
+  }
+  const evil = state.players.filter((p) => p.alive && (p.identity === 'rebel' || p.identity === 'spy'));
+  return evil.length === 0 ? 'lord' : null;
+}
+
+// ---------- 响应（求闪 / 求杀 / 求桃） ----------
+
+// 拼点：双方各选一张手牌，点数大者赢（相同则无人赢），所选牌置入弃牌堆。
+// presetA 为已从 A 手牌中移除的牌（天义等技能先选定）；返回 'a' | 'b' | null。
+export async function pinDian(ctx, a, b, presetA = null) {
+  const { state } = ctx;
+  if (!a.alive || !b.alive || !b.hand.length) {
+    if (presetA) a.hand.push(presetA);
+    return null;
+  }
+  let cardA = presetA;
+  if (!cardA) {
+    if (!a.hand.length) return null;
+    const ansA = await ctx.ask(a, {
+      kind: 'respond', need: 'pindian', quick: !a.isHuman, pindianWith: b.seat,
+      options: a.hand.map((c) => ({ cardIds: [c.id], as: '拼点' })),
+      prompt: `请选择拼点的手牌（对手：${playerName(b)}）`
+    });
+    cardA = ansA?.cardIds ? ctx.takeCard(ansA.cardIds[0]) : null;
+    if (!cardA) return null;
+  }
+  const ansB = await ctx.ask(b, {
+    kind: 'respond', need: 'pindian', quick: !b.isHuman, pindianWith: a.seat,
+    options: b.hand.map((c) => ({ cardIds: [c.id], as: '拼点' })),
+    prompt: `${playerName(a)} 与你拼点，请选择一张手牌`
+  });
+  const cardB = ansB?.cardIds ? ctx.takeCard(ansB.cardIds[0]) : null;
+  if (!cardB) {
+    a.hand.push(cardA); // 无法拼点，退还
+    return null;
+  }
+  ctx.log(`${playerName(a)} 拼点亮出 ${cardLabel(cardA)}，${playerName(b)} 拼点亮出 ${cardLabel(cardB)}`, 'duel');
+  toDiscard(state, [cardA, cardB]);
+  if (cardA.rank > cardB.rank) return 'a';
+  if (cardB.rank > cardA.rank) return 'b';
+  ctx.log('拼点点数相同，无人获胜', 'duel');
+  return null;
+}
+
+// 枚举一名角色能打出的 need 牌（含技能转化），人机共用
+function taoOptions(ctx, player, dyingPlayer) {
+  const options = convertOptions(ctx, player, 'tao', { dyingPlayer });
+  return options;
+}
+
+// 从 answer 中扣牌并落入弃牌堆，返回实际花费的牌
+export async function spendResponseCards(ctx, player, ans) {
+  const owner = ans.providerSeat != null ? ctx.state.players[ans.providerSeat] : player;
+  const spent = [];
+  for (const id of ans.cardIds || []) {
+    const card = ctx.takeCard(id);
+    if (card) spent.push(card);
+  }
+  if (spent.length) toDiscard(ctx.state, spent);
+  return spent;
+}
+
+export async function requireResponse(ctx, player, need, opts = {}) {
+  const { state } = ctx;
+  // 八卦阵（仅杀的响应）
+  if (need === 'shan' && opts.fromSha && !opts.ignoreArmor && !opts.noResponse
+    && player.alive && player.equips.armor?.sub === 'bagua') {
+    const j = await judge(ctx, player, '八卦阵', (c) => isRed(c));
+    if (j.ok) {
+      ctx.log(`${playerName(player)} 的【八卦阵】生效，视为打出闪`, 'skill');
+      return { via: '八卦阵', cardIds: [] };
+    }
+  }
+  if (opts.noResponse || !player.alive) return null;
+
+  let options = convertOptions(ctx, player, need, opts);
+  if (!options.length) return null;
+
+  const ans = await ctx.ask(player, {
+    kind: 'respond',
+    quick: !opts.slow,
+    need,
+    options,
+    prompt: opts.prompt || (need === 'shan' ? '请打出一张闪' : need === 'sha' ? '请打出一张杀' : '请使用一张桃'),
+    optional: true
+  });
+  if (!ans) return null;
+  const res = await finalizeResponse(ctx, player, ans, need);
+  // 雷击（张角）：使用或打出闪后，可令一名角色判定，黑桃则受2点雷电伤害
+  if (res && need === 'shan') await jileiHook(ctx, player);
+  return res;
+}
+
+// 雷击：打出闪后触发（含八卦阵视为打出）
+async function jileiHook(ctx, player) {
+  if (!player.alive || !hasSkill(player, 'jilei')) return;
+  const { state } = ctx;
+  const options = alivePlayers(state).map((t) => ({ value: String(t.seat), label: `令 ${playerName(t)} 判定` }));
+  options.push({ value: 'no', label: '不发动' });
+  const ans = await ctx.ask(player, {
+    kind: 'choice', tag: 'jilei', quick: !player.isHuman,
+    options, prompt: '【雷击】：是否令一名角色进行判定？'
+  });
+  if (!ans || ans === 'no') return;
+  const t = state.players[Number(ans)];
+  if (!t || !t.alive) return;
+  ctx.log(`${playerName(player)} 发动【雷击】，令 ${playerName(t)} 进行判定`, 'skill');
+  const j = await judge(ctx, t, '雷击', (c) => c.suit === '♠');
+  if (j.ok) {
+    ctx.log(`${playerName(t)} 判定为黑桃，受到 2 点雷电伤害！`, 'damage');
+    await dealDamage(ctx, player, t, 2, { why: '雷击' });
+  }
+}
+
+// 处理特殊选项（丈八选 2 / 激将 / 护驾）并扣牌
+export async function finalizeResponse(ctx, player, ans, need) {
+  if (ans.special === 'zhangba' && !ans.cardIds) return null;
+  if (ans.special === 'jijiang' || ans.special === 'hujia') {
+    const skillNameTxt = ans.special === 'jijiang' ? '激将' : '护驾';
+    const faction = ans.special === 'jijiang' ? '蜀' : '魏';
+    for (const p of othersFromSeat(ctx.state, player.seat)) {
+      if (!p.alive || p.faction !== faction) continue;
+      const sub = convertOptions(ctx, p, ans.special === 'jijiang' ? 'sha' : 'shan', {});
+      if (!sub.length) continue;
+      const a = await ctx.ask(p, {
+        kind: 'respond',
+        quick: true,
+        need: ans.special === 'jijiang' ? 'sha' : 'shan',
+        options: sub,
+        prompt: `${playerName(player)} 发动【${skillNameTxt}】，请你打出一张${ans.special === 'jijiang' ? '杀' : '闪'}`
+      });
+      if (a && a.cardIds?.length) {
+        const owner = p;
+        const spent = [];
+        for (const id of a.cardIds) {
+          const card = ctx.takeCard(id);
+          if (card) spent.push(card);
+        }
+        toDiscard(ctx.state, spent);
+        ctx.log(`${playerName(owner)} 响应【${skillNameTxt}】打出${need === 'sha' ? '杀' : '闪'}`, 'skill');
+        return { via: skillNameTxt, providerSeat: owner.seat, cardIds: [] };
+      }
+    }
+    return null;
+  }
+  if (!ans.cardIds || !ans.cardIds.length) return null;
+  // 蛊惑打出：扣置任意手牌当作需要的牌，结算前可被质疑
+  if (ans.via === '蛊惑') {
+    const { state } = ctx;
+    const physical = ctx.takeCard(ans.cardIds[0]);
+    if (!physical) return null;
+    state.inPlay.push(physical);
+    const declared = need === 'sha' ? '杀' : need === 'shan' ? '闪' : '桃';
+    const challenger = await guhuoAskChallenge(ctx, player, declared);
+    if (challenger) {
+      const real = physical.sub === need;
+      ctx.log(`${ctx.playerName(challenger)} 质疑！亮出扣置的牌：${cardLabel(physical)}`, 'reveal');
+      if (real) {
+        ctx.log(`蛊惑为真！${ctx.playerName(challenger)} 失去 1 点体力`, 'lose');
+        await ctx.loseHp(challenger, 1, '蛊惑');
+        toDiscard(state, [physical]);
+        ctx.log(`${playerName(player)} 打出${declared}（蛊惑）生效`);
+        return { via: '蛊惑', cardIds: ans.cardIds, spent: [physical] };
+      }
+      ctx.log('蛊惑为假，此牌作废', 'reveal');
+      const idx = state.inPlay.indexOf(physical);
+      if (idx >= 0) state.inPlay.splice(idx, 1);
+      toDiscard(state, [physical]);
+      return null;
+    }
+    ctx.log(`${playerName(player)} 以【蛊惑】打出${declared}，无人质疑`);
+    toDiscard(state, [physical]);
+    return { via: '蛊惑', cardIds: ans.cardIds, spent: [physical] };
+  }
+  const spent = await spendResponseCards(ctx, player, ans);
+  if (!spent.length && !(ans.via === '八卦阵')) return null;
+  if (spent.length) {
+    ctx.log(`${playerName(player)} 打出${need === 'sha' ? '杀' : need === 'shan' ? '闪' : '桃'}${ans.via ? `（${ans.via}）` : ''}`);
+  }
+  return { via: ans.via || null, cardIds: ans.cardIds, spent };
+}
+
+// ---------- 蛊惑 ----------
+
+// 按座次询问其他角色是否质疑于吉声称的牌；返回第一名质疑者或 null
+export async function guhuoAskChallenge(ctx, user, declaredName) {
+  const { state } = ctx;
+  const harmful = ['sha', 'juedou', 'chai', 'shunshou', 'nanman', 'wanjian', 'jiedao', 'lebusishu'];
+  for (const p of aliveFromSeat(state, state.turnSeat ?? user.seat)) {
+    if (!p.alive || p.seat === user.seat) continue;
+    const ans = await ctx.ask(p, {
+      kind: 'choice', tag: 'guhuo-challenge', quick: !p.isHuman,
+      options: [{ value: 'challenge', label: '质疑！' }, { value: 'pass', label: '不质疑' }],
+      prompt: `${playerName(user)} 以【蛊惑】声称使用/打出【${declaredName}】，是否质疑？（为真你失去1点体力，为假此牌作废）`,
+      harmfulToMe: harmful.includes(declaredName === '杀' ? 'sha' : declaredName === '闪' ? 'shan' : declaredName === '桃' ? 'tao' : declaredName)
+    });
+    if (ans === 'challenge') return p;
+  }
+  return null;
+}
+
+// ---------- 无懈可击 ----------
+
+// 返回 true 表示该锦囊（对该目标）被抵消。从使用者下家起按座次询问，可多层嵌套。
+export async function askWuxie(ctx, trickCard, targetPlayer, user) {
+  const { state } = ctx;
+  let nullified = false;
+  let pendingUser = user;
+  let pendingTarget = targetPlayer;
+  for (let depth = 0; depth < 12; depth++) {
+    let played = false;
+    for (const p of othersFromSeat(state, pendingUser?.seat ?? state.turnSeat ?? 0)) {
+      if (!p.alive) continue;
+      const wuxieCards = p.hand.filter((c) => c.sub === 'wuxie');
+      if (!wuxieCards.length) continue; // 没有无懈可击（含人类）直接跳过，不打扰
+      const options = wuxieCards.map((c) => ({ cardIds: [c.id], as: '无懈可击' }));
+      const intent = !nullified ? '抵消' : '反抵消';
+      const ans = await ctx.ask(p, {
+        kind: 'wuxie',
+        quick: true,
+        trickName: trickCard.name,
+        targetSeat: pendingTarget ? pendingTarget.seat : null,
+        userSeat: pendingUser ? pendingUser.seat : null,
+        nullifyIntent: !nullified,
+        options,
+        // 无懈可击问答永远可放弃（"我不打"=等价于不抵消；不消耗机会）
+        optional: true,
+        prompt: `是否用无懈可击${intent}【${trickCard.name}】${pendingTarget ? `（目标 ${playerName(pendingTarget)}）` : ''}？`
+      });
+      if (ans && ans.cardIds?.length) {
+        await spendResponseCards(ctx, p, ans);
+        nullified = !nullified;
+        played = true;
+        pendingUser = p;
+        ctx.log(`${playerName(p)} 打出【无懈可击】${nullified ? '抵消' : '反抵消'}【${trickCard.name}】${pendingTarget ? `对 ${playerName(pendingTarget)} 的效果` : ''}`, 'skill');
+        break;
+      }
+    }
+    if (!played) break;
+  }
+  return nullified;
+}
+
+// ---------- 工具 ----------
+
+// 让玩家弃 n 张手牌（human 弹选择，AI 自动挑低值牌）
+export async function askDiscardHand(ctx, player, n) {
+  const count = Math.min(n, player.hand.length);
+  if (count <= 0) return [];
+  const ans = await ctx.ask(player, {
+    kind: 'cards',
+    quick: true,
+    from: 'hand',
+    count,
+    prompt: `请弃置 ${count} 张手牌`
+  });
+  const ids = Array.isArray(ans) ? ans : ans?.cardIds || [];
+  const picked = [];
+  for (const id of ids) {
+    const card = ctx.takeCard(id);
+    if (card) picked.push(card);
+  }
+  return picked;
+}
+
+// 从一名角色处拿一张牌（反馈/突袭/顺手等）：优先明牌可指定，否则随机手牌
+export function pickCardFromPlayer(ctx, from, prefer = null) {
+  const visible = [...Object.values(from.equips).filter(Boolean), ...from.judgement];
+  if (prefer && visible.some((c) => c.id === prefer)) return from.equips.weapon?.id === prefer ? from.equips.weapon : visible.find((c) => c.id === prefer);
+  if (prefer) {
+    const got = ctx.takeCard(prefer);
+    if (got) return got;
+  }
+  if (visible.length) return visible[0];
+  if (!from.hand.length) return null;
+  const idx = Math.floor(ctx.state.rng() * from.hand.length);
+  return from.hand[idx];
+}
+
+// 遗计/奸雄等：把若干牌分配给任意角色（AI 自动全给自己）
+async function distributeCards(ctx, player, cards) {
+  for (const card of cards) {
+    const ans = await ctx.ask(player, {
+      kind: 'target',
+      quick: true,
+      candidates: aliveFromSeat(ctx.state, player.seat).map((p) => p.seat),
+      cardId: card.id,
+      prompt: `【遗计】请选择 ${cardLabel(card)} 的获得者`
+    });
+    const seat = typeof ans === 'number' ? ans : ans?.seat;
+    const target = seat != null ? ctx.state.players[seat] : player;
+    // 先从原持有者手牌移除（牌通常已在手中），避免自分时重复
+    const idx = player.hand.findIndex((c) => c.id === card.id);
+    if (idx >= 0) player.hand.splice(idx, 1);
+    if (!target || !target.alive) { player.hand.push(card); continue; }
+    target.hand.push(card);
+    ctx.log(`${cardLabel(card)} 交给 ${playerName(target)}`);
+  }
+}

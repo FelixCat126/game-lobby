@@ -17,6 +17,7 @@ import { createPegSolitaireGame } from './pegSolitaireGame.js';
 import { createPuzzle15Game } from './puzzle15Game.js';
 import { createReactionGame } from './reactionGame.js';
 import { createReversiGame } from './reversiGame.js';
+import { createSanguoshaGame } from './sanguoshaGame.js?v=20261003-official-art-v3';
 import { createSimonGame } from './simonGame.js';
 import { createSnakeGame } from './snakeGame.js';
 import { createSnakesLaddersGame } from './snakesLaddersGame.js';
@@ -309,6 +310,17 @@ const games = [
     keywords: ['蛇梯棋', '梯子', '赛跑', '骰子'],
     summary: '掷骰爬梯避蛇，抢先精确抵达第 100 格。',
     mount: createSnakesLaddersGame,
+    isNew: true
+  },
+  {
+    id: 'sanguosha',
+    name: '三国杀',
+    icon: '🗡️',
+    tag: '桌游',
+    category: '纸牌桌游',
+    keywords: ['三国', '身份', '主公', '反贼', '内奸', '桌游', '杀'],
+    summary: '标准版 25 将 8 人身份局人机对战，主公忠臣反贼内奸勾心斗角。',
+    mount: createSanguoshaGame,
     isNew: true
   },
   {

@@ -1,0 +1,9 @@
+# 用户自备美术目录，git 不跟踪（用 README.md 作为占位文档）
+*
+!.gitignore
+!README.md
+!CREDITS.md
+!cards/
+!generals/
+!cards/**
+!generals/**

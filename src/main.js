@@ -319,7 +319,7 @@ const games = [
     tag: '桌游',
     category: '纸牌桌游',
     keywords: ['三国', '身份', '主公', '反贼', '内奸', '桌游', '杀'],
-    summary: '标准版 25 将 8 人身份局人机对战，主公忠臣反贼内奸勾心斗角。',
+    summary: '标准版+风包 46 将 8 人身份局人机对战，主公忠臣反贼内奸勾心斗角。',
     mount: createSanguoshaGame,
     isNew: true
   },

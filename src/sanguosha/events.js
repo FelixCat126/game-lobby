@@ -13,8 +13,8 @@ import { aiAnswer } from './ai.js';
 export const ABORT = Symbol('sg-abort');
 export const GAME_OVER = Symbol('sg-game-over');
 
-const DEFAULT_AI_DELAY = 680;
-const QUICK_AI_DELAY = 340;
+const DEFAULT_AI_DELAY = 1050;
+const QUICK_AI_DELAY = 560;
 
 export function createCtx(state, io = {}) {
   const ctx = {
@@ -139,8 +139,11 @@ export function createCtx(state, io = {}) {
   ctx.dealDamage = (source, target, amount, opts = {}) => dealDamage(ctx, source, target, amount, opts);
 
   // 可视化动作事件的便捷包装（UI 动画）
-  ctx.emitDamage = (source, target, amount, cardName) => {
-    ctx.emitAction({ type: 'damage', sourceSeat: source?.seat ?? null, targetSeat: target.seat, amount, cardName, hpDelta: -amount });
+  ctx.emitDamage = (source, target, amount, card) => {
+    ctx.emitAction({
+      type: 'damage', sourceSeat: source?.seat ?? null, targetSeat: target.seat, amount,
+      cardName: card?.name, cardSub: card?.sub, hpDelta: -amount
+    });
   };
 
   ctx.judge = (player, reason, favorable = null) => judge(ctx, player, reason, favorable);
@@ -273,7 +276,7 @@ export async function dealDamage(ctx, source, target, amount, opts = {}) {
   target.hp -= amount;
   if (source) state.turnDamage.dealt.add(source.seat);
   state.turnDamage.taken.add(target.seat);
-  ctx.emitDamage(source, target, amount, opts.card?.name);
+  ctx.emitDamage(source, target, amount, opts.card);
   // 2013-2015 事件钩子：受伤后
   if (source && source !== target && source.alive) {
     await fireSkillHooks(ctx, 'afterDamage', { owner: source, player: target, source, amount, opts });
@@ -980,7 +983,13 @@ export async function spendResponseCards(ctx, player, ans) {
     const card = ctx.takeCard(id);
     if (card) spent.push(card);
   }
-  if (spent.length) toDiscard(ctx.state, spent);
+  if (spent.length) {
+    toDiscard(ctx.state, spent);
+    // 响应牌（闪/杀/桃/无懈）也发到桌面中央（UI 飞牌动效）
+    for (const c of spent) {
+      ctx.emitAction({ type: 'use', sourceSeat: owner.seat, cardName: c.name, cardSub: c.sub, targetSeats: [] });
+    }
+  }
   await tuntianCheck(ctx, owner);
   await shangshiCheck(ctx, owner);
   await luoyingHook(ctx, owner, spent);
@@ -1090,6 +1099,9 @@ export async function finalizeResponse(ctx, player, ans, need) {
           if (card) spent.push(card);
         }
         toDiscard(ctx.state, spent);
+        for (const c of spent) {
+          ctx.emitAction({ type: 'use', sourceSeat: owner.seat, cardName: c.name, cardSub: c.sub, targetSeats: [] });
+        }
         ctx.log(`${playerName(owner)} 响应【${skillNameTxt}】打出${need === 'sha' ? '杀' : '闪'}`, 'skill');
         return { via: skillNameTxt, providerSeat: owner.seat, cardIds: [] };
       }

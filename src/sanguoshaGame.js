@@ -6,7 +6,7 @@ import { runGame } from './sanguosha/actions.js';
 import { cardLabel, CARD_NAMES } from './sanguosha/cards.js';
 import { GENERALS, SKILL_INFO, findGeneral } from './sanguosha/generals.js';
 import { generalPortraitSvg, cardIconSvg, cardStyleType } from './sanguosha/art.js';
-import { OFFICIAL_ART } from './sanguosha/artwork-assets.js?v=20261004-complete-art-v4';
+import { OFFICIAL_ART } from './sanguosha/artwork-assets.js?v=20261004-113-generals-v5';
 
 // ---------- 自定义美术探测（artwork/ 目录有同名图则替换默认素材） ----------
 
@@ -986,6 +986,59 @@ export function createSanguoshaGame(root) {
     setTimeout(() => { el.remove(); }, 1700);
   }
 
+  // 桌面中央坐标（.sg-center 矩形中心）
+  function tableCenterPos() {
+    const center = document.querySelector('.sg-center');
+    const table = center?.closest('.sg-table');
+    if (!center || !table) return null;
+    const r = center.getBoundingClientRect();
+    const tableR = table.getBoundingClientRect();
+    return { x: r.left + r.width / 2 - tableR.left, y: r.top + r.height / 2 - tableR.top, table };
+  }
+
+  let centerCardSeq = 0;
+  // 打出的牌统一飞到桌面中央：迷你牌面从来源座位飞入中央堆叠，停留后淡出
+  function actionCenterCard(fromSeat, cardName, color) {
+    const c = tableCenterPos();
+    if (!c || !cardName) return;
+    const from = fromSeat != null ? seatCenter(fromSeat) : null;
+    const seq = centerCardSeq++;
+    const ox = ((seq % 5) - 2) * 26;          // 横向错位堆叠
+    const oy = ((seq % 3) - 1) * 9;
+    const rot = ((seq % 7) - 3) * 4;
+    const startX = from ? from.x : c.x;
+    const startY = from ? from.y : c.y;
+    const el = document.createElement('div');
+    el.className = 'sg-fx-center-card';
+    el.textContent = cardName;
+    el.style.borderColor = color || '#c9a76a';
+    el.style.left = startX + 'px';
+    el.style.top = startY + 'px';
+    c.table.appendChild(el);
+    requestAnimationFrame(() => {
+      el.style.transform = `translate(${c.x - startX + ox}px, ${c.y - startY + oy}px) rotate(${rot}deg)`;
+    });
+    setTimeout(() => { el.classList.add('sg-fx-out'); }, 1600);
+    setTimeout(() => { el.remove(); }, 2100);
+  }
+
+  // 闪电命中：雷劈落在受击者座位 + 全桌白闪
+  function actionLightningStrike(seat) {
+    const table = fxLayer(seat);
+    const pos = seatCenter(seat);
+    if (!table || !pos) return;
+    const bolt = document.createElement('div');
+    bolt.className = 'sg-fx-bolt';
+    bolt.textContent = '⚡';
+    bolt.style.left = pos.x + 'px';
+    bolt.style.top = pos.y + 'px';
+    table.appendChild(bolt);
+    const flash = document.createElement('div');
+    flash.className = 'sg-fx-flash-overlay';
+    table.appendChild(flash);
+    setTimeout(() => { bolt.remove(); flash.remove(); }, 950);
+  }
+
   function handleAction(action) {
     if (destroyed || !state) return;
     try {
@@ -1002,6 +1055,8 @@ export function createSanguoshaGame(root) {
             fangtian: '方天', qilin: '麒麟', bagua: '八卦', zhuque: '朱雀', guding: '古锭', tengjia: '藤甲', baiyin: '白银',
             horsePlus: '+1马', horseMinus: '-1马' };
           const cardName = names[action.cardSub] || action.cardName || '';
+          // 打出的牌统一飞到桌面中央（响应牌 闪/杀/无懈/桃 也会走到这里）
+          actionCenterCard(action.sourceSeat, cardName, color);
           const seats = Array.isArray(action.targetSeats) && action.targetSeats.length
             ? action.targetSeats
             : (action.targetSeat != null ? [action.targetSeat] : []);
@@ -1010,8 +1065,8 @@ export function createSanguoshaGame(root) {
             setTimeout(() => actionArrow(action.sourceSeat, seat, color), i * 70);
             actionFlyingChip(action.sourceSeat, seat, cardName, color, i * 70);
           });
-          if (!seats.length && action.sourceSeat != null && cardName) {
-            // 无目标（装备/桃/酒/无中生有）：自己头上冒个气泡
+          if (!seats.length && action.sourceSeat != null && cardName && !action.targetSeats) {
+            // 无目标（装备/桃/酒/无中生有）：自己头上冒个气泡（响应牌不重复冒）
             actionBubble(action.sourceSeat, cardName, color);
           }
           if (seats.length === 1 && target && !['shan', 'tao'].includes(action.cardSub)) {
@@ -1024,6 +1079,7 @@ export function createSanguoshaGame(root) {
           actionBubble(action.targetSeat, `-${action.amount}`, '#ff5c5c', 'sg-fx-bignum');
           actionHpPulse(action.targetSeat, -action.amount);
           seatFx(action.targetSeat, 'sg-fx-hit', 550); // 红闪 + 震屏
+          if (action.cardSub === 'shandian') actionLightningStrike(action.targetSeat); // 闪电：雷劈 + 白闪
           break;
         }
         case 'heal': {

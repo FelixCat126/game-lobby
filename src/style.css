@@ -5692,3 +5692,65 @@ button.die.held:active {
 
 /* 表象身份：虚框印章提示「行为读出来的阵营，未必是真身」 */
 .sg-seal-apparent { border-style: dashed; opacity: 0.88; }
+
+/* ===== 出牌入中央 + 闪电雷劈 ===== */
+
+/* 打出的牌统一飞到桌面中央：迷你牌面（translate 属性居中，transform 专用于飞行） */
+.sg-fx-center-card {
+  position: absolute;
+  translate: -50% -50%;
+  width: 46px;
+  height: 62px;
+  display: grid;
+  place-items: center;
+  text-align: center;
+  border: 2px solid #c9a76a;
+  border-radius: 6px;
+  background: linear-gradient(160deg, #f5ecd7, #e8d9b8);
+  color: #3a2c18;
+  font-family: var(--sg-kaiti);
+  font-weight: 800;
+  font-size: 13px;
+  line-height: 1.1;
+  padding: 2px;
+  z-index: 23;
+  pointer-events: none;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+  transition: transform 0.5s cubic-bezier(0.3, 0.7, 0.3, 1), opacity 0.4s ease;
+}
+.sg-fx-center-card.sg-fx-out {
+  opacity: 0;
+  transform-origin: center;
+}
+
+/* 闪电命中：雷劈落下 */
+.sg-fx-bolt {
+  position: absolute;
+  translate: -50% -50%;
+  font-size: 84px;
+  line-height: 1;
+  color: #ffe66d;
+  text-shadow: 0 0 24px #f5c542, 0 0 60px #ffffff;
+  z-index: 30;
+  pointer-events: none;
+  animation: sg-fx-bolt-in 0.85s ease forwards;
+}
+@keyframes sg-fx-bolt-in {
+  0% { opacity: 0; transform: translateY(-70px) scale(2.2); }
+  22% { opacity: 1; transform: translateY(0) scale(1); }
+  55% { opacity: 1; transform: scale(1.15) rotate(-6deg); }
+  100% { opacity: 0; transform: scale(0.9); }
+}
+
+/* 闪电命中：全桌白闪 */
+.sg-fx-flash-overlay {
+  position: absolute;
+  inset: 0;
+  background: rgba(255, 255, 240, 0.85);
+  z-index: 29;
+  pointer-events: none;
+  animation: sg-fx-flash-out 0.45s ease forwards;
+}
+@keyframes sg-fx-flash-out {
+  to { opacity: 0; }
+}

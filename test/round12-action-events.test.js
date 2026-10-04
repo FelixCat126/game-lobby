@@ -134,7 +134,18 @@ test('动效：主动技发射 skill 动作且用中文标签', async () => {
   assert.match(sk.cardName, /制衡/, '技能名是中文标签');
 });
 
-// 6. 使用牌发射 use 动作带全部目标（AOE 多目标）
+// 7. 闪电伤害动作带 cardSub=shandian（UI 雷劈特效的开关）
+test('动效：闪电伤害动作带 cardSub=shandian', async () => {
+  const s = setup();
+  const actions = [];
+  const ctx = createCtx(s, mkIo(actions));
+  const SD = { id: 'fake-sd', sub: 'shandian', name: '闪电', suit: '♠', rank: 4, type: 'delay' };
+  try { await dealDamage(ctx, null, s.players[1], 3, { card: SD, nature: 'thunder' }); } catch (e) {}
+  const d = actions.find((a) => a.type === 'damage');
+  assert.ok(d, '闪电伤害应有 damage 动作');
+  assert.equal(d.cardSub, 'shandian', 'UI 凭 cardSub 触发雷劈特效');
+  assert.equal(d.amount, 3, '闪电 3 点伤害');
+});
 test('动效：南蛮入侵 use 动作带全部目标座位', async () => {
   const s = setup();
   const me = s.players[0];

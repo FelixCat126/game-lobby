@@ -30,8 +30,12 @@ export async function checkLianying(ctx, player) {
 }
 
 // 目标合法性过滤：返回 null 表示合法，否则为不可选原因
+const ZHICHI_BLOCKED = new Set(['杀', '决斗', '过河拆桥', '顺手牵羊', '借刀杀人', '南蛮入侵', '万箭齐发', '火攻', '铁索连环', '无中生有', '桃园结义']);
+
 export function targetFilter(ctx, user, cardName, target) {
   if (!target.alive) return '已阵亡';
+  // 智迟：回合外受到伤害后，本回合杀和普通锦囊对陈宫无效
+  if (target.turnFlags?.zhichi && ZHICHI_BLOCKED.has(cardName)) return '智迟';
   if ((cardName === '杀' || cardName === '决斗') && target.hand.length === 0 && hasSkill(target, 'kongcheng')) {
     return '空城';
   }
@@ -63,6 +67,12 @@ export function convertOptions(ctx, player, need, opts = {}) {
     }
     if (hasSkill(player, 'jijiang') && othersFromSeat(ctx.state, player.seat).some((p) => p.faction === '蜀')) {
       out.push({ special: 'jijiang', as: '杀', via: '激将', cardIds: [] });
+    }
+    if (hasSkill(player, 'jinjiu')) {
+      hand.filter((c) => c.sub === 'jiu').forEach((c) => push([c.id], '杀', '禁酒'));
+    }
+    if (hasSkill(player, 'gongqi')) {
+      hand.filter((c) => c.type === 'equip').forEach((c) => push([c.id], '杀', '弓骑'));
     }
   } else if (need === 'shan') {
     hand.filter((c) => c.sub === 'shan').forEach((c) => push([c.id], '闪'));
@@ -158,6 +168,34 @@ export function activeSkills(ctx, player) {
   if (hasSkill(player, 'jixi') && (player.fields?.length || 0) > 0) {
     list.push({ skill: 'jixi', label: '急袭（田当顺手）', mode: 'jixi' });
   }
+  // ===== 一将成名 2011-2012 主动技 =====
+  if (hasSkill(player, 'xinzhan') && hand.length > player.maxHp) {
+    list.push({ skill: 'xinzhan', label: '心战', mode: 'xinzhan' });
+  }
+  if (hasSkill(player, 'yicheng') && hand.length > 0) {
+    list.push({ skill: 'yicheng', label: '疑城（视为杀）', mode: 'yicheng' });
+  }
+  if (hasSkill(player, 'mingce') && !tf.mingce && hand.some((c) => c.type === 'equip' || c.sub === 'sha')) {
+    list.push({ skill: 'mingce', label: '明策', mode: 'mingce' });
+  }
+  if (hasSkill(player, 'ganlu')) {
+    list.push({ skill: 'ganlu', label: '甘露（换装备）', mode: 'ganlu' });
+  }
+  if (hasSkill(player, 'xianzhen') && !tf.xianzhen && hand.length > 0) {
+    list.push({ skill: 'xianzhen', label: '陷阵（拼点）', mode: 'xianzhen' });
+  }
+  if (hasSkill(player, 'qice') && !tf.qice && hand.length > 0) {
+    list.push({ skill: 'qice', label: '奇策（所有手牌当锦囊）', mode: 'qice' });
+  }
+  if (hasSkill(player, 'paiyi') && (player.quan?.length || 0) > 0) {
+    list.push({ skill: 'paiyi', label: '排异（移权）', mode: 'paiyi' });
+  }
+  if (hasSkill(player, 'anxu') && !tf.anxu) {
+    list.push({ skill: 'anxu', label: '安恤', mode: 'anxu' });
+  }
+  if (hasSkill(player, 'jiefan') && !player.limitFlags?.jiefan) {
+    list.push({ skill: 'jiefan', label: '解烦（限定技）', mode: 'jiefan' });
+  }
   // 牌转化类（选牌 + 目标）
   if (hasSkill(player, 'wusheng')) list.push({ skill: 'wusheng', label: '武圣→杀', mode: 'convert', as: '杀', filter: (c) => isRed(c) });
   if (hasSkill(player, 'longdan')) list.push({ skill: 'longdan', label: '龙胆→杀', mode: 'convert', as: '杀', filter: (c) => c.sub === 'shan' });
@@ -167,6 +205,8 @@ export function activeSkills(ctx, player) {
   if (hasSkill(player, 'lianhuan')) list.push({ skill: 'lianhuan', label: '连环→铁索', mode: 'convert', as: '铁索连环', filter: (c) => c.suit === '♣' });
   if (hasSkill(player, 'duanliang')) list.push({ skill: 'duanliang', label: '断粮→兵粮', mode: 'convert', as: '兵粮寸断', filter: (c) => isBlack(c) && (c.type === 'basic' || c.type === 'equip') });
   if (hasSkill(player, 'jiuchi')) list.push({ skill: 'jiuchi', label: '酒池→酒', mode: 'convert', as: '酒', filter: (c) => c.suit === '♠' });
+  if (hasSkill(player, 'jinjiu')) list.push({ skill: 'jinjiu', label: '禁酒→杀', mode: 'convert', as: '杀', filter: (c) => c.sub === 'jiu' });
+  if (hasSkill(player, 'gongqi')) list.push({ skill: 'gongqi', label: '弓骑→杀（无距离）', mode: 'convert', as: '杀', filter: (c) => c.type === 'equip' });
   if (hasSkill(player, 'shuangxiong') && tf.shuangxiong) {
     const wantRed = tf.shuangxiong === 'red';
     list.push({ skill: 'shuangxiong', label: `双雄→决斗（${wantRed ? '红' : '黑'}）`, mode: 'convert', as: '决斗', filter: (c) => isRed(c) === wantRed });

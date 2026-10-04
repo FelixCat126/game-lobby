@@ -3,10 +3,10 @@
 
 import { createState } from './sanguosha/state.js';
 import { runGame } from './sanguosha/actions.js';
-import { cardLabel } from './sanguosha/cards.js';
+import { cardLabel, CARD_NAMES } from './sanguosha/cards.js';
 import { GENERALS, SKILL_INFO, findGeneral } from './sanguosha/generals.js';
 import { generalPortraitSvg, cardIconSvg, cardStyleType } from './sanguosha/art.js';
-import { OFFICIAL_ART } from './sanguosha/artwork-assets.js';
+import { OFFICIAL_ART } from './sanguosha/artwork-assets.js?v=20261004-complete-art-v4';
 
 // ---------- 自定义美术探测（artwork/ 目录有同名图则替换默认素材） ----------
 
@@ -34,10 +34,7 @@ async function probeFirst(paths) {
 async function probeArtwork() {
   if (artProbePromise) return artProbePromise;
   const exts = ['png', 'jpg', 'webp'];
-  const cardSubs = ['sha', 'shan', 'tao', 'wuzhong', 'chai', 'shunshou', 'juedou', 'jiedao',
-    'wuxie', 'nanman', 'wanjian', 'taoyuan', 'lebusishu', 'shandian', 'gongnu', 'cixiong',
-    'qinggang', 'qinglong', 'zhangba', 'guanshi', 'fangtian', 'qilin', 'bagua', 'horsePlus', 'horseMinus',
-    'horsePlus-0', 'horsePlus-1', 'horsePlus-2', 'horseMinus-0', 'horseMinus-1', 'horseMinus-2'];
+  const cardSubs = [...new Set([...Object.keys(CARD_NAMES), ...Object.keys(OFFICIAL_ART.cards)])];
   return artProbePromise = Promise.all([
     ...GENERALS.map((g) => probeFirst([OFFICIAL_ART.generals[g.id]?.path, ...exts.map((e) => `${ART_BASE}/generals/${g.id}.${e}`)].filter(Boolean))
       .then((u) => { if (u) artUrls.general.set(g.id, u); })),

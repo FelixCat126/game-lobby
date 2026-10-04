@@ -203,6 +203,23 @@ export async function judge(ctx, player, reason, favorable = null) {
       }
     }
   }
+  // 贞烈：王异的判定牌生效前，可从牌堆顶亮出一张牌代替之
+  if (hasSkill(player, 'zhenlie') && card) {
+    const want = await ctx.ask(player, {
+      kind: 'choice', tag: 'zhenlie', quick: !player.isHuman,
+      options: [{ value: 'yes', label: '发动贞烈' }, { value: 'no', label: '不发动' }],
+      prompt: `【贞烈】是否用牌堆顶的牌替换判定牌？（当前 ${cardLabel(card)}）`
+    });
+    if (want === 'yes') {
+      refillDrawPile(state);
+      const rep = state.drawPile.pop();
+      if (rep) {
+        toDiscard(state, [card]);
+        card = rep;
+        ctx.log(`${playerName(player)} 发动【贞烈】，判定牌改为 ${cardLabel(card)}`, 'skill');
+      }
+    }
+  }
   // 红颜：判定者的黑桃判定牌视为红桃（不影响物理牌，只影响结算与花色判断）
   let view = card;
   if (hasSkill(player, 'hongyan') && card && card.suit === '♠') view = { ...card, suit: '♥' };
@@ -223,6 +240,12 @@ export async function dealDamage(ctx, source, target, amount, opts = {}) {
   const { state } = ctx;
   if (state.phase === 'gameOver' || !target.alive || amount <= 0) return;
   if (opts.depth && opts.depth > 4) return;
+  // 绝情：张春华造成的伤害均视为失去体力
+  if (source && source.alive && hasSkill(source, 'jueqing') && !opts.isChain) {
+    ctx.log(`${playerName(source)} 的【绝情】：伤害转化为失去体力`, 'skill');
+    await ctx.loseHp(target, amount, '绝情');
+    return;
+  }
   const nature = opts.nature || 'normal';
   // 藤甲：火焰伤害 +1（青釭剑无视防具）
   if (nature === 'fire' && target.equips.armor?.sub === 'tengjia'
@@ -260,6 +283,14 @@ export async function dealDamage(ctx, source, target, amount, opts = {}) {
     `${source ? playerName(source) : '伤害'} 对 ${playerName(target)} 造成 ${amount} 点伤害${opts.card ? `（${opts.card.name}）` : ''}，其体力降至 ${Math.max(0, target.hp)}`,
     'damage'
   );
+  // 智迟：回合外受到伤害后，本回合杀和普通锦囊对陈宫无效
+  if (hasSkill(target, 'zhichi') && state.turnSeat !== target.seat) {
+    target.turnFlags = target.turnFlags || {};
+    if (!target.turnFlags.zhichi) {
+      target.turnFlags.zhichi = true;
+      ctx.log(`${playerName(target)} 发动【智迟】，本回合【杀】和普通锦囊对其无效`, 'skill');
+    }
+  }
   if (source) recordBehavior(state, 'damage', source.seat, target.seat, amount);
 
   // 自动明置①：对主公累计造成 2 点伤害（跳反）
@@ -274,6 +305,73 @@ export async function dealDamage(ctx, source, target, amount, opts = {}) {
     }
   }
 
+  // 智愚：受伤后摸一张并展示手牌，颜色均相同则来源弃一张
+  if (source && source.alive && hasSkill(target, 'zhiyu')) {
+    const want = await ctx.ask(target, {
+      kind: 'choice', tag: 'zhiyu', quick: !target.isHuman,
+      options: [{ value: 'yes', label: '发动智愚' }, { value: 'no', label: '不发动' }],
+      prompt: '【智愚】摸一张牌并展示所有手牌？'
+    });
+    if (want === 'yes') {
+      ctx.draw(target, 1, { silent: true });
+      const reveal = target.hand.map(cardLabel).join('、') || '（无）';
+      ctx.log(`${playerName(target)} 发动【智愚】展示手牌：${reveal}`, 'skill');
+      const colors = new Set(target.hand.map((c) => isRed(c) ? 'r' : 'b'));
+      if (colors.size <= 1 && source.hand.length) {
+        const dropped = await askDiscardHand(ctx, source, 1);
+        ctx.discardCards(dropped, `【智愚】${playerName(source)} 弃置手牌`);
+      }
+    }
+  }
+  // 权计：每受到1点伤害后可摸一张并将一张手牌置于武将牌上称为【权】
+  if (hasSkill(target, 'quanji') && target.alive) {
+    for (let i = 0; i < amount; i++) {
+      const want = await ctx.ask(target, {
+        kind: 'choice', tag: 'quanji', quick: !target.isHuman,
+        options: [{ value: 'yes', label: '发动权计（摸1并置【权】）' }, { value: 'no', label: '不发动' }],
+        prompt: '【权计】是否摸一张牌并将一张手牌置为【权】？'
+      });
+      if (want !== 'yes') break;
+      ctx.draw(target, 1, { silent: true });
+      let picked = null;
+      if (target.hand.length) {
+        if (target.isHuman && target.hand.length > 1) {
+          const ans = await ctx.ask(target, {
+            kind: 'cards', from: 'hand', count: 1,
+            prompt: '【权计】选择置为【权】的手牌'
+          });
+          const ids = Array.isArray(ans) ? ans : ans?.cardIds || [];
+          picked = ctx.takeCard(ids[0]) || target.hand[target.hand.length - 1];
+        } else {
+          picked = target.hand.sort((a, b) => (a.rank || 0) - (b.rank || 0))[0];
+          target.hand.splice(target.hand.indexOf(picked), 1);
+        }
+      }
+      if (picked) {
+        target.quan = target.quan || [];
+        target.quan.push(picked);
+        ctx.log(`${playerName(target)} 发动【权计】摸 1 张牌，置一张手牌为【权】（现有 ${target.quan.length} 张）`, 'skill');
+      }
+    }
+  }
+  // 耀武：华雄受到杀的伤害时
+  if (opts.card?.sub === 'sha' && hasSkill(target, 'yaowu') && target.alive) {
+    if (isRed(opts.card)) {
+      if (source && source.alive) {
+        const pick = await ctx.ask(source, {
+          kind: 'choice', tag: 'yaowu', quick: !source.isHuman,
+          options: [{ value: 'heal', label: '回复 1 点体力' }, { value: 'draw', label: '摸一张牌' }],
+          prompt: '【耀武】红色杀伤害华雄，请选择'
+        });
+        if (pick === 'draw') ctx.draw(source, 1, { silent: true });
+        else if (source.hp < source.maxHp) ctx.heal(source, 1);
+        ctx.log(`【耀武】红色杀伤害来源获得收益`, 'skill');
+      }
+    } else {
+      ctx.draw(target, 1, { silent: true });
+      ctx.log(`【耀武】非红色杀，${playerName(target)} 摸 1 张牌`, 'skill');
+    }
+  }
   // 遗计：每受 1 点伤害摸 2 张并分配
   if (hasSkill(target, 'yiji')) {
     for (let i = 0; i < amount; i++) {
@@ -482,6 +580,64 @@ export async function dyingProcess(ctx, player, killer) {
     ctx.log(`${playerName(player)} 发动【若愚】，体力上限 +1（${player.maxHp}）并回复 1 点体力`, 'skill');
     if (player.hp > 0) return;
   }
+  // 伏枥（限定技）：体力回复至X（X=存活角色数），然后翻面
+  if (hasSkill(player, 'fuli') && !player.limitFlags?.fuli) {
+    const want = await ctx.ask(player, {
+      kind: 'choice', tag: 'fuli', quick: !player.isHuman,
+      options: [{ value: 'yes', label: '发动伏枥' }, { value: 'no', label: '不发动' }],
+      prompt: `【伏枥】将体力回复至 ${alivePlayers(state).length} 点并翻面？`
+    });
+    if (want === 'yes') {
+      player.limitFlags = player.limitFlags || {};
+      player.limitFlags.fuli = true;
+      player.hp = alivePlayers(state).length;
+      player.faceDown = true;
+      ctx.log(`${playerName(player)} 发动【伏枥】！体力回复至 ${player.hp}，翻面`, 'skill');
+      return;
+    }
+  }
+  // 补益：吴国太展示濒死角色一张手牌，非基本牌则弃置并回复1点体力
+  for (const helper of alivePlayers(state)) {
+    if (!helper.alive || helper.seat === player.seat || !hasSkill(helper, 'buyi')) continue;
+    if (!player.hand.length) break;
+    const options = player.hand.map((c) => ({ value: c.id, label: `展示 ${cardLabel(c)}` }));
+    options.push({ value: 'no', label: '不发动' });
+    const ans = await ctx.ask(helper, {
+      kind: 'choice', tag: 'buyi', quick: !helper.isHuman,
+      options, prompt: `【补益】${playerName(player)} 濒死，是否展示其一张手牌？`
+    });
+    if (!ans || ans === 'no') break;
+    const shown = player.hand.find((c) => c.id === ans);
+    if (!shown) break;
+    if (shown.type !== 'basic') {
+      const dropped = ctx.takeCard(shown.id);
+      if (dropped) toDiscard(state, [dropped]);
+      player.hp += 1;
+      ctx.log(`${playerName(helper)} 发动【补益】展示 ${cardLabel(shown)}，非基本牌弃置，${playerName(player)} 回复 1 点体力`, 'skill');
+      if (player.hp > 0) return;
+    } else {
+      ctx.log(`【补益】展示的 ${cardLabel(shown)} 为基本牌，无效果`);
+      break;
+    }
+  }
+  // 醇醪：程普可将一张【醇】置入弃牌堆，视为濒死角色使用一张【酒】
+  for (const helper of alivePlayers(state)) {
+    if (!helper.alive || !hasSkill(helper, 'chunlao') || !(helper.chun?.length)) continue;
+    const want = await ctx.ask(helper, {
+      kind: 'choice', tag: 'chunlao-save', quick: !helper.isHuman,
+      options: [{ value: 'yes', label: `用一张【醇】视为其使用【酒】` }, { value: 'no', label: '不发动' }],
+      prompt: `【醇醪】${playerName(player)} 濒死，是否用【醇】相救？`
+    });
+    if (want === 'yes') {
+      const chun = helper.chun.pop();
+      if (chun) {
+        toDiscard(state, [chun]);
+        player.hp += 1;
+        ctx.log(`${playerName(helper)} 发动【醇醪】，视为 ${playerName(player)} 使用【酒】回复 1 点体力`, 'skill');
+        if (player.hp > 0) return;
+      }
+    }
+  }
   // 不屈：周泰体力 1 时不会因杀的伤害而阵亡（改为濒死状态）
   if (hasSkill(player, 'buqu') && player.hp === 1 && killer) {
     ctx.log(`${playerName(player)} 发动【不屈】，改入濒死状态（体力仍为 1）`, 'skill');
@@ -533,7 +689,16 @@ export async function dyingProcess(ctx, player, killer) {
         options,
         prompt: `${playerName(player)} 濒死，是否使用桃？`
       });
-      if (!ans || !ans.cardIds) continue;
+      if (!ans) continue;
+      if (ans.special === 'jiushi') {
+        p.faceDown = true;
+        player.hp += 1; // 酒诗视为使用【酒】，回复1点体力
+        acted = true;
+        ctx.log(`${playerName(p)} 发动【酒诗】，翻面视为使用【酒】，${playerName(player)} 回复 1 点体力`, 'skill');
+        if (player.hp > 0) break;
+        continue;
+      }
+      if (!ans.cardIds) continue;
       const spent = await spendResponseCards(ctx, p, ans);
       const lord = lordPlayer(state);
       const amount = lord && player.identity === 'lord' && player.general === 'sunquan' && p !== player ? 2 : 1;
@@ -560,6 +725,15 @@ export async function deathProcess(ctx, player, killer) {
   if (hasSkill(player, 'duanchang') && killer && killer.alive && !killer.skillsLost) {
     killer.skillsLost = true;
     ctx.log(`【断肠】：${playerName(killer)} 失去所有武将技能！`, 'skill');
+  }
+  // 挥泪：杀死马谡的角色弃置所有的牌
+  if (hasSkill(player, 'huilei') && killer && killer.alive) {
+    const all = [...killer.hand, ...Object.values(killer.equips).filter(Boolean), ...killer.judgement];
+    for (const c of all) ctx.takeCard(c.id);
+    if (all.length) {
+      toDiscard(state, all);
+      ctx.log(`【挥泪】：${playerName(killer)} 弃置所有的牌（${all.length} 张）`, 'skill');
+    }
   }
   const left = [
     ...player.hand,
@@ -707,8 +881,52 @@ function taoOptions(ctx, player, dyingPlayer) {
   // 酒：濒死角色可对自己使用（回复1点体力，与桃相同）
   if (player.seat === dyingPlayer.seat) {
     player.hand.filter((c) => c.sub === 'jiu').forEach((c) => options.push({ cardIds: [c.id], as: '酒', via: '酒' }));
+    // 酒诗：武将牌正面朝上时可翻面视为使用【酒】
+    if (hasSkill(player, 'jiushi') && !player.faceDown) {
+      options.push({ special: 'jiushi', as: '酒', via: '酒诗', cardIds: [] });
+    }
   }
   return options;
+}
+
+// 落英：其他角色的梅花牌因弃牌/判定进入弃牌堆时，曹植可获得之
+export async function luoyingHook(ctx, loser, cards) {
+  const { state } = ctx;
+  const holder = state.players.find((p) => p.alive && hasSkill(p, 'luoying'));
+  if (!holder || (loser && loser.seat === holder.seat)) return;
+  const clubs = cards.filter((c) => c.suit === '♣');
+  if (!clubs.length) return;
+  const options = clubs.map((c) => ({ value: c.id, label: `获得 ${cardLabel(c)}` }));
+  options.push({ value: 'no', label: '不获得' });
+  const ans = await ctx.ask(holder, {
+    kind: 'choice', tag: 'luoying', quick: !holder.isHuman,
+    options, prompt: `【落英】有 ${clubs.length} 张梅花牌进入弃牌堆，是否获得？`
+  });
+  if (!ans || ans === 'no') return;
+  const got = clubs.find((c) => c.id === ans);
+  if (!got) return;
+  const card = ctx.takeCard(got.id); // 已进弃牌堆：正常取回
+  if (card) {
+    holder.hand.push(card);
+    ctx.log(`${playerName(holder)} 发动【落英】获得 ${cardLabel(card)}`, 'skill');
+  } else {
+    // 尚未入弃牌堆（调用点先钩后弃）：从待弃列表直接转移
+    const gi = cards.indexOf(got);
+    if (gi >= 0) cards.splice(gi, 1);
+    holder.hand.push(got);
+    ctx.log(`${playerName(holder)} 发动【落英】获得 ${cardLabel(got)}`, 'skill');
+  }
+}
+
+// 伤逝：手牌数小于已损失体力值时立即补至（弃牌阶段外）
+export async function shangshiCheck(ctx, player) {
+  if (!player.alive || !hasSkill(player, 'shangshi')) return;
+  const lost = player.maxHp - player.hp;
+  if (lost > 0 && player.hand.length < lost) {
+    const n = lost - player.hand.length;
+    ctx.draw(player, n, { silent: true });
+    ctx.log(`${playerName(player)} 发动【伤逝】，手牌补至 ${lost} 张`, 'skill');
+  }
 }
 
 // 屯田：回合外失去牌后可判定，红色则判定牌置为【田】
@@ -744,6 +962,8 @@ export async function spendResponseCards(ctx, player, ans) {
   }
   if (spent.length) toDiscard(ctx.state, spent);
   await tuntianCheck(ctx, owner);
+  await shangshiCheck(ctx, owner);
+  await luoyingHook(ctx, owner, spent);
   return spent;
 }
 
@@ -977,6 +1197,8 @@ export async function askDiscardHand(ctx, player, n) {
     if (card) picked.push(card);
   }
   await tuntianCheck(ctx, player);
+  await shangshiCheck(ctx, player);
+  await luoyingHook(ctx, player, picked);
   return picked;
 }
 

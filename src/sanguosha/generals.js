@@ -71,6 +71,28 @@ export const GENERALS = [
   { id: 'dengai', name: '邓艾', faction: '魏', hp: 4, gender: 'm', skills: ['tuntian', 'zaoxian'] },
   { id: 'zhangzhao', name: '张昭&张纮', faction: '吴', hp: 3, gender: 'm', skills: ['zhijian', 'guzheng'] },
   { id: 'zuoci', name: '左慈', faction: '群', hp: 3, gender: 'm', skills: ['huashen', 'xinsheng'] },
+  // ===== 一将成名 2011 =====
+  { id: 'caozhi', name: '曹植', faction: '魏', hp: 3, gender: 'm', skills: ['luoying', 'jiushi'] },
+  { id: 'zhangchunhua', name: '张春华', faction: '魏', hp: 3, gender: 'f', skills: ['jueqing', 'shangshi'] },
+  { id: 'yujin', name: '于禁', faction: '魏', hp: 4, gender: 'm', skills: ['yizhong'] },
+  { id: 'masu', name: '马谡', faction: '蜀', hp: 3, gender: 'm', skills: ['xinzhan', 'huilei'] },
+  { id: 'xusheng', name: '徐盛', faction: '吴', hp: 4, gender: 'm', skills: ['yicheng'] },
+  { id: 'wuguotai', name: '吴国太', faction: '吴', hp: 3, gender: 'f', skills: ['ganlu', 'buyi'] },
+  { id: 'chengong', name: '陈宫', faction: '群', hp: 3, gender: 'm', skills: ['mingce', 'zhichi'] },
+  { id: 'gaoshun', name: '高顺', faction: '群', hp: 4, gender: 'm', skills: ['jinjiu', 'xianzhen'] },
+  // ===== 一将成名 2012 =====
+  { id: 'xunyou', name: '荀攸', faction: '魏', hp: 3, gender: 'm', skills: ['qice', 'zhiyu'] },
+  { id: 'wangyi', name: '王异', faction: '魏', hp: 3, gender: 'f', skills: ['zhenlie', 'miji'] },
+  { id: 'caozhang', name: '曹彰', faction: '魏', hp: 4, gender: 'm', skills: ['jiangchi'] },
+  { id: 'zhonghui', name: '钟会', faction: '魏', hp: 4, gender: 'm', skills: ['quanji', 'zili'] },
+  { id: 'liaohua', name: '廖化', faction: '蜀', hp: 4, gender: 'm', skills: ['dangxian', 'fuli'] },
+  { id: 'guanxingzhangbao', name: '关兴&张苞', faction: '蜀', hp: 4, gender: 'm', skills: ['fuhun'] },
+  { id: 'madai', name: '马岱', faction: '蜀', hp: 4, gender: 'm', skills: ['mashu', 'qianxi'] },
+  { id: 'bulianshi', name: '步练师', faction: '吴', hp: 3, gender: 'f', skills: ['anxu'] },
+  { id: 'handang', name: '韩当', faction: '吴', hp: 4, gender: 'm', skills: ['gongqi', 'jiefan'] },
+  { id: 'chengpu', name: '程普', faction: '吴', hp: 4, gender: 'm', skills: ['lihuo', 'chunlao'] },
+  { id: 'huaxiong', name: '华雄', faction: '群', hp: 6, gender: 'm', skills: ['yaowu'] },
+  { id: 'liubiao', name: '刘表', faction: '群', hp: 4, gender: 'm', skills: ['zishou', 'zongshi'] },
 ];
 
 export const SKILL_INFO = {
@@ -174,7 +196,43 @@ export const SKILL_INFO = {
   guzheng: { name: '固政', desc: '其他角色的弃牌阶段结束时，你可以将其于此阶段内弃置的一张牌返还给该角色，然后你获得其余于此阶段内弃置的牌。' },
   ziji: { name: '志继', desc: '觉醒技：结束阶段开始时，若你没有手牌，你选择回复1点体力或摸两张牌，然后获得【观星】。' },
   hunzi: { name: '魂姿', desc: '觉醒技：准备阶段开始时，若你的体力值为1，你减1点体力上限，然后获得【英姿】和【英魂】。' },
-  zhiba: { name: '制霸', desc: '主公技：其他吴势力角色的出牌阶段限一次，该角色可以与你拼点：若其赢，视为其对你使用一张【决斗】；若其没赢，你获得此次拼点的两张牌。', lord: true }
+  zhiba: { name: '制霸', desc: '主公技：其他吴势力角色的出牌阶段限一次，该角色可以与你拼点：若其赢，视为其对你使用一张【决斗】；若其没赢，你获得此次拼点的两张牌。', lord: true },
+  // ===== 一将成名 2011（官方文本） =====
+  luoying: { name: '落英', desc: '当其他角色的梅花牌因弃牌或判定而进入弃牌堆时，你可以获得之。' },
+  jiushi: { name: '酒诗', desc: '当你需要使用【酒】时，若你的武将牌正面朝上，你可以将武将牌翻面，视为使用一张【酒】。' },
+  jueqing: { name: '绝情', desc: '锁定：你造成的伤害均视为失去体力。' },
+  shangshi: { name: '伤逝', desc: '除你的弃牌阶段外，每当你的手牌数小于你已损失的体力值时，你可以立即将手牌数补至等同于你已损失的体力值。' },
+  yizhong: { name: '毅重', desc: '锁定：若你的装备区里没有防具牌，黑色的【杀】对你无效。' },
+  xinzhan: { name: '心战', desc: '出牌阶段，若你的手牌数大于你的体力上限，你可以观看牌堆顶的三张牌，展示并获得其中红桃牌，其余置于牌堆底。' },
+  huilei: { name: '挥泪', desc: '锁定：当你死亡时，杀死你的角色弃置所有的牌。' },
+  yicheng: { name: '疑城', desc: '出牌阶段，你可以弃置一张牌并选择你攻击范围内的一名角色，视为对其使用一张【杀】。此【杀】造成伤害时，若你的手牌数不小于其，此伤害+1。' },
+  ganlu: { name: '甘露', desc: '出牌阶段，你可以选择两名装备区里的牌数之差不超过你装备区牌数的角色，交换他们装备区里的牌。' },
+  buyi: { name: '补益', desc: '当一名角色进入濒死状态时，你可以展示其一张手牌，若此牌不为基本牌，则其弃置此牌，然后回复1点体力。' },
+  mingce: { name: '明策', desc: '出牌阶段限一次：你可以将一张装备牌或【杀】交给一名其他角色，然后其选择一项：①视为对其攻击范围内你选择的一名角色使用一张【杀】；②摸一张牌。' },
+  zhichi: { name: '智迟', desc: '锁定：你的回合外，每当你受到伤害后，本回合内【杀】和普通锦囊牌对你无效。' },
+  jinjiu: { name: '禁酒', desc: '锁定：你的【酒】均视为【杀】。' },
+  xianzhen: { name: '陷阵', desc: '出牌阶段限一次：你可以与一名角色拼点。若你赢，直到回合结束，你无视与该角色的距离及其防具，且你对其使用【杀】无次数限制；若你没赢，本回合你不能使用【杀】。' },
+  // ===== 一将成名 2012（官方文本） =====
+  qice: { name: '奇策', desc: '出牌阶段限一次：你可以将所有手牌当任意一张普通锦囊牌使用。' },
+  zhiyu: { name: '智愚', desc: '当你受到伤害后，你可以摸一张牌，然后展示所有手牌，若颜色均相同，伤害来源弃置一张手牌。' },
+  zhenlie: { name: '贞烈', desc: '在你的判定牌生效前，你可以从牌堆顶亮出一张牌代替之。' },
+  miji: { name: '秘计', desc: '回合开始阶段或结束阶段开始时，若你已受伤，你可以进行一次判定：若判定结果为黑色，你观看牌堆顶的X张牌（X为你已损失的体力值），然后将这些牌交给一名角色。' },
+  jiangchi: { name: '将驰', desc: '摸牌阶段开始时，你可以选择一项：①多摸一张牌，然后本回合你不能使用或打出【杀】；②少摸一张牌，然后本回合你使用【杀】无距离限制且可以多使用一张。' },
+  quanji: { name: '权计', desc: '当你受到1点伤害后，你可以摸一张牌，然后将一张手牌置于武将牌上，称为【权】；你的手牌上限+X（X为【权】的数量）。' },
+  zili: { name: '自立', desc: '觉醒技：准备阶段，若【权】的数量不小于3，你选择回复1点体力或摸两张牌，然后减1点体力上限，获得【排异】。' },
+  paiyi: { name: '排异', desc: '出牌阶段限一次：你可以移去一张【权】，令一名角色摸两张牌；若其手牌数多于你的手牌数，你对其造成1点伤害。' },
+  dangxian: { name: '当先', desc: '锁定：回合开始时，你执行一个额外的出牌阶段。' },
+  fuli: { name: '伏枥', desc: '限定技：当你处于濒死状态时，你可以将体力回复至X点（X为存活角色数），然后翻面。' },
+  fuhun: { name: '父魂', desc: '摸牌阶段开始时，你可以放弃摸牌，改为亮出牌堆顶的两张牌并获得之；若这两张牌颜色相同，本回合你拥有【武圣】和【咆哮】。' },
+  qianxi: { name: '潜袭', desc: '当你使用【杀】对距离为1的目标角色造成伤害时，你可以进行一次判定：若判定结果不为红桃，你防止此伤害，改为令其减1点体力上限。' },
+  anxu: { name: '安恤', desc: '出牌阶段限一次：你可以令两名手牌数不相等的其他角色中手牌较少的一名获得手牌较多的一名的一张手牌，然后展示之：若其剩余手牌中没有与此牌花色相同的牌，你摸一张牌。' },
+  gongqi: { name: '弓骑', desc: '你可以将一张装备牌当【杀】使用或打出；你以此法使用的【杀】无距离限制。' },
+  jiefan: { name: '解烦', desc: '限定技，出牌阶段：你可以指定一名角色，令攻击范围内含有该角色的所有角色依次选择一项：①弃置一张武器牌；②令该角色摸一张牌。' },
+  lihuo: { name: '疠火', desc: '你可以将一张普通【杀】当火【杀】使用；若以此法使用的【杀】造成伤害后，你失去1点体力。' },
+  chunlao: { name: '醇醪', desc: '结束阶段开始时，若你的武将牌上没有牌，你可以将任意数量的【杀】置于武将牌上，称为【醇】；当一名角色处于濒死状态时，你可以将一张【醇】置入弃牌堆，视为该角色使用一张【酒】。' },
+  yaowu: { name: '耀武', desc: '锁定：当你受到【杀】造成的伤害时，若此【杀】为红色，伤害来源选择回复1点体力或摸一张牌；否则你摸一张牌。' },
+  zishou: { name: '自守', desc: '摸牌阶段，若你已受伤，你可以多摸X张牌（X为你已损失的体力值），然后本回合你不能对其他角色使用牌。' },
+  zongshi: { name: '宗室', desc: '锁定：你的手牌上限+X（X为全场势力数）。' }
 };
 
 const byId = new Map(GENERALS.map((g) => [g.id, g]));

@@ -9,7 +9,7 @@ import {
 } from './state.js';
 import {
   createCtx, dyingProcess, checkVictory, askDiscardHand, pickCardFromPlayer, flushDelayedReveals,
-  pinDian, guhuoAskChallenge, tuntianCheck, gainHuashen, setHuashenActive, ABORT, GAME_OVER
+  pinDian, guhuoAskChallenge, tuntianCheck, gainHuashen, setHuashenActive, luoyingHook, ABORT, GAME_OVER
 } from './events.js';
 import {
   fireSkillHooks, checkLianying, targetFilter, convertOptions,
@@ -175,6 +175,28 @@ export async function runTurn(ctx, player) {
     });
     if (ans && ans !== 'no') setHuashenActive(ctx, player, ans);
   }
+  // 当先（锁定）：回合开始时执行一个额外的出牌阶段
+  if (hasSkill(player, 'dangxian') && player.alive) {
+    ctx.log(`${ctx.playerName(player)} 发动【当先】，执行一个额外的出牌阶段`, 'skill');
+    await playPhase(ctx, player);
+    if (state.phase === 'gameOver' || !player.alive) return;
+  }
+  // 自立（觉醒）：准备阶段权≥3 → 回1体力或摸2，减1上限获得排异
+  if (hasSkill(player, 'zili') && player.alive && (player.quan?.length || 0) >= 3
+    && !(player.awakenedSkills || []).includes('paiyi')) {
+    const pick = await ctx.ask(player, {
+      kind: 'choice', tag: 'zili', quick: !player.isHuman,
+      options: [{ value: 'heal', label: '回复 1 点体力' }, { value: 'draw', label: '摸两张牌' }],
+      prompt: '【自立】觉醒！选择回复 1 点体力或摸两张牌'
+    });
+    if (pick === 'heal' && player.hp < player.maxHp) ctx.heal(player, 1);
+    else ctx.draw(player, 2, { silent: true });
+    player.maxHp = Math.max(1, player.maxHp - 1);
+    player.hp = Math.min(player.hp, player.maxHp);
+    player.awakenedSkills = [...(player.awakenedSkills || []), 'paiyi'];
+    ctx.log(`${ctx.playerName(player)} 发动【自立】觉醒！体力上限 -1，获得【排异】`, 'skill');
+  }
+  // 秘计仅在结束阶段触发（准备阶段不调，避免与结束阶段重复）
   // 凿险（觉醒）：准备阶段田数≥3 → 减1上限，获得急袭
   if (hasSkill(player, 'zaoxian') && player.alive && (player.fields?.length || 0) >= 3
     && !(player.awakenedSkills || []).includes('jixi')) {
@@ -280,6 +302,25 @@ export async function runTurn(ctx, player) {
   }
 
   // 结束阶段
+  // 秘计（结束阶段）
+  if (hasSkill(player, 'miji') && player.alive && player.hp < player.maxHp) {
+    await mijiFlow(ctx, player, '结束阶段');
+  }
+  // 醇醪：结束阶段武将牌上没牌时可置任意数量的杀为【醇】
+  if (hasSkill(player, 'chunlao') && player.alive && !(player.chun?.length)) {
+    const shas = player.hand.filter((c) => c.sub === 'sha');
+    if (shas.length) {
+      const want = await ctx.ask(player, {
+        kind: 'choice', tag: 'chunlao', quick: !player.isHuman,
+        options: [{ value: 'yes', label: `置 ${shas.length} 张杀为【醇】` }, { value: 'no', label: '不置' }],
+        prompt: '【醇醪】是否将【杀】置于武将牌上称为【醇】？'
+      });
+      if (want === 'yes') {
+        player.chun = shas.map((c) => ctx.takeCard(c.id)).filter(Boolean);
+        ctx.log(`${ctx.playerName(player)} 发动【醇醪】，置 ${player.chun.length} 张杀为【醇】`, 'skill');
+      }
+    }
+  }
   // 志继（觉醒）：结束阶段无手牌 → 回1体力或摸2张，获得观星
   if (hasSkill(player, 'ziji') && player.alive && !player.hand.length
     && !(player.awakenedSkills || []).includes('guanxing')) {
@@ -408,6 +449,49 @@ async function judgmentPhase(ctx, player) {
   }
 }
 
+// 秘计：判定黑色则观牌堆顶X张（X=已损失体力值）交给一名角色
+async function mijiFlow(ctx, player, phaseName) {
+  const { state } = ctx;
+  const want = await ctx.ask(player, {
+    kind: 'choice', tag: 'miji', quick: !player.isHuman,
+    options: [{ value: 'yes', label: '发动秘计' }, { value: 'no', label: '不发动' }],
+    prompt: `【秘计】${phaseName}：已受伤，是否判定？`
+  });
+  if (want !== 'yes') return;
+  const j = await ctx.judge(player, '秘计', (c) => isBlack(c));
+  if (!j.ok) {
+    ctx.log(`【秘计】判定为红色，无效果`, 'skill');
+    return;
+  }
+  const lost = player.maxHp - player.hp;
+  const cards = [];
+  for (let i = 0; i < lost; i++) {
+    refillDrawPile(state);
+    const c = state.drawPile.pop();
+    if (c) cards.push(c);
+  }
+  if (!cards.length) return;
+  ctx.log(`【秘计】判定为黑色，观看牌堆顶 ${cards.length} 张：${cards.map(cardLabel).join('、')}`, 'skill');
+  const others = alivePlayers(state).map((p) => p.seat);
+  const ans = await ctx.ask(player, {
+    kind: 'targets', candidates: others, min: 1, max: 1,
+    quick: !player.isHuman, tag: 'miji-give',
+    prompt: '【秘计】将这些牌交给一名角色'
+  });
+  const seat = Array.isArray(ans) ? ans[0] : ans?.targets?.[0];
+  const lucky = seat != null ? state.players[seat] : player;
+  if (lucky) {
+    lucky.hand.push(...cards);
+    ctx.log(`【秘计】${cards.length} 张牌交给 ${ctx.playerName(lucky)}`, 'skill');
+  }
+}
+
+// 直摸 n 张（不触发英姿等，供将驰/父魂/自守的替代摸牌使用）
+async function drawCardsN(ctx, player, n) {
+  ctx.draw(player, n, { silent: true });
+  ctx.log(`${ctx.playerName(player)} 摸了 ${n} 张牌`);
+}
+
 // 巧变：弃一张手牌跳过一个阶段
 async function qiaobianSkip(ctx, player, phase) {
   const { state } = ctx;
@@ -427,6 +511,65 @@ async function qiaobianSkip(ctx, player, phase) {
 
 async function drawPhase(ctx, player) {
   const { state } = ctx;
+  // 将驰：多摸不能杀 / 少摸杀无限
+  if (hasSkill(player, 'jiangchi') && player.alive) {
+    const pick = await ctx.ask(player, {
+      kind: 'choice', tag: 'jiangchi', quick: !player.isHuman,
+      options: [
+        { value: 'more', label: '多摸一张牌（本回合不能用杀）' },
+        { value: 'less', label: '少摸一张牌（杀无距离且可多用一张）' },
+        { value: 'no', label: '正常摸牌' }
+      ],
+      prompt: '【将驰】请选择'
+    });
+    if (pick === 'more') {
+      player.turnFlags.jiangchiMore = true;
+      await drawCardsN(ctx, player, 3);
+      return;
+    }
+    if (pick === 'less') {
+      player.turnFlags.tianyiWin = true; // 复用：杀无距离+多用一张
+      await drawCardsN(ctx, player, 1);
+      return;
+    }
+  }
+  // 父魂：放弃摸牌亮出牌堆顶两张，颜色相同则本回合拥有武圣咆哮
+  if (hasSkill(player, 'fuhun') && player.alive) {
+    const want = await ctx.ask(player, {
+      kind: 'choice', tag: 'fuhun', quick: !player.isHuman,
+      options: [{ value: 'yes', label: '放弃摸牌，亮出牌堆顶两张牌' }, { value: 'no', label: '正常摸牌' }],
+      prompt: '【父魂】是否发动？'
+    });
+    if (want === 'yes') {
+      const top = [];
+      for (let i = 0; i < 2; i++) {
+        refillDrawPile(state);
+        const c = state.drawPile.pop();
+        if (c) top.push(c);
+      }
+      player.hand.push(...top);
+      ctx.log(`${ctx.playerName(player)} 发动【父魂】亮出并获得：${top.map(cardLabel).join('、')}`, 'skill');
+      if (top.length === 2 && isRed(top[0]) === isRed(top[1])) {
+        player.turnFlags.fuhun = true;
+        ctx.log(`【父魂】两张牌颜色相同，本回合拥有【武圣】【咆哮】`, 'skill');
+      }
+      return;
+    }
+  }
+  // 自守：已受伤可多摸X（X=已损失体力值），本回合不能对其他角色用牌
+  if (hasSkill(player, 'zishou') && player.alive && player.hp < player.maxHp) {
+    const x = player.maxHp - player.hp;
+    const want = await ctx.ask(player, {
+      kind: 'choice', tag: 'zishou', quick: !player.isHuman,
+      options: [{ value: 'yes', label: `多摸 ${x} 张牌（本回合不能对其他角色用牌）` }, { value: 'no', label: '正常摸牌' }],
+      prompt: '【自守】是否发动？'
+    });
+    if (want === 'yes') {
+      player.turnFlags.zishou = true;
+      await drawCardsN(ctx, player, 2 + x);
+      return;
+    }
+  }
   if (await qiaobianSkip(ctx, player, '摸牌')) {
     // 跳过摸牌：可获得至多两名角色各一张手牌
     const rich = othersFromSeat(state, player.seat).filter((p) => p.alive && p.hand.length);
@@ -539,7 +682,13 @@ async function discardPhase(ctx, player) {
     return;
   }
   const { state } = ctx;
-  const extra = player.hand.length - player.hp;
+  let limit = player.hp;
+  if (hasSkill(player, 'quanji')) limit += (player.quan?.length || 0); // 权计：手牌上限+权数
+  if (hasSkill(player, 'zongshi')) {
+    const factions = new Set(alivePlayers(state).filter((p) => p.alive).map((p) => p.faction));
+    limit += factions.size; // 宗室：手牌上限+势力数
+  }
+  const extra = player.hand.length - limit;
   if (extra <= 0) return;
   const picked = await askDiscardHand(ctx, player, extra);
   if (picked.length) {
@@ -670,6 +819,7 @@ export function buildPlayQuestion(ctx, player) {
 
 // 校验回答 → 规范化为 {end} | {use:{cardIds, as, targets}} | {skill, cardIds, targets}
 function validatePlayAnswer(ctx, player, ans) {
+  const state = ctx.state;
   if (!ans || ans.type === 'end') return { end: true };
   const ids = (ans.cardIds || []).map((id) => player.hand.find((c) => c.id === id)).filter(Boolean);
   const targets = (ans.targets || []).map((s) => Number(s));
@@ -731,6 +881,51 @@ function validatePlayAnswer(ctx, player, ans) {
     if (ans.skill === 'luanwu') {
       if (player.turnFlags.luanwu) return null;
       return { skill: 'luanwu', cardIds: [] };
+    }
+    if (ans.skill === 'xinzhan') {
+      if (player.hand.length <= player.maxHp) return null;
+      return { skill: 'xinzhan', cardIds: [] };
+    }
+    if (ans.skill === 'yicheng') {
+      if (ids.length !== 1 || targets.length !== 1) return null;
+      return { skill: 'yicheng', cardIds: ids.map((c) => c.id), targets };
+    }
+    if (ans.skill === 'mingce') {
+      if (player.turnFlags.mingce || ids.length !== 1 || targets.length !== 1) return null;
+      if (ids[0].type !== 'equip' && ids[0].sub !== 'sha') return null;
+      return { skill: 'mingce', cardIds: ids.map((c) => c.id), targets };
+    }
+    if (ans.skill === 'ganlu') {
+      if (targets.length !== 2) return null;
+      const eq = (p) => Object.values(p.equips).filter(Boolean).length;
+      const mine = Object.values(player.equips).filter(Boolean).length;
+      const a = state.players[targets[0]];
+      const b = state.players[targets[1]];
+      if (!a || !b || Math.abs(eq(a) - eq(b)) > mine) return null;
+      return { skill: 'ganlu', cardIds: [], targets };
+    }
+    if (ans.skill === 'xianzhen') {
+      if (player.turnFlags.xianzhen != null || ids.length !== 1 || targets.length !== 1) return null;
+      return { skill: 'xianzhen', cardIds: ids.map((c) => c.id), targets };
+    }
+    if (ans.skill === 'qice') {
+      if (player.turnFlags.qice || !player.hand.length || ids.length !== player.hand.length) return null;
+      return { skill: 'qice', cardIds: ids.map((c) => c.id), targets: [] };
+    }
+    if (ans.skill === 'paiyi') {
+      if (player.turnFlags.paiyi || targets.length !== 1 || (player.quan?.length || 0) < 1) return null;
+      return { skill: 'paiyi', cardIds: [], targets };
+    }
+    if (ans.skill === 'anxu') {
+      if (player.turnFlags.anxu || targets.length !== 2) return null;
+      const a = state.players[targets[0]];
+      const b = state.players[targets[1]];
+      if (!a || !b || a.hand.length === b.hand.length || !a.hand.length || !b.hand.length) return null;
+      return { skill: 'anxu', cardIds: [], targets };
+    }
+    if (ans.skill === 'jiefan') {
+      if (player.limitFlags?.jiefan || targets.length !== 1) return null;
+      return { skill: 'jiefan', cardIds: [], targets };
     }
     if (ans.skill === 'jixi') {
       if (targets.length !== 1 || (player.fields?.length || 0) < 1) return null;
@@ -1023,6 +1218,178 @@ async function executeSkill(ctx, player, skill, cardIds, targets) {
       await resolveUse(ctx, player, { cardIds: [fieldCard.id], as: '顺手牵羊', targets });
       break;
     }
+    case 'xinzhan': {
+      player.turnFlags.xinzhan = true;
+      const top = [];
+      for (let i = 0; i < 3; i++) {
+        refillDrawPile(state);
+        const c = state.drawPile.pop();
+        if (c) top.push(c);
+      }
+      ctx.log(`${ctx.playerName(player)} 发动【心战】观看牌堆顶三张：${top.map(cardLabel).join('、')}`, 'skill');
+      const hearts = top.filter((c) => c.suit === '♥');
+      const rest = top.filter((c) => c.suit !== '♥');
+      if (hearts.length) {
+        player.hand.push(...hearts);
+        ctx.log(`【心战】获得红桃牌 ${hearts.map(cardLabel).join('、')}`, 'skill');
+      }
+      state.drawPile.push(...rest); // 其余置于牌堆底
+      break;
+    }
+    case 'yicheng': {
+      const target = state.players[targets[0]];
+      const cost = ctx.takeCard(cardIds[0]);
+      if (!target || !cost) break;
+      ctx.discardCards([cost], `${ctx.playerName(player)} 【疑城】弃置一张牌`);
+      const virtualSha = { id: `yc-${player.seat}-${state.turnCount}`, name: '杀', sub: 'sha', type: 'basic', suit: '♦', rank: 7 };
+      ctx.log(`${ctx.playerName(player)} 发动【疑城】，视为对 ${ctx.playerName(target)} 使用【杀】`, 'skill');
+      await resolveShaAt(ctx, player, virtualSha, target, 0, { yicheng: true });
+      break;
+    }
+    case 'mingce': {
+      player.turnFlags.mingce = true;
+      const receiver = state.players[targets[0]];
+      const card = ctx.takeCard(cardIds[0]);
+      if (!receiver || !card) { if (card) player.hand.push(card); break; }
+      receiver.hand.push(card);
+      ctx.log(`${ctx.playerName(player)} 发动【明策】将 ${cardLabel(card)} 交给 ${ctx.playerName(receiver)}`, 'skill');
+      const pick = await ctx.ask(receiver, {
+        kind: 'choice', tag: 'mingce-respond', quick: !receiver.isHuman,
+        options: [{ value: 'sha', label: '视为对其指定角色使用【杀】' }, { value: 'draw', label: '摸一张牌' }],
+        prompt: `【明策】请选择`
+      });
+      if (pick === 'draw') {
+        ctx.draw(receiver, 1, { silent: true });
+        break;
+      }
+      // 明策使用者选择目标（接收者攻击范围内）
+      const cands = othersFromSeat(state, receiver.seat).filter((p) => p.alive && inAttackRange(state, receiver.seat, p.seat) && p.seat !== player.seat).map((p) => p.seat);
+      if (!cands.length) {
+        ctx.draw(receiver, 1, { silent: true });
+        break;
+      }
+      const tSel = await ctx.ask(player, { kind: 'targets', candidates: cands, min: 1, max: 1, quick: !player.isHuman, prompt: '【明策】选择杀的目标' });
+      const seat = Array.isArray(tSel) ? tSel[0] : tSel?.targets?.[0];
+      const victim = seat != null ? state.players[seat] : null;
+      if (victim && victim.alive) {
+        const vSha = { id: `mc-${player.seat}-${state.turnCount}`, name: '杀', sub: 'sha', type: 'basic', suit: '♦', rank: 7 };
+        await resolveShaAt(ctx, receiver, vSha, victim, 0);
+      }
+      break;
+    }
+    case 'ganlu': {
+      const a = state.players[targets[0]];
+      const b = state.players[targets[1]];
+      if (!a || !b || !a.alive || !b.alive) break;
+      for (const slot of ['weapon', 'armor', 'horsePlus', 'horseMinus']) {
+        const tmp = a.equips[slot];
+        a.equips[slot] = b.equips[slot] ?? null;
+        b.equips[slot] = tmp ?? null;
+      }
+      ctx.log(`【甘露】${ctx.playerName(a)} 与 ${ctx.playerName(b)} 交换装备区里的牌`, 'skill');
+      break;
+    }
+    case 'xianzhen': {
+      player.turnFlags.xianzhen = null; // 先占位防重复
+      const rival = state.players[targets[0]];
+      const myCard = ctx.takeCard(cardIds[0]);
+      const result = await pinDian(ctx, player, rival, myCard);
+      if (result === 'a') {
+        player.turnFlags.xianzhen = rival.seat;
+        ctx.log(`${ctx.playerName(player)} 【陷阵】拼点赢！本回合无视与 ${ctx.playerName(rival)} 的距离及其防具，对其用杀无次数限制`, 'skill');
+      } else {
+        player.turnFlags.xianzhen = undefined;
+        player.turnFlags.noSha = true;
+        ctx.log(`${ctx.playerName(player)} 【陷阵】拼点没赢，本回合不能使用杀`, 'skill');
+      }
+      break;
+    }
+    case 'qice': {
+      player.turnFlags.qice = true;
+      const DECLS = ['wuzhong', 'chai', 'shunshou', 'juedou', 'jiedao', 'nanman', 'wanjian', 'taoyuan'];
+      const opts2 = DECLS.map((sub) => ({ value: sub, label: CARD_NAMES[sub] }));
+      opts2.push({ value: 'no', label: '取消' });
+      const decl = await ctx.ask(player, {
+        kind: 'choice', tag: 'qice-declare', quick: !player.isHuman,
+        options: opts2, prompt: '【奇策】将所有手牌当哪张普通锦囊使用？'
+      });
+      if (!decl || decl === 'no' || !DECLS.includes(decl)) break;
+      const vcard = { id: `qc-${player.seat}-${state.turnCount}`, name: CARD_NAMES[decl], sub: decl, type: 'trick', suit: '♥', rank: 1 };
+      const pre = cardUseInfo(ctx, player, vcard);
+      if (!pre.ok || pre.min > pre.targets.length) break;
+      let targetSeats = [];
+      if (pre.min > 0 || pre.max > 0) {
+        const needN = decl === 'jiedao' ? 2 : 1;
+        const ans = await ctx.ask(player, {
+          kind: 'targets', candidates: pre.targets, min: Math.min(pre.min, needN), max: needN,
+          quick: !player.isHuman, prompt: `【奇策】选择【${CARD_NAMES[decl]}】的目标`
+        });
+        targetSeats = Array.isArray(ans) ? ans : (ans?.targets || []);
+      }
+      if (pre.min > 0 && targetSeats.length < Math.min(pre.min, decl === 'jiedao' ? 2 : 1)) break;
+      const handCards = player.hand.map((c) => c.id);
+      await resolveUse(ctx, player, { cardIds: handCards, as: CARD_NAMES[decl], targets: targetSeats });
+      break;
+    }
+    case 'paiyi': {
+      player.turnFlags.paiyi = true;
+      const quanCard = (player.quan || []).pop();
+      if (!quanCard) break;
+      toDiscard(state, [quanCard]);
+      const target = state.players[targets[0]];
+      if (!target || !target.alive) break;
+      ctx.draw(target, 2, { silent: true });
+      ctx.log(`${ctx.playerName(player)} 发动【排异】移去一张【权】，${ctx.playerName(target)} 摸 2 张牌`, 'skill');
+      if (target.hand.length > player.hand.length) {
+        ctx.log(`【排异】${ctx.playerName(target)} 手牌更多，受到 1 点伤害`, 'skill');
+        await ctx.dealDamage(player, target, 1, { why: '排异' });
+      }
+      break;
+    }
+    case 'anxu': {
+      player.turnFlags.anxu = true;
+      const a = state.players[targets[0]];
+      const b = state.players[targets[1]];
+      if (!a || !b || !a.alive || !b.alive) break;
+      const [less, more] = a.hand.length < b.hand.length ? [a, b] : [b, a];
+      const idx = Math.floor(state.rng() * more.hand.length);
+      const gained = more.hand.splice(idx, 1)[0];
+      less.hand.push(gained);
+      ctx.log(`${ctx.playerName(player)} 发动【安恤】：${ctx.playerName(less)} 获得 ${ctx.playerName(more)} 的手牌`, 'skill');
+      const suits = new Set(less.hand.filter((c) => c.id !== gained.id).map((c) => c.suit));
+      if (!suits.has(gained.suit)) {
+        ctx.draw(player, 1, { silent: true });
+        ctx.log(`【安恤】获得的牌花色为 ${gained.suit}，与原有手牌花色均不同，${ctx.playerName(player)} 摸一张牌`, 'skill');
+      }
+      break;
+    }
+    case 'jiefan': {
+      player.limitFlags = player.limitFlags || {};
+      player.limitFlags.jiefan = true;
+      const target = state.players[targets[0]];
+      if (!target || !target.alive) break;
+      ctx.log(`${ctx.playerName(player)} 发动【解烦】，指定 ${ctx.playerName(target)}`, 'skill');
+      for (const p of aliveFromSeat(state, player.seat)) {
+        if (!p.alive || p.seat === target.seat) continue;
+        if (!inAttackRange(state, p.seat, target.seat)) continue;
+        const weapon = p.equips.weapon;
+        const options = [];
+        if (weapon) options.push({ value: 'discard', label: `弃置武器 ${cardLabel(weapon)}` });
+        options.push({ value: 'draw', label: '令其摸一张牌' });
+        const pick = await ctx.ask(p, {
+          kind: 'choice', tag: 'jiefan-respond', quick: !p.isHuman,
+          options, prompt: `【解烦】请选择`
+        });
+        if (pick === 'discard' && weapon) {
+          const w = await ctx.unequip(p, 'weapon');
+          if (w) ctx.discardCards([w], `【解烦】${ctx.playerName(p)} 弃置武器牌`);
+        } else {
+          ctx.draw(target, 1, { silent: true });
+          ctx.log(`【解烦】${ctx.playerName(target)} 摸一张牌`, 'skill');
+        }
+      }
+      break;
+    }
     case 'chongzhu': {
       const c = ctx.takeCard(cardIds[0]);
       if (!c) break;
@@ -1300,13 +1667,16 @@ export async function resolveUse(ctx, user, use) {
     }
   } finally {
     // 未进入持久区的牌进弃牌堆
+    const toDrop = [];
     for (const c of cards) {
       const idx = state.inPlay.indexOf(c);
       if (idx >= 0) {
         state.inPlay.splice(idx, 1);
         state.discardPile.push(c);
+        toDrop.push(c);
       }
     }
+    if (toDrop.length) await luoyingHook(ctx, user, toDrop);
   }
 }
 
@@ -1320,15 +1690,32 @@ async function resolveSha(ctx, user, shaCards, targets) {
   }
 }
 
-async function resolveShaAt(ctx, user, shaCard, target, depth) {
+export async function resolveShaAt(ctx, user, shaCard, target, depth, sopts = {}) {
   const { state } = ctx;
   if (!target.alive || state.phase === 'gameOver' || depth > 3) return;
 
-  // 杀的属性：朱雀羽扇把普通杀视为火杀
-  const shaNature = user.equips.weapon?.sub === 'zhuque' && shaCard.sub === 'sha' ? 'fire' : 'normal';
-  // 藤甲：普通杀对藤甲无效（青釭剑无视防具）
-  if (shaNature === 'normal' && target.equips.armor?.sub === 'tengjia'
-    && user.equips.weapon?.sub !== 'qinggang') {
+  // 杀的属性：朱雀羽扇把普通杀视为火杀；疠火：程普可将普通杀当火杀
+  let shaNature = user.equips.weapon?.sub === 'zhuque' && shaCard.sub === 'sha' ? 'fire' : 'normal';
+  if (shaNature === 'normal' && shaCard.sub === 'sha' && hasSkill(user, 'lihuo')) {
+    const want = await ctx.ask(user, {
+      kind: 'choice', tag: 'lihuo', quick: !user.isHuman,
+      options: [{ value: 'yes', label: '当火杀使用（伤害后失去1点体力）' }, { value: 'no', label: '普通杀' }],
+      prompt: '【疠火】是否将这张普通杀当火杀使用？'
+    });
+    if (want === 'yes') {
+      shaNature = 'fire';
+      sopts.lihuoFire = true;
+    }
+  }
+  // 毅重：于禁无防具时黑色杀对其无效
+  if (isBlack(shaCard) && !target.equips.armor && hasSkill(target, 'yizhong')) {
+    ctx.log(`【毅重】：黑色【杀】对 ${ctx.playerName(target)} 无效`, 'skill');
+    return;
+  }
+  // 藤甲：普通杀对藤甲无效（青釭剑无视防具；陷阵赢无视其防具）
+  const xz = user.turnFlags.xianzhen;
+  const ignoreTargetArmor = user.equips.weapon?.sub === 'qinggang' || (xz != null && target.seat === xz);
+  if (shaNature === 'normal' && target.equips.armor?.sub === 'tengjia' && !ignoreTargetArmor) {
     ctx.log(`【藤甲】：普通【杀】对 ${ctx.playerName(target)} 无效`, 'skill');
     return;
   }
@@ -1425,7 +1812,7 @@ async function resolveShaAt(ctx, user, shaCard, target, depth) {
   for (let i = 0; i < needCount; i++) {
     const r = await ctx.requireResponse(target, 'shan', {
       fromSha: true,
-      ignoreArmor: user.equips.weapon?.sub === 'qinggang',
+      ignoreArmor: user.equips.weapon?.sub === 'qinggang' || (xz != null && target.seat === xz),
       noResponse: noShan,
       prompt: `${ctx.playerName(user)} 对你使用【杀】${needCount > 1 ? `（无双：需第 ${i + 1} 张闪）` : ''}`
     });
@@ -1456,7 +1843,7 @@ async function resolveShaAt(ctx, user, shaCard, target, depth) {
       if (force === 'yes') {
         const picked = await askDiscardHand(ctx, user, 2);
         ctx.discardCards(picked, `${ctx.playerName(user)} 发动【贯石斧】`);
-        await applyShaDamage(ctx, user, target, shaCard, shaNature);
+        await applyShaDamage(ctx, user, target, shaCard, shaNature, sopts);
       }
     }
     ctx.log(`${ctx.playerName(target)} 使用闪避开了【杀】`);
@@ -1477,11 +1864,34 @@ async function resolveShaAt(ctx, user, shaCard, target, depth) {
     }
     return;
   }
-  await applyShaDamage(ctx, user, target, shaCard, shaNature);
+  await applyShaDamage(ctx, user, target, shaCard, shaNature, sopts);
 }
 
-async function applyShaDamage(ctx, user, target, shaCard, nature = 'normal') {
+async function applyShaDamage(ctx, user, target, shaCard, nature = 'normal', sopts = {}) {
+  // 潜袭：杀对距离1目标造成伤害时可判定，非红桃防止伤害改为减1体力上限
+  if (hasSkill(user, 'qianxi') && distanceTo(ctx.state, user.seat, target.seat) <= 1 && target.maxHp > 0) {
+    const want = await ctx.ask(user, {
+      kind: 'choice', tag: 'qianxi', quick: !user.isHuman,
+      options: [{ value: 'yes', label: '发动潜袭（判定非红桃则防伤并减其上限）' }, { value: 'no', label: '正常造成伤害' }],
+      prompt: '【潜袭】是否发动？'
+    });
+    if (want === 'yes') {
+      const j = await ctx.judge(user, '潜袭', (c) => !(c.suit === '♥'));
+      if (j.ok) {
+        target.maxHp = Math.max(1, target.maxHp - 1);
+        target.hp = Math.min(target.hp, target.maxHp);
+        ctx.log(`【潜袭】判定非红桃，防止伤害，${ctx.playerName(target)} 体力上限减至 ${target.maxHp}`, 'skill');
+        return;
+      }
+      ctx.log(`【潜袭】判定为红桃，正常造成伤害`, 'skill');
+    }
+  }
   let amount = 1 + (user.turnFlags.luoyi ? 1 : 0);
+  // 疑城：徐盛视为的杀，手牌数不小于其则伤害+1
+  if (sopts.yicheng && user.hand.length >= target.hand.length) {
+    amount += 1;
+    ctx.log(`【疑城】手牌数不小于目标，伤害 +1`, 'skill');
+  }
   // 酒：下一张杀伤害+1
   if (user.turnFlags.drunk) {
     amount += 1;
@@ -1525,6 +1935,11 @@ async function applyShaDamage(ctx, user, target, shaCard, nature = 'normal') {
     }
   }
   await ctx.dealDamage(user, target, amount, { card: shaCard, nature });
+  // 疠火：以此法当火杀使用并造成伤害后失去1点体力
+  if (sopts.lihuoFire && nature === 'fire' && user.alive) {
+    ctx.log(`【疠火】火杀造成伤害，${ctx.playerName(user)} 失去 1 点体力`, 'skill');
+    await ctx.loseHp(user, 1, '疠火');
+  }
   // 烈刃：造成伤害后可拼点，赢则获得其一张牌
   if (hasSkill(user, 'lieren') && user.alive && target.alive && target.hand.length) {
     const result = await pinDian(ctx, user, target);
@@ -1655,6 +2070,7 @@ async function resolveChai(ctx, user, target, card, steal) {
   } else {
     ctx.discardCards([pickedCard]);
     ctx.log(`${cardLabel(pickedCard)} 被弃置`, 'use');
+    await luoyingHook(ctx, target, [pickedCard]);
   }
   await tuntianCheck(ctx, target); // 屯田：回合外失去牌可判定
 }

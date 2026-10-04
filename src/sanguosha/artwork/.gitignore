@@ -7,3 +7,6 @@
 !generals/
 !cards/**
 !generals/**
+
+# 官方素材的来源清单必须随图片保留。
+!official-sources.json

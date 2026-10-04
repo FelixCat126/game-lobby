@@ -41,8 +41,8 @@ test('关键牌张数与标准版一致', () => {
   assert.equal(count('horseMinus'), 3);
 });
 
-test('全部 60 名武将定义完整且无重复', () => {
-  assert.equal(GENERALS.length, 60);
+test('全部 80 名武将定义完整且无重复', () => {
+  assert.equal(GENERALS.length, 80);
   const seen = new Set();
   for (const g of GENERALS) {
     assert.ok(g.name && g.faction && g.hp >= 3, `${g.name} 定义不完整`);

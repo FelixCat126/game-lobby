@@ -118,7 +118,8 @@ export function hasSkill(player, skillId) {
   if (player.skillsLost) return false; // 断肠：失去所有武将技能
   const g = findGeneral(player.general);
   if (g && g.skills.includes(skillId)) return true;
-  if (player.awakenedSkills?.includes(skillId)) return true; // 凿险/魂姿/志继觉醒后获得
+  if (player.awakenedSkills?.includes(skillId)) return true; // 凿险/魂姿/志继/自立觉醒后获得
+  if (player.turnFlags?.fuhun && (skillId === 'wusheng' || skillId === 'paoxiao')) return true; // 父魂
   // 左慈化身：当前亮出的化身技能视为拥有
   return player.huashenActive?.skillId === skillId;
 }

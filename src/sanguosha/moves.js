@@ -2,7 +2,7 @@
 
 import { isRed, isBlack } from './cards.js';
 import {
-  hasSkill, aliveFromSeat, othersFromSeat, distanceTo, inAttackRange, attackRange
+  hasSkill, aliveFromSeat, othersFromSeat, distanceTo, inAttackRange, attackRange, alivePlayers
 } from './state.js';
 import { targetFilter } from './skills.js';
 
@@ -26,6 +26,7 @@ export function cardUseInfo(ctx, player, card, asName = null) {
   }
   if (sub === 'wuxie') return { ok: false, reason: '无懈可击只能在锦囊结算时打出', targets: [], min: 0, max: 0 };
   if (sub === 'jiu') {
+    if (hasSkill(player, 'jinjiu')) return { ok: false, reason: '禁酒：你的酒均视为杀', targets: [], min: 0, max: 0 };
     if (player.turnFlags.jiuUsed) return { ok: false, reason: '本回合已使用过酒', targets: [], min: 0, max: 0 };
     return { ok: true, targets: [], min: 0, max: 0 };
   }
@@ -53,23 +54,30 @@ export function cardUseInfo(ctx, player, card, asName = null) {
   let candidates = othersFromSeat(state, player.seat)
     .filter((t) => !qimuBlocks(t) && !wuyanBlocks(t));
   if (wuyanUser) candidates = [];
+  // 自守：本回合不能对其他角色使用牌
+  if (player.turnFlags.zishou) candidates = [];
 
   if (sub === 'sha') {
     if (player.turnFlags.noSha) {
-      return { ok: false, reason: '天义拼点没赢：本回合不能使用杀', targets: [], min: 0, max: 0 };
+      return { ok: false, reason: '拼点没赢：本回合不能使用杀', targets: [], min: 0, max: 0 };
+    }
+    if (player.turnFlags.jiangchiMore) {
+      return { ok: false, reason: '将驰：本回合不能使用杀', targets: [], min: 0, max: 0 };
     }
     // 方天画戟：手牌仅剩 1 张（即这张杀）时至多 3 个目标
     const fangtian = player.equips.weapon?.sub === 'fangtian' && player.hand.length === 1;
-    const rangeFree = player.turnFlags.tianyiWin; // 天义赢：攻击范围无限
+    const xz = player.turnFlags.xianzhen; // 陷阵赢：对该角色无视距离、次数无限
+    const rangeFree = player.turnFlags.tianyiWin || player.turnFlags.gongqiFree; // 天义/弓骑：攻击范围无限
     const targets = candidates.filter((t) => {
       if (targetFilter(ctx, player, '杀', t)) return false;
-      return rangeFree || inAttackRange(state, player.seat, t.seat);
+      return rangeFree || (xz != null && t.seat === xz) || inAttackRange(state, player.seat, t.seat);
     }).map((t) => t.seat);
     if (!targets.length) return { ok: false, reason: '攻击范围内无合法目标', targets: [], min: 0, max: 0 };
     const max = fangtian ? Math.min(3, targets.length) : (player.turnFlags.tianyiWin ? Math.min(2, targets.length) : 1);
     const usedSha = player.turnFlags.shaUsed || 0;
     const limit = 1 + (player.turnFlags.tianyiWin ? 1 : 0); // 天义赢：可多使用一张杀
-    const unlimited = hasSkill(player, 'paoxiao') || player.equips.weapon?.sub === 'gongnu';
+    const unlimited = hasSkill(player, 'paoxiao') || player.equips.weapon?.sub === 'gongnu'
+      || (xz != null && targets.length === 1 && targets[0] === xz);
     if (!unlimited && usedSha >= limit) return { ok: false, reason: '本回合使用杀次数已用尽', targets: [], min: 0, max: 0 };
     return { ok: true, targets, min: 1, max };
   }
@@ -222,6 +230,35 @@ export function skillUseInfo(ctx, player, skill) {
       const ts = others.filter((t) => distanceTo(state, player.seat, t.seat) <= 1 && hasAnyCard(t)).map((t) => t.seat);
       return { targets: ts, min: 1, max: 1, cards: 0 };
     }
+    case 'xinzhan':
+      return { targets: [], min: 0, max: 0, cards: 0 };
+    case 'yicheng': {
+      const ts = others.filter((t) => inAttackRange(state, player.seat, t.seat)).map((t) => t.seat);
+      return { targets: ts, min: 1, max: 1, cards: 1 };
+    }
+    case 'mingce': {
+      const ts = others.map((t) => t.seat);
+      return { targets: ts, min: 1, max: 1, cards: 1 };
+    }
+    case 'ganlu': {
+      // 两名装备区牌数之差不超过自己装备区牌数的角色
+      const mine = Object.values(player.equips).filter(Boolean).length;
+      const eq = (p) => Object.values(p.equips).filter(Boolean).length;
+      const ts = others.filter((t) => t.alive).map((t) => t.seat);
+      return { targets: ts, min: 2, max: 2, cards: 0, note: `装备牌数之差需≤${mine}` };
+    }
+    case 'xianzhen': {
+      const ts = others.filter((t) => t.hand.length > 0).map((t) => t.seat);
+      return { targets: ts, min: 1, max: 1, cards: 1 };
+    }
+    case 'qice':
+      return { targets: [], min: 0, max: 0, cards: 'any' };
+    case 'paiyi':
+      return { targets: alivePlayers(state).map((p) => p.seat).filter((x) => x !== player.seat).concat([player.seat]), min: 1, max: 1, cards: 0 };
+    case 'anxu':
+      return { targets: others.map((t) => t.seat), min: 2, max: 2, cards: 0 };
+    case 'jiefan':
+      return { targets: alivePlayers(state).map((p) => p.seat), min: 1, max: 1, cards: 0 };
     case 'lijian': {
       const males = others.filter((t) => t.gender === 'm').map((t) => t.seat);
       return { targets: males, min: 2, max: 2, cards: 1, note: '先选决斗使用者，再选目标' };
@@ -253,6 +290,15 @@ export function skillUseInfo(ctx, player, skill) {
     }
     case 'jiuchi':
       return { targets: [], min: 0, max: 0, cards: 1, as: '酒' };
+    case 'jinjiu': {
+      const t = shaTargets(ctx, player);
+      return { targets: t, min: 1, max: 1, cards: 1, as: '杀' };
+    }
+    case 'gongqi': {
+      // 弓骑：装备牌当杀，无距离限制
+      const t = othersFromSeat(state, player.seat).filter((x) => !targetFilter(ctx, player, '杀', x)).map((x) => x.seat);
+      return { targets: t, min: 1, max: 1, cards: 1, as: '杀' };
+    }
     case 'shuangxiong': {
       const t = othersFromSeat(state, player.seat).filter((x) => !targetFilter(ctx, player, '决斗', x)).map((x) => x.seat);
       return { targets: t, min: 1, max: 1, cards: 1, as: '决斗' };

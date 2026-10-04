@@ -308,12 +308,28 @@ function aiChoice(ctx, player, q) {
       return 'no';
     case 'tuntian':
       return 'yes';
+    case 'lihuo':
+      return 'no';
+    case 'jiangchi':
+      return player.hp >= 3 ? 'less' : 'no';
+    case 'qianxi':
+      return 'yes';
+    case 'mingce-respond':
+      return 'sha';
     default:
       return q.options?.[0]?.value ?? null;
   }
 }
 
 function aiTargets(ctx, player, q) {
+  // 秘计：牌交给队友（或自己）
+  if (q.tag === 'miji-give') {
+    const cands = (q.candidates || []).map((seat) => ctx.state.players[seat]).filter((p) => p && p.alive);
+    const self = cands.find((p) => p.seat === player.seat);
+    if (self) return [self.seat];
+    const friend = cands.find((p) => predictedSide(ctx, player, p) === 'friend');
+    return friend ? [friend.seat] : cands.length ? [cands[0].seat] : null;
+  }
   // 放权：额外回合给主公或队友
   if (q.tag === 'fangquan') {
     const lord = lordPlayer(ctx.state);
@@ -644,6 +660,40 @@ function aiSkillAction(ctx, player, { enemies, friends }) {
     const t = enemies.find((e) => distanceTo(state, player.seat, e.seat) <= 1
       && (e.hand.length || Object.values(e.equips).some(Boolean)));
     if (t) return { type: 'skill', skill: 'jixi', targets: [t.seat] };
+  }
+  // ===== 一将成名 2011-2012 主动技 =====
+  if (hasSkill(player, 'xinzhan') && hand.length > player.maxHp) {
+    return { type: 'skill', skill: 'xinzhan' };
+  }
+  if (hasSkill(player, 'xianzhen') && player.turnFlags.xianzhen == null && enemies.length) {
+    const big = hand.slice().sort((a, b) => b.rank - a.rank)
+      .find((c) => c.sub !== 'tao' && c.sub !== 'wuxie' && c.rank >= 11);
+    const t = enemies.find((e) => e.hand.length > 0 && e.hp > 1);
+    if (big && t) return { type: 'skill', skill: 'xianzhen', cardIds: [big.id], targets: [t.seat] };
+  }
+  if (hasSkill(player, 'paiyi') && !player.turnFlags.paiyi && (player.quan?.length || 0) > 0) {
+    const t = enemies.slice().sort((a, b) => b.hand.length - a.hand.length)[0];
+    if (t) return { type: 'skill', skill: 'paiyi', targets: [t.seat] };
+  }
+  if (hasSkill(player, 'qice') && !player.turnFlags.qice && hand.length >= 3) {
+    return { type: 'skill', skill: 'qice', cardIds: hand.map((c) => c.id) };
+  }
+  if (hasSkill(player, 'yicheng') && hand.length >= 2) {
+    const junk = hand.slice().sort((a, b) => keepValue(a) - keepValue(b))
+      .find((c) => c.sub !== 'sha' && keepValue(c) <= 4);
+    const t = enemies.find((e) => inAttackRange(state, player.seat, e.seat));
+    if (junk && t) return { type: 'skill', skill: 'yicheng', cardIds: [junk.id], targets: [t.seat] };
+  }
+  if (hasSkill(player, 'anxu') && !player.turnFlags.anxu) {
+    const friends2 = friendsOf(ctx, player).filter((p) => p.alive && p.hand.length);
+    const enemyMore = enemies.filter((e) => e.hand.length);
+    let pair = null;
+    for (const f of friends2) {
+      for (const e of enemyMore) {
+        if (e.hand.length > f.hand.length) pair = [f, e];
+      }
+    }
+    if (pair) return { type: 'skill', skill: 'anxu', targets: [pair[0].seat, pair[1].seat] };
   }
   if (hand.some((c) => c.sub === 'tiesuo') && hand.length >= 4) {
     // 重铸铁索：手里多余时换牌

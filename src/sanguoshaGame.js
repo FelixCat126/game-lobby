@@ -191,6 +191,10 @@ export function createSanguoshaGame(root) {
     if (p.isHuman || p.identityRevealed) {
       return `<span class="sg-seal sg-seal-${p.identity}">${IDENTITY_LABEL[p.identity]}</span>`;
     }
+    // 表象身份：行为读出的阵营（虚框＝可能是在装的，阵亡才翻真身）
+    if (p.apparentIdentity) {
+      return `<span class="sg-seal sg-seal-${p.apparentIdentity} sg-seal-apparent" title="行为表象，未必是真身">${IDENTITY_LABEL[p.apparentIdentity]}</span>`;
+    }
     return `<span class="sg-seal sg-seal-unknown">?</span>`;
   }
 
@@ -845,12 +849,12 @@ export function createSanguoshaGame(root) {
   // ----- 动效系统：指向箭头 + 动作气泡 + 判定翻面 -----
 
   const ACTION_COLORS = {
-    sha: '#ff5c5c', juedou: '#ff7a45', jiedao: '#ff9c2a',
-    nanman: '#c0392b', wanjian: '#c0392b', taoyuan: '#ff8fb3',
-    wuxie: '#7a6bff', chai: '#c9a76a', shunshou: '#c9a76a',
-    lebusishu: '#d98a3f', shandian: '#f5c542', wuzhong: '#8fa8ff',
+    sha: '#ff5c5c', juedou: '#ff7a45', jiedao: '#ff9c2a', huogong: '#ff6a3d',
+    nanman: '#c0392b', wanjian: '#c0392b', taoyuan: '#ff8fb3', jiu: '#f2b05e',
+    wuxie: '#7a6bff', chai: '#c9a76a', shunshou: '#c9a76a', tiesuo: '#9aa7b8',
+    lebusishu: '#d98a3f', bingliang: '#b8a15e', shandian: '#f5c542', wuzhong: '#8fa8ff',
     jijiang: '#d98a3f', hujia: '#6fa2e0',
-    tao: '#3fe0bd', heal: '#3fe0bd', damage: '#ff5c5c',
+    tao: '#3fe0bd', heal: '#3fe0bd', damage: '#ff5c5c', dodge: '#3fe0bd', dying: '#ff5c5c',
     judge: '#f5c542', skill: '#b79bff', reveal: '#ffcf70'
   };
 
@@ -862,18 +866,31 @@ export function createSanguoshaGame(root) {
     return { x: r.left + r.width / 2 - tableR.left, y: r.top + r.height / 2 - tableR.top };
   }
 
-  function actionBubble(seat, text, color, extraClass = '') {
+  // 座位顶缘中心（桌面坐标系）：气泡/判定牌的锚点
+  function seatTopCenter(seat) {
     const slot = seatSlots[SEAT_AREAS[seat]];
-    if (!slot) return;
-    const table = slot.closest('.sg-table');
-    if (!table) return;
+    if (!slot) return null;
+    const r = slot.getBoundingClientRect();
+    const tableR = slot.closest('.sg-table')?.getBoundingClientRect() || r;
+    return { x: r.left + r.width / 2 - tableR.left, y: r.top - tableR.top };
+  }
+
+  // 动效挂点：持久的 .sg-table 层（座位 innerHTML 每次渲染都会重写，气泡不能挂在座位里）
+  function fxLayer(seat) {
+    return seatSlots[SEAT_AREAS[seat]]?.closest('.sg-table') || null;
+  }
+
+  function actionBubble(seat, text, color, extraClass = '') {
+    const table = fxLayer(seat);
+    const pos = seatTopCenter(seat);
+    if (!table || !pos) return;
     const el = document.createElement('div');
     el.className = `sg-fx-bubble ${extraClass}`;
     el.style.color = color;
     el.textContent = text;
-    el.style.left = '50%';
-    el.style.top = '-4px';
-    slot.appendChild(el);
+    el.style.left = pos.x + 'px';
+    el.style.top = (pos.y - 4) + 'px';
+    table.appendChild(el);
     setTimeout(() => { el.classList.add('sg-fx-out'); }, 1100);
     setTimeout(() => { el.remove(); }, 1600);
   }
@@ -920,55 +937,129 @@ export function createSanguoshaGame(root) {
     setTimeout(() => { slot.classList.remove('sg-fx-hp-dmg', 'sg-fx-hp-heal'); }, 800);
   }
 
+  // 座位附加一个临时动效 class（红闪/绿闪/濒死脉冲等）
+  function seatFx(seat, cls, ms = 800) {
+    const slot = seatSlots[SEAT_AREAS[seat]];
+    if (!slot) return;
+    slot.classList.remove(cls);
+    void slot.offsetWidth;
+    slot.classList.add(cls);
+    setTimeout(() => { slot.classList.remove(cls); }, ms);
+  }
+
+  // 飞牌：一张小牌从来源座位飞到目标座位（锦囊/杀的指向动效）
+  function actionFlyingChip(fromSeat, toSeat, text, color, delay = 0) {
+    const from = seatCenter(fromSeat);
+    const to = toSeat != null ? seatCenter(toSeat) : null;
+    if (!from || !to) return;
+    const table = seatSlots[SEAT_AREAS[fromSeat]]?.closest('.sg-table');
+    if (!table) return;
+    const el = document.createElement('span');
+    el.className = 'sg-fx-card-chip sg-fx-chip-fly';
+    el.textContent = text;
+    el.style.background = color;
+    el.style.left = from.x + 'px';
+    el.style.top = from.y + 'px';
+    table.appendChild(el);
+    setTimeout(() => {
+      el.style.transform = `translate(${to.x - from.x}px, ${to.y - from.y}px) scale(1.15)`;
+      el.style.opacity = '1';
+    }, 30 + delay);
+    setTimeout(() => { el.classList.add('sg-fx-out'); }, 750 + delay);
+    setTimeout(() => { el.remove(); }, 1250 + delay);
+  }
+
+  // 判定牌翻面动画：在判定者座位上方翻出判定牌（挂持久桌面层）
+  function actionJudgeFlip(seat, cardName, ok) {
+    const table = fxLayer(seat);
+    const pos = seatTopCenter(seat);
+    if (!table || !pos) return;
+    const el = document.createElement('div');
+    el.className = 'sg-fx-judge-card';
+    el.textContent = cardName || '判定';
+    el.style.left = pos.x + 'px';
+    el.style.top = (pos.y - 10) + 'px';
+    if (ok === true) el.classList.add('sg-fx-judge-ok');
+    if (ok === false) el.classList.add('sg-fx-judge-no');
+    table.appendChild(el);
+    setTimeout(() => { el.classList.add('sg-fx-out'); }, 1200);
+    setTimeout(() => { el.remove(); }, 1700);
+  }
+
   function handleAction(action) {
     if (destroyed || !state) return;
     try {
       const color = ACTION_COLORS[action.cardSub || action.type] || ACTION_COLORS[action.type] || '#8ba3c7';
       const target = action.targetSeat != null ? state.players[action.targetSeat] : null;
       const source = action.sourceSeat != null ? state.players[action.sourceSeat] : null;
-      const tName = target ? (target.isHuman ? '你' : target.generalName) : '';
-      const sName = source ? (source.isHuman ? '你' : source.generalName) : '';
 
       switch (action.type) {
         case 'use': {
           const names = { sha: '杀', shan: '闪', tao: '桃', juedou: '决斗', chai: '拆', shunshou: '顺', wuxie: '无懈',
             nanman: '南蛮', wanjian: '万箭', taoyuan: '桃园', lebusishu: '乐', shandian: '闪电', wuzhong: '无中', jiedao: '借刀',
+            huogong: '火攻', tiesuo: '铁索', bingliang: '兵粮', jiu: '酒',
             gongnu: '连弩', cixiong: '雌雄', qinggang: '青釭', qinglong: '青龙', zhangba: '丈八', guanshi: '贯石',
-            fangtian: '方天', qilin: '麒麟', bagua: '八卦', horsePlus: '+1马', horseMinus: '-1马' };
+            fangtian: '方天', qilin: '麒麟', bagua: '八卦', zhuque: '朱雀', guding: '古锭', tengjia: '藤甲', baiyin: '白银',
+            horsePlus: '+1马', horseMinus: '-1马' };
           const cardName = names[action.cardSub] || action.cardName || '';
-          if (action.targetSeat != null) {
-            actionArrow(action.sourceSeat, action.targetSeat, color, cardName);
+          const seats = Array.isArray(action.targetSeats) && action.targetSeats.length
+            ? action.targetSeats
+            : (action.targetSeat != null ? [action.targetSeat] : []);
+          // 多目标（南蛮/万箭/桃园/铁索）：向每个目标各发一支箭 + 一张飞牌
+          seats.forEach((seat, i) => {
+            setTimeout(() => actionArrow(action.sourceSeat, seat, color), i * 70);
+            actionFlyingChip(action.sourceSeat, seat, cardName, color, i * 70);
+          });
+          if (!seats.length && action.sourceSeat != null && cardName) {
+            // 无目标（装备/桃/酒/无中生有）：自己头上冒个气泡
+            actionBubble(action.sourceSeat, cardName, color);
           }
-          if (target && action.cardSub !== 'shan' && action.cardSub !== 'tao') {
-            actionBubble(action.targetSeat, `被${cardName}指定`, color);
+          if (seats.length === 1 && target && !['shan', 'tao'].includes(action.cardSub)) {
+            actionBubble(action.targetSeat, `被【${cardName}】指定`, color);
           }
           break;
         }
         case 'damage': {
           actionArrow(action.sourceSeat, action.targetSeat, '#ff5c5c');
-          actionBubble(action.targetSeat, `-${action.amount}`, '#ff5c5c');
+          actionBubble(action.targetSeat, `-${action.amount}`, '#ff5c5c', 'sg-fx-bignum');
           actionHpPulse(action.targetSeat, -action.amount);
+          seatFx(action.targetSeat, 'sg-fx-hit', 550); // 红闪 + 震屏
           break;
         }
         case 'heal': {
-          actionBubble(action.targetSeat, `+${action.amount}`, '#3fe0bd');
+          actionBubble(action.targetSeat, `+${action.amount}`, '#3fe0bd', 'sg-fx-bignum');
           actionHpPulse(action.targetSeat, action.amount);
+          seatFx(action.targetSeat, 'sg-fx-heal-flash', 700);
           break;
         }
         case 'judge': {
-          actionBubble(action.sourceSeat, '判定', '#f5c542');
+          actionJudgeFlip(action.sourceSeat, action.cardName, action.ok);
+          break;
+        }
+        case 'dodge': {
+          actionBubble(action.sourceSeat, '闪！', '#3fe0bd', 'sg-fx-dodge-pop');
+          break;
+        }
+        case 'dying': {
+          actionBubble(action.targetSeat, '濒死！', '#ff5c5c', 'sg-fx-bignum');
+          seatFx(action.targetSeat, 'sg-fx-dying', 2600);
           break;
         }
         case 'death': {
-          actionBubble(action.targetSeat, `阵亡`, '#ff5c5c', 'sg-fx-death');
+          actionBubble(action.targetSeat, `阵亡·${action.cardName || ''}`, '#ff5c5c', 'sg-fx-death');
+          seatFx(action.targetSeat, 'sg-fx-death-fade', 1500);
           break;
         }
         case 'reveal': {
-          actionBubble(action.sourceSeat, '亮身份', '#ffcf70');
+          actionBubble(action.sourceSeat, `亮出【${action.cardName || '身份'}】`, '#ffcf70');
+          seatFx(action.sourceSeat, 'sg-fx-reveal-flash', 900);
           break;
         }
         case 'skill': {
-          if (action.sourceSeat != null) actionBubble(action.sourceSeat, action.cardName || '技能', color);
+          if (action.sourceSeat != null) {
+            actionBubble(action.sourceSeat, `【${action.cardName || '技能'}】`, color, 'sg-fx-skill-pop');
+            seatFx(action.sourceSeat, 'sg-fx-skill-flash', 600);
+          }
           break;
         }
         default:

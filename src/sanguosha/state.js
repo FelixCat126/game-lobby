@@ -26,9 +26,11 @@ function emptyPlayer(seat, name, isHuman) {
     name,
     isHuman,
     identity: null,        // lord | loyal | rebel | spy
-    identityRevealed: false,
-    identityDelayed: false,
-    identityRevealReason: '',
+    identityRevealed: false, // 真身份已亮（主公开局/阵亡翻牌）
+    apparentIdentity: null,  // 行为表象身份：loyal | rebel（打反贼像忠臣、直攻打主公像反贼）
+    apparentDelayed: false,  // 表象明置挂起：下回合入口才翻出（避免立刻被集火/信任）
+    apparentPending: null,   // 挂起时待翻的表象身份
+    apparentReason: '',
     general: null,         // 将 id
     generalName: '',
     faction: '',
@@ -61,9 +63,7 @@ export function createState({ humanName = '你', seed } = {}) {
     cardMap,
     rng,
     inPlay: [],            // 正在结算中的牌（奸雄等技能从这里获得）
-    lordDamage: {},        // 各座位对主公的累计伤害（自动亮身份用）
-    identityDelayed: false,// 行为触发但延后亮身份（避免反贼被立刻集火）
-    identityRevealReason: '',
+    lordDamage: {},        // 各座位对主公的累计直接伤害（表象明置用；AOE/传导不计）
     turnSeat: null,
     turnCount: 0,
     turnDamage: { dealt: new Set(), taken: new Set() },
@@ -248,9 +248,9 @@ export function identityName(player) {
 
 // ---------- 行为流水（AI 身份推断输入） ----------
 
-export function recordBehavior(state, type, srcSeat, dstSeat, amount = 1) {
+export function recordBehavior(state, type, srcSeat, dstSeat, amount = 1, extra = null) {
   if (srcSeat == null || dstSeat == null || srcSeat === dstSeat) return;
-  state.behavior.push({ type, src: srcSeat, dst: dstSeat, amount, turn: state.turnCount });
+  state.behavior.push({ type, src: srcSeat, dst: dstSeat, amount, turn: state.turnCount, ...(extra || {}) });
 }
 
 export function pushLog(state, text, kind = 'info') {

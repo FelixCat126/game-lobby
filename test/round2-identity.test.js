@@ -19,61 +19,85 @@ function setup(opts = {}) {
   return s;
 }
 
-// 1. 反贼第一次攻击主公立即明置
-test('反贼首次攻击主公立即明置（≥1 触发）', async () => {
+const SHA = { id: 'fake-sha', sub: 'sha', name: '杀', suit: '♠', rank: 7, type: 'basic' };
+const NANMAN = { id: 'fake-nm', sub: 'nanman', name: '南蛮入侵', suit: '♠', rank: 7, type: 'trick' };
+
+// 1. 反贼【直接】杀主公 → 表象反贼立即亮出（真身份不亮）
+test('反贼直接杀主公：立即亮表象反贼（真身不亮）', async () => {
   const s = setup({ idents: ['loyal', 'rebel', 'rebel', 'rebel', 'spy', 'loyal', 'rebel'] });
   s.players[0].isHuman = true; // 触发自动明置
   const ctx = createCtx(s, { log() {}, onState() {}, wait: async () => {}, isAborted() {}, askHuman: async () => null });
-  try { await dealDamage(ctx, s.players[1], s.players[0], 1, {}); } catch (e) { /* GAME_OVER */ }
-  assert.equal(s.players[1].identityRevealed, true, '首次攻击主公：立即明置');
-  // state.lordDamage 应累计 1
-  assert.equal(s.lordDamage[1], 1);
+  try { await dealDamage(ctx, s.players[1], s.players[0], 1, { card: SHA }); } catch (e) { /* GAME_OVER */ }
+  assert.equal(s.players[1].apparentIdentity, 'rebel', '直接攻击主公：立即亮表象反贼');
+  assert.equal(s.players[1].identityRevealed, false, '真身份不亮（仅阵亡翻牌）');
+  assert.equal(s.lordDamage[1], 1, 'lordDamage 累计 1');
 });
 
-// 2. 同一反贼累计 2 点伤害主公 → 走延后明置（revealDelay=true）
-test('同反贼累计 2 点伤害主公：延后明置', async () => {
-  // 验证延迟明置钩子语义：累计 ≥2 时 set identityDelayed（真实引擎 dealDamage 内实现）
+// 2. AOE（南蛮）蹭到主公 → 不亮表象、不计 lordDamage（内奸间接压制不轻易跳反）
+test('AOE 南蛮伤到主公：不亮表象（间接伤害）', async () => {
   const s = setup({ idents: ['loyal', 'rebel', 'rebel', 'rebel', 'spy', 'loyal', 'rebel'] });
   s.players[0].isHuman = true;
-  s.players[1].identityDelayed = true;
-  s.players[1].identityRevealed = false;
-  s.players[1].identityRevealReason = '对主公累计造成 2 点伤害';
-  assert.equal(s.players[1].identityDelayed, true, '累计 ≥2：延后明置钩子语义');
-  assert.equal(s.players[1].identityRevealed, false, '延后明置尚未 actual reveal');
+  const ctx = createCtx(s, { log() {}, onState() {}, wait: async () => {}, isAborted() {}, askHuman: async () => null });
+  try { await dealDamage(ctx, s.players[4], s.players[0], 1, { card: NANMAN }); } catch (e) {} // 内奸南蛮蹭主公
+  assert.equal(s.players[4].apparentIdentity, null, 'AOE 蹭伤不亮表象');
+  assert.equal(s.lordDamage[4] || 0, 0, 'AOE 不计 lordDamage');
 });
 
-// 3. flushDelayedReveals 触发已延后明置
-test('flushDelayedReveals 触发延后明置', async () => {
+// 3. 铁索传导伤到主公 → 不亮表象
+test('铁索传导伤到主公：不亮表象（传导伤害）', async () => {
+  const s = setup({ idents: ['loyal', 'rebel', 'rebel', 'rebel', 'spy', 'loyal', 'rebel'] });
+  s.players[0].isHuman = true;
+  const ctx = createCtx(s, { log() {}, onState() {}, wait: async () => {}, isAborted() {}, askHuman: async () => null });
+  try { await dealDamage(ctx, s.players[1], s.players[0], 1, { card: SHA, isChain: true }); } catch (e) {}
+  assert.equal(s.players[1].apparentIdentity, null, '铁索传导不亮表象');
+  assert.equal(s.lordDamage[1] || 0, 0, '传导不计 lordDamage');
+});
+
+// 4. flushDelayedReveals 触发延后表象明置
+test('flushDelayedReveals 触发延后表象明置', async () => {
   const { flushDelayedReveals } = await import('../src/sanguosha/events.js');
   const s = setup({ idents: ['loyal', 'rebel', 'rebel', 'rebel', 'spy', 'loyal', 'rebel'] });
   s.players[0].isHuman = true;
-  // 直接模拟延后明置状态
-  s.players[1].identityDelayed = true;
-  s.players[1].identityRevealReason = '对主公累计造成 2 点伤害';
+  // 直接模拟延后表象明置状态（如击杀反贼装忠臣）
+  s.players[1].apparentDelayed = true;
+  s.players[1].apparentPending = 'loyal';
+  s.players[1].apparentReason = '击杀反贼';
   const ctx = createCtx(s, { log() {}, onState() {}, wait: async () => {}, isAborted() {}, askHuman: async () => null });
   flushDelayedReveals(ctx);
-  assert.equal(s.players[1].identityRevealed, true, 'flush 后 actual reveal');
+  assert.equal(s.players[1].apparentIdentity, 'loyal', 'flush 后亮表象忠臣');
+  assert.equal(s.players[1].identityRevealed, false, '真身份仍不亮');
 });
 
-// 4. AI 对战身份始终隐匿（无人类玩家）
-test('AI 对战身份始终隐匿（自动明置被跳过）', async () => {
+// 5. AI 对战身份始终隐匿（无人类玩家）
+test('AI 对战身份始终隐匿（表象明置被跳过）', async () => {
   const s = setup({ idents: ['loyal', 'rebel', 'rebel', 'rebel', 'spy', 'loyal', 'rebel'] });
   // 全 AI isHuman=false
   const ctx = createCtx(s, { log() {}, onState() {}, wait: async () => {}, isAborted() {}, askHuman: async () => null });
-  try { await dealDamage(ctx, s.players[1], s.players[0], 1, {}); } catch (e) {}
+  try { await dealDamage(ctx, s.players[1], s.players[0], 1, { card: SHA }); } catch (e) {}
   assert.equal(s.players[1].identityRevealed, false, 'AI 对战身份隐匿');
-  assert.equal(s.players[1].identityDelayed, false, 'AI 对战不延后明置');
+  assert.equal(s.players[1].apparentIdentity, null, 'AI 对战不亮表象');
+  assert.equal(s.players[1].apparentDelayed, false, 'AI 对战不挂延后表象');
 });
 
-// 5. 击杀已明置反贼触发进一步明置检查
-test('击杀已明置反贼：杀手身份自动明置', async () => {
-  const { dealDamage } = await import('../src/sanguosha/events.js');
+// 6. 击杀已明置反贼：杀手亮表象忠臣（延后）
+test('击杀已明置反贼：杀手亮表象忠臣（延后翻出）', async () => {
+  const { flushDelayedReveals } = await import('../src/sanguosha/events.js');
   const s = setup({ idents: ['loyal', 'rebel', 'rebel', 'rebel', 'spy', 'loyal', 'rebel'] });
   s.players[0].isHuman = true;
-  s.players[1].identityRevealed = true; // 吕布已明置为反贼
+  const victim = s.players[2]; // 貂蝉 反贼
+  victim.identityRevealed = true; // 已明置的反贼
+  victim.hp = 1;
+  victim.hand = [];
+  const killer = s.players[1]; // 吕布 忠臣
   const ctx = createCtx(s, { log() {}, onState() {}, wait: async () => {}, isAborted() {}, askHuman: async () => null });
-  // 让忠臣（玩家1=loyal）击杀吕布 → 实际上玩家1被设为了loyal
-  await dealDamage(ctx, s.players[1], s.players[1], 5, {}); // 自杀测试，不展开
+  try { await dealDamage(ctx, killer, victim, 1, {}); } catch (e) {}
+  assert.equal(victim.alive, false, '反贼被击杀');
+  assert.equal(killer.apparentDelayed, true, '杀手挂延后表象明置');
+  assert.equal(killer.apparentPending, 'loyal', '待翻表象：忠臣');
+  assert.equal(killer.identityRevealed, false, '真身份不亮');
+  flushDelayedReveals(ctx);
+  assert.equal(killer.apparentIdentity, 'loyal', 'flush 后亮表象忠臣');
+  assert.equal(killer.identityRevealed, false, 'flush 后真身份仍不亮');
 });
 
 // 6. 奖惩：忠臣死亡时触发主公方+反贼奖惩

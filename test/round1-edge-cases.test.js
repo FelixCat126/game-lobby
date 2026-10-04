@@ -163,10 +163,13 @@ test('多名反贼累计伤害主公触发自动明置', async () => {
   s.players[0].hp = 3;
   const { dealDamage } = await import('../src/sanguosha/events.js');
   const ctx = createCtx(s, { log() {}, onState() {}, wait: async () => {}, isAborted() {}, askHuman: async () => null });
-  await dealDamage(ctx, s.players[1], s.players[0], 1, {});
-  await dealDamage(ctx, s.players[2], s.players[0], 1, {});
-  // 同一反贼累计 2 点伤害主公 → 立即明置；不同反贼各 1 点 → "首次打主公"立即明置
-  assert.ok(s.players[1].identityRevealed || s.players[2].identityRevealed, '反贼攻击主公触发自动明置');
+  const sha = { id: 'fake-sha', sub: 'sha', name: '杀', suit: '♠', rank: 7, type: 'basic' };
+  await dealDamage(ctx, s.players[1], s.players[0], 1, { card: sha });
+  await dealDamage(ctx, s.players[2], s.players[0], 1, { card: sha });
+  // 直接杀主公 → 立即亮表象反贼（真身份不亮，仅阵亡翻牌）
+  assert.ok(s.players[1].apparentIdentity === 'rebel' || s.players[2].apparentIdentity === 'rebel', '直接攻击主公亮表象反贼');
+  assert.equal(s.players[1].identityRevealed, false, '真身份不亮');
+  assert.equal(s.players[2].identityRevealed, false, '真身份不亮');
 });
 
 // 极端：主公手牌数恰好 = hp 0 弃牌时无需求

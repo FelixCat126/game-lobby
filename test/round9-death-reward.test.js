@@ -183,8 +183,8 @@ test('志继：结束阶段无手牌获得观星', async () => {
   assert.ok(hasSkill(me, 'guanxing'), '志继获得观星');
 });
 
-// 12. 击杀明置反贼：杀手身份自动明置
-test('击杀明置反贼：杀手身份自动明置', async () => {
+// 12. 击杀明置反贼：杀手亮表象忠臣（真身份不亮）
+test('击杀明置反贼：杀手亮表象忠臣（真身份不亮）', async () => {
   const s = setup({ idents: ['loyal', 'rebel', 'rebel', 'rebel', 'spy', 'loyal', 'rebel'] });
   s.players[0].isHuman = true;
   const killer = s.players[2]; // 玩家2=loyal，但没明置
@@ -196,10 +196,13 @@ test('击杀明置反贼：杀手身份自动明置', async () => {
   rebel.hp = 1;
   const ctx = createCtx(s, mkIo([], []));
   try { await dealDamage(ctx, killer, rebel, 2, {}); } catch (e) {}
-  // 设计：击杀明置反贼走 revealDelay —— 先挂 identityDelayed，下回合入口 flushDelayedReveals 翻牌
-  assert.equal(killer.identityDelayed, true, '杀手身份挂延后明置');
-  assert.equal(killer.identityRevealed, false, 'flush 前尚未明置');
+  // 设计：击杀明置反贼亮【表象忠臣】——先挂 apparentDelayed，下回合入口 flushDelayedReveals 翻表象；
+  // 真身份（identityRevealed）全程不亮，仅阵亡翻牌
+  assert.equal(killer.apparentDelayed, true, '杀手挂延后表象明置');
+  assert.equal(killer.apparentPending, 'loyal', '待翻表象：忠臣');
+  assert.equal(killer.identityRevealed, false, '真身份不亮');
   const { flushDelayedReveals } = await import('../src/sanguosha/events.js');
   flushDelayedReveals(ctx);
-  assert.equal(killer.identityRevealed, true, 'flush 后杀手身份已明置');
+  assert.equal(killer.apparentIdentity, 'loyal', 'flush 后亮表象忠臣');
+  assert.equal(killer.identityRevealed, false, 'flush 后真身份仍不亮');
 });

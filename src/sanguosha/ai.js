@@ -21,13 +21,21 @@ function baseScores(ctx) {
   const base = new Map(state.players.map((p) => [p.seat, 0]));
   if (!lord) return base;
   for (const b of state.behavior) {
-    if (b.type === 'damage' && b.dst === lord.seat) base.set(b.src, base.get(b.src) - 3 * b.amount);
-    else if (b.type === 'tao' && b.dst === lord.seat) base.set(b.src, base.get(b.src) + 4);
+    if (b.type === 'damage' && b.dst === lord.seat) {
+      // 间接伤害（AOE/铁索传导）只是弱证据：内奸放 AOE 蹭到主公不轻易跳反
+      base.set(b.src, base.get(b.src) - (b.indirect ? 1 : 3) * b.amount);
+    } else if (b.type === 'tao' && b.dst === lord.seat) base.set(b.src, base.get(b.src) + 4);
     else if (b.type === 'damage' && b.src === lord.seat) base.set(b.dst, base.get(b.dst) - 1.5);
   }
   for (const b of state.behavior) {
     if (b.type !== 'damage' || b.dst === lord.seat) continue;
-    if ((base.get(b.dst) || 0) >= 25) base.set(b.src, base.get(b.src) - 1.5);
+    const dp = state.players[b.dst];
+    // 受害者的表象身份优先于行为分：打表象反贼读作忠臣（内奸装忠正是靠这个）
+    const leaning = dp && !dp.identityRevealed && dp.apparentIdentity
+      ? (dp.apparentIdentity === 'loyal' ? 65 : -65)
+      : (base.get(b.dst) || 0);
+    if (leaning >= 25) base.set(b.src, base.get(b.src) - 1.5);
+    else if (leaning <= -25) base.set(b.src, base.get(b.src) + 2 * b.amount);
   }
   return base;
 }
@@ -35,13 +43,15 @@ function baseScores(ctx) {
 // 倾向分：>0 亲主公方，<0 反贼方
 export function loyaltyScore(ctx, other) {
   const { state } = ctx;
-  if (other.identityDelayed) return 0; // 行为已触发但延后公布，按行为分判断
   if (other.identityRevealed) {
     if (other.identity === 'lord') return 100;
     if (other.identity === 'loyal') return 70;
     if (other.identity === 'rebel') return -70;
     return 0;
   }
+  if (other.apparentDelayed) return 0; // 表象已触发但延后公布，按行为分判断
+  if (other.apparentIdentity === 'loyal') return 65;  // 表象忠臣（含装忠的内奸）
+  if (other.apparentIdentity === 'rebel') return -65; // 表象反贼
   const s = baseScores(ctx).get(other.seat) || 0;
   return Math.max(-100, Math.min(100, s));
 }
@@ -53,8 +63,11 @@ export function predictedSide(ctx, viewer, other) {
   const lord = lordPlayer(state);
   const rebelsAlive = state.players.filter((p) => p.alive && p.identity === 'rebel').length;
   let score = loyaltyScore(ctx, other);
-  // viewer 私有信息：被打过 → 敌意；被救过 → 好感
-  if (state.behavior.some((b) => b.type === 'damage' && b.src === other.seat && b.dst === viewer.seat)) score -= 12;
+  // viewer 私有信息：被直接打过 → 敌意；被救过 → 好感
+  // 间接伤害（AOE/传导）不产生私人仇恨——那是擦伤，谁放 AOE 都打全场
+  // （但基础倾向分仍按 -1/点 缓慢累计，连环放 AOE 的反贼迟早露馅）
+  const directHurt = state.behavior.some((b) => b.type === 'damage' && !b.indirect && b.src === other.seat && b.dst === viewer.seat);
+  if (directHurt) score -= 12;
   if (state.behavior.some((b) => b.type === 'tao' && b.src === other.seat && b.dst === viewer.seat)) score += 10;
   switch (viewer.identity) {
     case 'lord':
@@ -72,9 +85,11 @@ export function predictedSide(ctx, viewer, other) {
       if (score >= 25) return 'enemy';
       return 'neutral';
     case 'spy':
+      // 内奸的迷惑性打法：反贼≥2 时把主公当朋友（不直接拆装备/决斗/杀主公），
+      // 主动打表象反贼装忠臣；反贼快清完才转头削弱主公方
       if (lord && other.seat === lord.seat) return rebelsAlive >= 2 ? 'friend' : 'enemy';
-      if (score <= -25) return rebelsAlive >= 3 ? 'neutral' : 'enemy';
-      if (score >= 25) return 'enemy';
+      if (score <= -25) return 'enemy'; // 打反贼（表象或倾向）＝装忠臣
+      if (score >= 25) return rebelsAlive <= 1 ? 'enemy' : 'neutral'; // 残局才动主公方
       return 'neutral';
     default:
       return 'neutral';

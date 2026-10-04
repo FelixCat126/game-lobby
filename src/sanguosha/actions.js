@@ -1,7 +1,7 @@
 // 回合机与结算：runGame 主循环（选将 → 轮流回合 → 胜负）、六阶段、每张牌的效果、主动技能执行。
 
 import { cardLabel, shuffle, isRed, isBlack, CARD_NAMES } from './cards.js';
-import { GENERALS, findGeneral } from './generals.js';
+import { GENERALS, findGeneral, SKILL_INFO } from './generals.js';
 import {
   hasSkill, lordPlayer, aliveFromSeat, othersFromSeat, nextAliveSeat,
   alivePlayers, assignIdentities, generalOffers, applyGeneral,
@@ -1260,6 +1260,10 @@ async function executeAnswer(ctx, player, parsed) {
 
 async function executeSkill(ctx, player, skill, cardIds, targets) {
   const { state } = ctx;
+  const skillLabel = SKILL_INFO[skill]?.name
+    || activeSkills(ctx, player).find((s) => s.skill === skill)?.label
+    || skill;
+  ctx.emitAction({ type: 'skill', sourceSeat: player.seat, cardSub: skill, cardName: skillLabel });
   switch (skill) {
     case 'zhiheng': {
       player.turnFlags.zhiheng = true;
@@ -2041,13 +2045,17 @@ export async function resolveUse(ctx, user, use) {
     }
 
     ctx.log(`${ctx.playerName(user)} 使用【${name}】${targets.length ? `→ ${targets.map((t) => ctx.playerName(t)).join('、')}` : ''}`, 'use');
-    ctx.emitAction({
-      type: 'use', sourceSeat: user.seat, targetSeat: targets[0]?.seat ?? null,
-      cardName: name, cardSub: use.as ? subOfName(use.as) : cards[0].sub,
-      targetSeats: targets.map((t) => t.seat)
-    });
-
     const effectiveSub = use.as ? subOfName(use.as) : cards[0].sub;
+    // AOE（南蛮/万箭/桃园）目标由结算内部算出：动效层补全为全部其他存活角色
+    const AOE_SUBS = new Set(['nanman', 'wanjian', 'taoyuan']);
+    const fxTargets = AOE_SUBS.has(effectiveSub) && !targets.length
+      ? othersFromSeat(state, user.seat).filter((p) => p.alive)
+      : targets;
+    ctx.emitAction({
+      type: 'use', sourceSeat: user.seat, targetSeat: fxTargets[0]?.seat ?? null,
+      cardName: name, cardSub: effectiveSub,
+      targetSeats: fxTargets.map((t) => t.seat)
+    });
     // 激昂：使用决斗或红色杀指定目标后摸1
     if (hasSkill(user, 'jiangang') && targets.length
       && (effectiveSub === 'juedou' || (effectiveSub === 'sha' && isRed(cards[0])))) {
@@ -2309,6 +2317,7 @@ export async function resolveShaAt(ctx, user, shaCard, target, depth, sopts = {}
   }
 
   if (dodged) {
+    ctx.emitAction({ type: 'dodge', sourceSeat: target.seat, targetSeat: user.seat });
     // 青龙偃月刀：可再出一张杀
     if (user.equips.weapon?.sub === 'qinglong' && user.alive) {
       const again = await ctx.requireResponse(user, 'sha', {

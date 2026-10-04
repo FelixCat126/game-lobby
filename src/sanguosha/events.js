@@ -224,6 +224,7 @@ export async function judge(ctx, player, reason, favorable = null) {
   let view = card;
   if (hasSkill(player, 'hongyan') && card && card.suit === '♠') view = { ...card, suit: '♥' };
   const ok = favorable ? !!favorable(view) : null;
+  ctx.emitAction({ type: 'judge', sourceSeat: player.seat, cardName: card ? cardLabel(card) : '', cardSub: card?.sub, ok });
   // 天妒：判定者自己拿走生效的判定牌
   if (hasSkill(player, 'tiandu')) {
     player.hand.push(card);
@@ -298,18 +299,19 @@ export async function dealDamage(ctx, source, target, amount, opts = {}) {
       ctx.log(`${playerName(target)} 发动【智迟】，本回合【杀】和普通锦囊对其无效`, 'skill');
     }
   }
-  if (source) recordBehavior(state, 'damage', source.seat, target.seat, amount);
+  if (source) {
+    // 间接伤害（AOE/铁索传导）只是弱身份证据：内奸放 AOE 蹭到主公不应轻易跳反
+    const indirect = !!opts.isChain || ['nanman', 'wanjian'].includes(opts.card?.sub);
+    recordBehavior(state, 'damage', source.seat, target.seat, amount, indirect ? { indirect: true } : null);
+  }
 
-  // 自动明置①：对主公累计造成 2 点伤害（跳反）
+  // 表象明置①：【直接】攻击主公（杀/决斗/火攻指定主公）→ 行为如同反贼，立即亮表象
+  // AOE 蹭伤、铁索传导、技能反噬都不算——内奸的间接压制不该轻易被认定为反贼
+  const directLordHit = !opts.isChain && ['sha', 'juedou', 'huogong'].includes(opts.card?.sub);
   if (source && source.alive && !source.identityRevealed && source.identity !== 'lord'
-    && target.identity === 'lord' && source.identity !== 'lord' && !opts.noReveal) {
+    && target.identity === 'lord' && !opts.noReveal && directLordHit) {
     state.lordDamage[source.seat] = (state.lordDamage[source.seat] || 0) + amount;
-    if (state.lordDamage[source.seat] >= 2) {
-      autoReveal(ctx, source, `对主公累计造成 ${state.lordDamage[source.seat]} 点伤害`);
-    } else if (state.lordDamage[source.seat] >= 1) {
-      // 首次打主公：主公方立刻知道是反贼（不被推迟），便于忠臣/反贼协同定位
-      autoReveal(ctx, source, '对主公发起攻击', false);
-    }
+    autoReveal(ctx, source, `直接攻击主公（${opts.card.name}）`, 'rebel', false);
   }
 
   // 智愚：受伤后摸一张并展示手牌，颜色均相同则来源弃一张
@@ -651,6 +653,7 @@ export async function dyingProcess(ctx, player, killer) {
     return;
   }
   ctx.log(`${playerName(player)} 处于濒死状态！`, 'danger');
+  ctx.emitAction({ type: 'dying', targetSeat: player.seat });
   // 涅槃：限定技，濒死时弃置所有牌并将体力回复至3点
   if (hasSkill(player, 'niepan') && !player.limitFlags?.niepan) {
     const want = await ctx.ask(player, {
@@ -726,8 +729,9 @@ export async function dyingProcess(ctx, player, killer) {
 export async function deathProcess(ctx, player, killer) {
   const { state } = ctx;
   player.alive = false;
-  player.identityRevealed = true;
+  player.identityRevealed = true; // 阵亡翻真身：表象身份（若有）即刻作废，内奸装忠臣至此揭晓
   ctx.log(`${playerName(player)} 阵亡，身份是【${identityName(player)}】`, 'death');
+  ctx.emitAction({ type: 'death', targetSeat: player.seat, cardName: identityName(player) });
   // 断肠：杀死蔡文姬的角色失去所有技能
   if (hasSkill(player, 'duanchang') && killer && killer.alive && !killer.skillsLost) {
     killer.skillsLost = true;
@@ -759,10 +763,13 @@ export async function deathProcess(ctx, player, killer) {
     toDiscard(state, left);
   }
 
-  // 自动明置③：击杀已明置的反贼
-  if (killer && killer.alive && player.identity === 'rebel' && !killer.identityRevealed
-    && killer.identity !== 'lord') {
-    autoReveal(ctx, killer, '击杀已明置的反贼');
+  // 表象明置③：击杀已跳反的反贼（真明置或表象反贼）→ 行为如同忠臣（延后亮出）
+  // 内奸借此装忠臣：亮的是表象而非真身，保留迷惑性
+  const victimJumpedRebel = (player.identity === 'rebel' && player.identityRevealed)
+    || player.apparentIdentity === 'rebel';
+  if (killer && killer.alive && victimJumpedRebel && !killer.identityRevealed
+    && killer.identity !== 'lord' && !killer.apparentIdentity && !killer.apparentDelayed) {
+    autoReveal(ctx, killer, '击杀反贼', 'loyal');
   }
 
   // 死亡奖惩
@@ -790,30 +797,36 @@ export async function deathProcess(ctx, player, killer) {
   }
 }
 
-// 自动明置：行为触发身份亮出（跳反/除贼）。
-// 规则：仅当场上有人类玩家时才展示明置，否则 AI 对战身份始终隐匿（用倾向分判断）。
-// revealDelay = true 让其他反贼不被立刻暴露，下回合入口翻牌；= false 立即公布。
-export function autoReveal(ctx, player, reason, revealDelay = true) {
+// 表象明置：行为触发的阵营亮出（跳反/装忠）。
+// 亮的是【表象身份】而非真身——内奸攻击反贼会被读作忠臣、间接压制主公不轻易读作反贼；
+// 真身份只在阵亡时翻出。仅当场上有人类玩家时才展示，否则 AI 对战身份始终隐匿。
+// revealDelay = true 让表象在下回合入口才翻出，避免立刻被集火/信任；= false 立即公布。
+export function autoReveal(ctx, player, reason, apparent = 'rebel', revealDelay = true) {
   if (!player.alive || player.identityRevealed || player.identity === 'lord') return;
+  if (player.apparentIdentity || player.apparentDelayed) return; // 已跳过一次身份，不反复
   const hasHuman = ctx.state.players.some((p) => p.isHuman);
   if (!hasHuman) return; // AI 对战：身份始终隐匿
   if (revealDelay) {
-    player.identityDelayed = true;
-    player.identityRevealReason = reason;
+    player.apparentDelayed = true;
+    player.apparentPending = apparent;
+    player.apparentReason = reason;
   } else {
-    player.identityRevealed = true;
-    ctx.log(`【明置】${playerName(player)} ${reason}，亮出身份：${identityName(player)}`, 'reveal');
+    player.apparentIdentity = apparent;
+    ctx.log(`【明置】${playerName(player)} ${reason}，行为如同【${apparent === 'loyal' ? '忠臣' : '反贼'}】`, 'reveal');
+    ctx.emitAction({ type: 'reveal', sourceSeat: player.seat, cardName: apparent === 'loyal' ? '忠臣' : '反贼' });
   }
 }
 
-// 翻开所有延后明置的身份（每回合开始时调用）
+// 翻开所有延后明置的表象身份（每回合开始时调用）
 export function flushDelayedReveals(ctx) {
   const { state } = ctx;
   for (const p of state.players) {
-    if (p.identityDelayed) {
-      p.identityDelayed = false;
-      p.identityRevealed = true;
-      ctx.log(`【明置】${playerName(p)} ${p.identityRevealReason || ''}，亮出身份：${identityName(p)}`, 'reveal');
+    if (p.apparentDelayed) {
+      p.apparentDelayed = false;
+      p.apparentIdentity = p.apparentPending || 'rebel';
+      p.apparentPending = null;
+      ctx.log(`【明置】${playerName(p)} ${p.apparentReason || ''}，行为如同【${p.apparentIdentity === 'loyal' ? '忠臣' : '反贼'}】`, 'reveal');
+      ctx.emitAction({ type: 'reveal', sourceSeat: p.seat, cardName: p.apparentIdentity === 'loyal' ? '忠臣' : '反贼' });
     }
   }
 }

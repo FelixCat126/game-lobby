@@ -444,3 +444,114 @@ test('-1 马：计算与其他角色距离-1', async () => {
   const d = distanceTo(s, 0, 1);
   assert.equal(d, 1, '-1 马：距离=1');
 });
+
+// ===== 延时锦囊 × 无懈可击的正确时机 =====
+// 规则：延时锦囊（乐/兵粮/闪电）置入判定区时不可无懈；判定阶段生效前才可无懈抵消。
+
+test('乐不思蜀置入判定区时：不可用无懈可击抵消', async () => {
+  const s = setup({ idents: ['rebel', 'rebel', 'rebel', 'rebel', 'spy', 'loyal', 'rebel'] });
+  const me = s.players[0];
+  const le = grab(s, 'lebusishu');
+  me.hand = [le];
+  const holder = s.players[1];
+  holder.isHuman = true;
+  holder.hand = [grab(s, 'wuxie')];
+  let wuxieAsks = 0;
+  const ctx = createCtx(s, mkIo([
+    (q) => { if (q.kind === 'wuxie') { wuxieAsks++; return q.options[0]; } return null; }
+  ]));
+  try { await resolveUse(ctx, me, { cardIds: [le.id], targets: [2] }); } catch (e) {}
+  assert.equal(wuxieAsks, 0, '置入判定区时不询问无懈');
+  assert.equal(s.players[2].judgement.length, 1, '乐不思蜀正常置入判定区');
+  assert.equal(holder.hand.length, 1, '无懈可击未被消耗');
+});
+
+test('乐不思蜀判定阶段：可被无懈抵消，不跳过出牌', async () => {
+  const s = setup({ idents: ['rebel', 'rebel', 'rebel', 'rebel', 'spy', 'loyal', 'rebel'] });
+  const judger = s.players[2];
+  judger.hand = [];
+  const le = grab(s, 'lebusishu');
+  judger.judgement = [le];
+  const holder = s.players[1];
+  holder.isHuman = true;
+  holder.hand = [grab(s, 'wuxie')];
+  const logs = [];
+  const ctx = createCtx(s, mkIo([
+    (q) => (q.kind === 'wuxie' ? q.options[0] : null)
+  ], logs));
+  try { await runTurn(ctx, judger); } catch (e) {}
+  assert.notEqual(judger.turnFlags.skipPlay, true, '被无懈：不跳过出牌阶段');
+  assert.ok(logs.some((l) => l.includes('抵消') && l.includes('乐不思蜀')), '抵消日志');
+  assert.ok(s.discardPile.some((c) => c.id === le.id), '被抵消的乐不思蜀进入弃牌堆');
+  assert.equal(holder.hand.length, 0, '无懈可击被消耗');
+});
+
+test('兵粮寸断判定阶段：可被无懈抵消，正常摸牌', async () => {
+  const s = setup({ idents: ['rebel', 'rebel', 'rebel', 'rebel', 'spy', 'loyal', 'rebel'] });
+  const judger = s.players[2];
+  judger.hand = [];
+  const bl = grab(s, 'bingliang');
+  judger.judgement = [bl];
+  const holder = s.players[1];
+  holder.isHuman = true;
+  holder.hand = [grab(s, 'wuxie')];
+  const logs = [];
+  const ctx = createCtx(s, mkIo([
+    (q) => (q.kind === 'wuxie' ? q.options[0] : null)
+  ], logs));
+  try { await runTurn(ctx, judger); } catch (e) {}
+  assert.notEqual(judger.turnFlags.skipDraw, true, '被无懈：不跳过摸牌阶段');
+  assert.equal(judger.hand.length, 2, '正常摸 2 张牌');
+  assert.ok(logs.some((l) => l.includes('抵消') && l.includes('兵粮寸断')), '抵消日志');
+  assert.ok(s.discardPile.some((c) => c.id === bl.id), '被抵消的兵粮寸断进入弃牌堆');
+});
+
+test('闪电判定阶段被无懈：不判定，直接移至下家判定区', async () => {
+  const s = setup({ idents: ['rebel', 'rebel', 'rebel', 'rebel', 'spy', 'loyal', 'rebel'] });
+  const judger = s.players[2];
+  judger.hand = [];
+  const hp = judger.hp;
+  const sd = { id: 'sd-wx', name: '闪电', sub: 'shandian', type: 'delay', suit: '♠', rank: 4 };
+  judger.judgement = [sd];
+  const holder = s.players[1];
+  holder.isHuman = true;
+  holder.hand = [grab(s, 'wuxie')];
+  const logs = [];
+  const ctx = createCtx(s, mkIo([
+    (q) => (q.kind === 'wuxie' ? q.options[0] : null)
+  ], logs));
+  try { await runTurn(ctx, judger); } catch (e) {}
+  assert.equal(judger.hp, hp, '未被闪电击中');
+  assert.equal(judger.judgement.length, 0, '闪电已离开其判定区');
+  assert.ok(s.players[3].judgement.some((c) => c.sub === 'shandian'), '闪电移入下家判定区');
+  assert.ok(!logs.some((l) => l.includes('进行【闪电】判定')), '不发生判定');
+  assert.ok(logs.some((l) => l.includes('抵消')), '抵消日志');
+});
+
+test('延时锦囊无懈嵌套：反抵消后乐不思蜀生效', async () => {
+  const s = setup({ idents: ['rebel', 'rebel', 'rebel', 'rebel', 'spy', 'loyal', 'rebel'] });
+  const judger = s.players[2];
+  judger.hand = [];
+  const le = grab(s, 'lebusishu');
+  judger.judgement = [le];
+  const h1 = s.players[1];
+  const h3 = s.players[3];
+  h1.isHuman = true;
+  h3.isHuman = true;
+  h1.hand = [grab(s, 'wuxie')];
+  h3.hand = [grab(s, 'wuxie')];
+  // 预设判定牌为非红桃 → 乐生效（跳过出牌）
+  const i = s.drawPile.findIndex((c) => c.suit !== '♥');
+  const [jc] = s.drawPile.splice(i, 1);
+  s.drawPile.push(jc);
+  let plays = 0;
+  const logs = [];
+  const ctx = createCtx(s, mkIo([
+    (q) => (q.kind === 'wuxie' ? q.options[0] : null),
+    (q) => { if (q.kind === 'play') { plays++; return { type: 'end' }; } return null; }
+  ], logs));
+  try { await runTurn(ctx, judger); } catch (e) {}
+  assert.equal(h1.hand.length + h3.hand.length, 0, '两张无懈都被消耗');
+  assert.equal(judger.turnFlags.skipPlay, true, '反抵消后乐不思蜀生效：跳过出牌');
+  assert.equal(plays, 0, '出牌阶段被跳过（无出牌询问）');
+});

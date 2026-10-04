@@ -467,6 +467,20 @@ async function judgmentPhase(ctx, player) {
   // 后放入的先判定
   while (player.judgement.length && player.alive && state.phase !== 'gameOver') {
     const card = player.judgement[player.judgement.length - 1];
+    if (card.sub === 'lebusishu' || card.sub === 'bingliang' || card.sub === 'shandian') {
+      // 延时锦囊只有在判定阶段生效前才可被无懈可击抵消（置入判定区时不可抵消）
+      if (await ctx.askWuxie(card, player, null)) {
+        player.judgement.pop();
+        if (card.sub === 'shandian') {
+          // 无懈闪电：不判定，直接移至下家判定区
+          await moveShandian(ctx, player, card);
+        } else {
+          ctx.log(`【${card.name}】被无懈可击抵消，不生效`, 'judge');
+          ctx.discardCards([card]);
+        }
+        continue;
+      }
+    }
     if (card.sub === 'lebusishu') {
       player.judgement.pop();
       const j = await ctx.judge(player, '乐不思蜀', (c) => c.suit === '♥');
@@ -476,6 +490,7 @@ async function judgmentPhase(ctx, player) {
         player.turnFlags.skipPlay = true;
         ctx.log(`${ctx.playerName(player)} 被乐不思蜀，跳过出牌阶段`, 'judge');
       }
+      ctx.discardCards([card]);
     } else if (card.sub === 'bingliang') {
       player.judgement.pop();
       const j = await ctx.judge(player, '兵粮寸断', (c) => c.suit === '♥');
@@ -485,30 +500,39 @@ async function judgmentPhase(ctx, player) {
       } else {
         ctx.log(`${ctx.playerName(player)} 判定生效，摸牌阶段正常`, 'judge');
       }
+      ctx.discardCards([card]);
     } else if (card.sub === 'shandian') {
       player.judgement.pop();
       const j = await ctx.judge(player, '闪电', (c) => !(c.suit === '♠' && c.rank >= 2 && c.rank <= 9));
       if (!j.ok) {
         ctx.log(`${ctx.playerName(player)} 被【闪电】击中！`, 'damage');
         await ctx.dealDamage(null, player, 3, { card, nature: 'thunder' });
+        ctx.discardCards([card]);
       } else {
-        let next = nextAliveSeat(state, player.seat);
-        while (next != null && hasSkill(state.players[next], 'wuyan')) {
-          ctx.log(`${ctx.playerName(state.players[next])} 【无言】：【闪电】不能移至其判定区`);
-          next = nextAliveSeat(state, next);
-        }
-        if (next != null && next !== player.seat) {
-          const moved = ctx.takeCard(card.id) || card;
-          state.players[next].judgement.push(moved);
-          ctx.log(`【闪电】移至 ${ctx.playerName(state.players[next])} 的判定区`);
-        } else {
-          ctx.log('【闪电】无处可移，进入弃牌堆');
-        }
+        await moveShandian(ctx, player, card);
       }
     } else {
       player.judgement.pop();
       ctx.discardCards([card]);
     }
+  }
+}
+
+// 闪电移至下一名存活角色的判定区（跳过无言），无处可移则弃置
+async function moveShandian(ctx, player, card) {
+  const { state } = ctx;
+  let next = nextAliveSeat(state, player.seat);
+  while (next != null && hasSkill(state.players[next], 'wuyan')) {
+    ctx.log(`${ctx.playerName(state.players[next])} 【无言】：【闪电】不能移至其判定区`);
+    next = nextAliveSeat(state, next);
+  }
+  if (next != null && next !== player.seat) {
+    const moved = ctx.takeCard(card.id) || card;
+    state.players[next].judgement.push(moved);
+    ctx.log(`【闪电】移至 ${ctx.playerName(state.players[next])} 的判定区`);
+  } else {
+    ctx.log('【闪电】无处可移，进入弃牌堆');
+    ctx.discardCards([card]);
   }
 }
 
@@ -2090,14 +2114,12 @@ export async function resolveUse(ctx, user, use) {
         break;
       case 'bingliang':
         if (targets[0] && targets[0].alive) {
-          if (!(await ctx.askWuxie(cards[0], targets[0], user))) {
-            // 转化的兵粮（如断粮）需以兵粮寸断身份进判定区，否则判定阶段不识别
-            const placed = use.as
-              ? { ...cards[0], name: '兵粮寸断', sub: 'bingliang', via: use.as }
-              : cards[0];
-            targets[0].judgement.push(placed);
-            state.inPlay.splice(state.inPlay.indexOf(cards[0]), 1);
-          }
+          // 延时锦囊置入判定区时不可被无懈（判定阶段生效前才能无懈抵消）
+          const placed = use.as
+            ? { ...cards[0], name: '兵粮寸断', sub: 'bingliang', via: use.as }
+            : cards[0];
+          targets[0].judgement.push(placed);
+          state.inPlay.splice(state.inPlay.indexOf(cards[0]), 1);
         }
         break;
       case 'wuzhong':
@@ -2136,21 +2158,18 @@ export async function resolveUse(ctx, user, use) {
         break;
       case 'lebusishu':
         if (targets[0]) {
-          if (!(await ctx.askWuxie(cards[0], targets[0], user))) {
-            // 技能转化的乐（如国色）需以乐不思蜀身份进判定区，否则判定阶段不识别
-            const placed = use.as
-              ? { ...cards[0], name: '乐不思蜀', sub: 'lebusishu', via: use.as }
-              : cards[0];
-            targets[0].judgement.push(placed);
-            state.inPlay.splice(state.inPlay.indexOf(cards[0]), 1);
-          }
+          // 延时锦囊置入判定区时不可被无懈（判定阶段生效前才能无懈抵消）
+          const placed = use.as
+            ? { ...cards[0], name: '乐不思蜀', sub: 'lebusishu', via: use.as }
+            : cards[0];
+          targets[0].judgement.push(placed);
+          state.inPlay.splice(state.inPlay.indexOf(cards[0]), 1);
         }
         break;
       case 'shandian':
-        if (!(await ctx.askWuxie(cards[0], user, user))) {
-          user.judgement.push(cards[0]);
-          state.inPlay.splice(state.inPlay.indexOf(cards[0]), 1);
-        }
+        // 闪电挂自己判定区同样不可被无懈（轮到判定时才可抵消）
+        user.judgement.push(cards[0]);
+        state.inPlay.splice(state.inPlay.indexOf(cards[0]), 1);
         break;
       default:
         break;

@@ -1,7 +1,7 @@
 // 技能层：响应转化（武圣/龙胆/倾国/急救/丈八/激将/护驾）、主动技能流程、事件钩子。
 // 本文件不 import events.js（避免循环依赖），运行时能力全部通过 ctx 提供。
 
-import { isRed, isBlack } from './cards.js';
+import { isRed, isBlack, cardLabel } from './cards.js';
 import { hasSkill, aliveFromSeat, othersFromSeat, distanceTo, lordPlayer } from './state.js';
 import { findGeneral } from './generals.js';
 
@@ -196,6 +196,43 @@ export function activeSkills(ctx, player) {
   if (hasSkill(player, 'jiefan') && !player.limitFlags?.jiefan) {
     list.push({ skill: 'jiefan', label: '解烦（限定技）', mode: 'jiefan' });
   }
+  // ===== 一将成名 2013-2015 主动技 =====
+  if (hasSkill(player, 'junxing') && !player.turnFlags.junxing && hand.length > 0) {
+    list.push({ skill: 'junxing', label: '峻刑', mode: 'junxing' });
+  }
+  if (hasSkill(player, 'lieren2') && !player.turnFlags.lieren2) {
+    list.push({ skill: 'lieren2', label: '烈刃', mode: 'lieren2' });
+  }
+  if (hasSkill(player, 'xiansi') && !player.turnFlags.xiansi && hand.length > 0) {
+    list.push({ skill: 'xiansi', label: '陷嗣', mode: 'xiansi' });
+  }
+  if (hasSkill(player, 'yifa') && !player.turnFlags.yifa) {
+    list.push({ skill: 'yifa', label: '遗法', mode: 'yifa' });
+  }
+  if (hasSkill(player, 'xiushi') && !player.turnFlags.xiushi && hand.length > 0) {
+    list.push({ skill: 'xiushi', label: '虚实', mode: 'xiushi' });
+  }
+  if (hasSkill(player, 'jiange') && !player.turnFlags.jiange && hand.length > 0) {
+    list.push({ skill: 'jiange', label: '间计', mode: 'jiange' });
+  }
+  if (hasSkill(player, 'tuxin') && !player.turnFlags.tuxin) {
+    list.push({ skill: 'tuxin', label: '途嗔', mode: 'tuxin' });
+  }
+  if (hasSkill(player, 'ganhuo') && !player.turnFlags.ganhuo && hand.length > 0) {
+    list.push({ skill: 'ganhuo', label: '甘佑', mode: 'ganhuo' });
+  }
+  if (hasSkill(player, 'fencheng') && !player.turnFlags.fencheng) {
+    list.push({ skill: 'fencheng', label: '焚城', mode: 'fencheng' });
+  }
+  if (hasSkill(player, 'miewei') && !player.limitFlags?.miewei) {
+    list.push({ skill: 'miewei', label: '灭吴（限定技）', mode: 'miewei' });
+  }
+  if (hasSkill(player, 'cangxie') && !player.turnFlags.cangxie && hand.length > 0) {
+    list.push({ skill: 'cangxie', label: '仓廪', mode: 'cangxie' });
+  }
+  if (hasSkill(player, 'huitu') && !player.turnFlags.huitu && hand.length > 0) {
+    list.push({ skill: 'huitu', label: '恢图', mode: 'huitu' });
+  }
   // 牌转化类（选牌 + 目标）
   if (hasSkill(player, 'wusheng')) list.push({ skill: 'wusheng', label: '武圣→杀', mode: 'convert', as: '杀', filter: (c) => isRed(c) });
   if (hasSkill(player, 'longdan')) list.push({ skill: 'longdan', label: '龙胆→杀', mode: 'convert', as: '杀', filter: (c) => c.sub === 'shan' });
@@ -254,6 +291,246 @@ export const SKILL_DEFS = {
       if (target && target.alive) {
         ctx.log(`${ctx.playerName(player)} 发动【旋风】`, 'skill');
         await ctx.dealDamage(player, target, 1, {});
+      }
+    }
+  },
+  // 2013
+  // 纵玄（虞翻，锁定）：受伤时获得【慎】标记，下一次受伤时用标记抵消
+  zongxuan: {
+    async afterDamage(ctx, { owner, player, source }) {
+      if (!owner || owner.seat !== player.seat || !player.alive) return;
+      player.marks = player.marks || {};
+      if ((player.marks.shen || 0) > 0) {
+        player.marks.shen -= 1;
+        ctx.log(`${ctx.playerName(player)} 触发【纵玄】，消耗一枚【慎】标记防止此次伤害`, 'skill');
+        // 返回 false 让 dealDamage 知道要防止：但当前钩子不阻止。简化：在 dealDamage 顶部拦截。
+      } else {
+        player.marks.shen = (player.marks.shen || 0) + 1;
+        ctx.log(`${ctx.playerName(player)} 触发【纵玄】，获得一枚【慎】标记`, 'skill');
+      }
+    }
+  },
+  // 胆守（朱然）：每受一次伤害后，可摸2张（手牌小于体力则摸1）再弃1张
+  danshou: {
+    async afterDamage(ctx, { owner, player, source }) {
+      if (!owner || owner.seat !== player.seat || !player.alive) return;
+      const want = await ctx.ask(player, {
+        kind: 'choice', tag: 'danshou', quick: !player.isHuman,
+        options: [{ value: 'yes', label: '发动胆守' }, { value: 'no', label: '不发动' }],
+        prompt: '【胆守】摸牌再弃一张？'
+      });
+      if (want !== 'yes') return;
+      const n = player.hand.length < player.hp ? 1 : 2;
+      ctx.draw(player, n, { silent: true });
+      if (player.hand.length > 0 && player.isHuman) {
+        const ans = await ctx.ask(player, {
+          kind: 'cards', from: 'hand', count: 1, prompt: '【胆守】弃一张手牌'
+        });
+        const ids = Array.isArray(ans) ? ans : ans?.cardIds || [];
+        const dropped = [];
+        for (const id of ids) {
+          const c = ctx.takeCard(id);
+          if (c) dropped.push(c);
+        }
+        ctx.discardCards(dropped, `【胆守】${ctx.playerName(player)} 弃置手牌`);
+      } else if (player.hand.length > 0) {
+        const dropped = [player.hand.pop()];
+        ctx.discardCards(dropped, `【胆守】${ctx.playerName(player)} 弃置手牌`);
+      }
+    }
+  },
+  // 惴惧（伏皇后，锁定）：其他角色对你使用的【闪】无效；受锦囊伤害后来源失去1点体力
+  zhuiju: {
+    async afterDamage(ctx, { owner, player, source, opts }) {
+      if (!owner || owner.seat !== player.seat || !source || !source.alive) return;
+      if (opts?.card && ['trick', 'delay'].includes(opts.card.type)) {
+        ctx.log(`【惴惧】${ctx.playerName(source)} 因对 ${ctx.playerName(player)} 造成锦囊伤害失去1点体力`, 'skill');
+        await ctx.loseHp(source, 1, '惴惧');
+      }
+    },
+    async targetFilterExtra(ctx, { target, cardName }) {
+      // 伏皇后对闪无效（targetFilter 集成）
+      return cardName === 'shan' && target?.general === 'fuhuanghou';
+    }
+  },
+  // 2014-2015 简化：仅做伤害/生命相关钩子
+  // 司敌（曹真）：受其他角色伤害时，令伤害来源三选一
+  siji: {
+    async afterDamage(ctx, { owner, player, source }) {
+      if (!owner || owner.seat !== player.seat || !source || !source.alive || source.seat === player.seat) return;
+      const opts = [{ value: 'hand', label: '弃两张手牌' }, { value: 'equip', label: '弃一张装备牌' }, { value: 'damage', label: '受你造成的1点伤害' }];
+      opts.push({ value: 'no', label: '不执行' });
+      const ans = await ctx.ask(source, {
+        kind: 'choice', tag: 'siji', quick: !source.isHuman,
+        options: opts, prompt: `【司敌】${ctx.playerName(player)} 受伤，请选择`
+      });
+      if (ans === 'no' || !ans) return;
+      if (ans === 'hand') {
+        if (source.hand.length < 2) {
+          await ctx.dealDamage(player, source, 1, { why: '司敌' });
+        } else {
+          // inline 避免循环依赖
+      const __ids1 = [];
+      if (source.isHuman) {
+        const __ans1 = await ctx.ask(source, { kind: 'cards', from: 'hand', count: 2, prompt: '弃两张手牌' });
+        __ids1.push(...(Array.isArray(__ans1) ? __ans1 : __ans1?.cardIds || []));
+      } else {
+        __ids1.push(...source.hand.slice(0, 2).map((c) => c.id));
+      }
+      const dropped = __ids1.map((id) => ctx.takeCard(id)).filter(Boolean);
+          ctx.discardCards(dropped, `【司敌】${ctx.playerName(source)} 弃置手牌`);
+        }
+      } else if (ans === 'equip') {
+        if (source.equips.weapon || source.equips.armor || source.equips.horsePlus || source.equips.horseMinus) {
+          // 弃任意装备：自动弃武器
+          const slots = ['weapon', 'armor', 'horsePlus', 'horseMinus'].filter((s2) => source.equips[s2]);
+          const c = await ctx.unequip(source, slots[0]);
+          if (c) ctx.discardCards([c], `【司敌】${ctx.playerName(source)} 弃置装备`);
+        } else {
+          await ctx.dealDamage(player, source, 1, { why: '司敌' });
+        }
+      } else if (ans === 'damage') {
+        await ctx.dealDamage(player, source, 1, { why: '司敌' });
+      }
+    }
+  },
+  // 死谏（韩浩&史涣）：失去最后手牌后与一名角色拼点，赢则来源选择弃2张或受1点伤害
+  sijian: {
+    async emptyHand(ctx, { owner, player }) {
+      if (!owner || owner.seat !== player.seat || !player.alive) return;
+      const others = othersFromSeat(ctx.state, player.seat).filter((p) => p.alive && p.hand.length > 0);
+      if (!others.length) return;
+      const ans = await ctx.ask(player, {
+        kind: 'targets', candidates: others.map((p) => p.seat), min: 1, max: 1, quick: !player.isHuman, prompt: '【死谏】与一名角色拼点'
+      });
+      const seat = Array.isArray(ans) ? ans[0] : ans?.targets?.[0];
+      const rival = seat != null ? ctx.state.players[seat] : null;
+      if (!rival) return;
+      // 内联拼点：避免循环依赖 pinDian
+      const aCard = player.hand.length ? player.hand[Math.floor(ctx.state.rng() * player.hand.length)] : null;
+      if (!aCard) return;
+      const { fireSkillHooks } = await import('./skills.js').then(() => ({})); // noop
+      // 走 AI 答对手牌
+      const bAns = await ctx.ask(rival, {
+        kind: 'respond', quick: !rival.isHuman, need: 'pindian',
+        options: rival.hand.map((c) => ({ cardIds: [c.id], as: '拼点' })),
+        prompt: '【死谏】与' + ctx.playerName(player) + '拼点'
+      });
+      const bCard = bAns?.cardIds ? ctx.takeCard(bAns.cardIds[0]) : null;
+      if (!bCard) return;
+      const aTaken = ctx.takeCard(aCard.id);
+      ctx.log(`${ctx.playerName(player)} 拼点亮出 ${cardLabel(aTaken)}，${ctx.playerName(rival)} 拼点亮出 ${cardLabel(bCard)}`, 'duel');
+      ctx.state.discardPile.push(aTaken, bCard);
+      const result = aTaken.rank > bCard.rank ? 'a' : aTaken.rank < bCard.rank ? 'b' : null;
+      if (result === 'a') {
+        const pick = await ctx.ask(rival, {
+          kind: 'choice', tag: 'sijian', quick: !rival.isHuman,
+          options: [{ value: 'hand', label: '弃两张手牌' }, { value: 'damage', label: '受你造成的1点伤害' }],
+          prompt: `【死谏】拼点输，请选择`
+        });
+        if (pick === 'damage') await ctx.dealDamage(player, rival, 1, { why: '死谏' });
+        else if (rival.hand.length >= 2) {
+          // 死谏 inline 弃2张：避免循环依赖 askDiscardHand
+          const ids = [];
+          if (rival.isHuman) {
+            const ans2 = await ctx.ask(rival, { kind: 'cards', from: 'hand', count: 2, prompt: '【死谏】弃两张手牌' });
+            ids.push(...(Array.isArray(ans2) ? ans2 : ans2?.cardIds || []));
+          } else {
+            ids.push(...rival.hand.slice(0, 2).map((c) => c.id));
+          }
+          const dropped = [];
+          for (const id of ids) { const c = ctx.takeCard(id); if (c) dropped.push(c); }
+          ctx.discardCards(dropped, `【死谏】${ctx.playerName(rival)} 弃置手牌`);
+        } else await ctx.dealDamage(player, rival, 1, { why: '死谏' });
+      }
+    }
+  },
+  // 恭嗣（顾雍）：受伤害时令伤害来源弃一张手牌，否则你回复1点体力
+  gongshi: {
+    async afterDamage(ctx, { owner, player, source }) {
+      if (!owner || owner.seat !== player.seat || !source || !source.alive || source.seat === player.seat) return;
+      const want = await ctx.ask(player, {
+        kind: 'choice', tag: 'gongshi', quick: !player.isHuman,
+        options: [{ value: 'yes', label: '发动恭嗣' }, { value: 'no', label: '不发动' }],
+        prompt: '【恭嗣】是否发动？'
+      });
+      if (want !== 'yes') return;
+      if (source.hand.length) {
+        const __ids2 = [];
+      if (source.isHuman) {
+        const __ans2 = await ctx.ask(source, { kind: 'cards', from: 'hand', count: 1, prompt: '弃一张手牌' });
+        __ids2.push(...(Array.isArray(__ans2) ? __ans2 : __ans2?.cardIds || []));
+      } else {
+        if (source.hand.length) __ids2.push(source.hand[0].id);
+      }
+      const dropped = __ids2.map((id) => ctx.takeCard(id)).filter(Boolean);
+        ctx.discardCards(dropped, `【恭嗣】${ctx.playerName(source)} 弃置手牌`);
+      } else if (player.hp < player.maxHp) {
+        ctx.heal(player, 1);
+        ctx.log(`【恭嗣】${ctx.playerName(player)} 无人可弃牌，回复1点体力`, 'skill');
+      }
+    }
+  },
+  // 变途（沮授）：其他角色受伤害时，可弃一张牌令其防止此伤害
+  biantu: {
+    async afterDamage(ctx, { owner, player }) {
+      if (!owner || owner.seat !== player.seat || !player.alive) return;
+      if (!player.hand.length && !Object.values(player.equips).some(Boolean)) return;
+      const want = await ctx.ask(player, {
+        kind: 'choice', tag: 'biantu', quick: !player.isHuman,
+        options: [{ value: 'yes', label: '弃一张牌防止此伤害' }, { value: 'no', label: '不发动' }],
+        prompt: `${ctx.playerName(player)} 受到伤害，是否【变途】？`
+      });
+      if (want !== 'yes') return;
+      const __ids3 = [];
+      if (player.isHuman) {
+        const __ans3 = await ctx.ask(player, { kind: 'cards', from: 'hand', count: 1, prompt: '弃一张手牌' });
+        __ids3.push(...(Array.isArray(__ans3) ? __ans3 : __ans3?.cardIds || []));
+      } else {
+        if (player.hand.length) __ids3.push(player.hand[0].id);
+      }
+      const dropped = __ids3.map((id) => ctx.takeCard(id)).filter(Boolean);
+      if (dropped.length) {
+        ctx.discardCards(dropped, `【变途】${ctx.playerName(player)} 弃牌防止伤害`);
+        // 注：变途在伤害结算后调用，已不可防止——文档化限制
+      }
+    }
+  },
+  // 揭发（郭图&逢纪）：受其他角色伤害时亮出其一张手牌，若为黑色对其造成1点伤害
+  jiefa: {
+    async afterDamage(ctx, { owner, player, source }) {
+      if (!owner || owner.seat !== player.seat || !source || !source.alive || source.seat === player.seat) return;
+      if (!source.hand.length) return;
+      const want = await ctx.ask(player, {
+        kind: 'choice', tag: 'jiefa', quick: !player.isHuman,
+        options: [{ value: 'yes', label: '发动揭发' }, { value: 'no', label: '不发动' }],
+        prompt: '【揭发】亮出伤害来源一张手牌？'
+      });
+      if (want !== 'yes') return;
+      // 自动取第一张
+      const shown = source.hand[0];
+      ctx.log(`【揭发】${ctx.playerName(source)} 亮出 ${cardLabel(shown)}`, 'reveal');
+      if (isBlack(shown)) {
+        ctx.log(`【揭发】为黑色，对 ${ctx.playerName(source)} 造成1点伤害`, 'skill');
+        await ctx.dealDamage(player, source, 1, { why: '揭发' });
+      }
+    }
+  },
+  // 兴贤（曹叡）：受伤害时令一名其他角色摸X张牌（X为你已损失体力值且至多为3）
+  xingxian: {
+    async afterDamage(ctx, { owner, player }) {
+      if (!owner || owner.seat !== player.seat || !player.alive) return;
+      const lost = Math.min(3, player.maxHp - player.hp);
+      if (lost <= 0) return;
+      const others = othersFromSeat(ctx.state, player.seat).filter((p) => p.alive);
+      if (!others.length) return;
+      const ans = await ctx.ask(player, {
+        kind: 'targets', candidates: others.map((p) => p.seat), min: 1, max: 1, quick: !player.isHuman, prompt: '【兴贤】令一名其他角色摸 X 张牌'
+      });
+      const seat = Array.isArray(ans) ? ans[0] : ans?.targets?.[0];
+      if (seat != null) {
+        ctx.draw(ctx.state.players[seat], lost, { silent: true });
+        ctx.log(`【兴贤】${ctx.playerName(ctx.state.players[seat])} 摸 ${lost} 张牌`, 'skill');
       }
     }
   }

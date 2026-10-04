@@ -259,6 +259,50 @@ export function skillUseInfo(ctx, player, skill) {
       return { targets: others.map((t) => t.seat), min: 2, max: 2, cards: 0 };
     case 'jiefan':
       return { targets: alivePlayers(state).map((p) => p.seat), min: 1, max: 1, cards: 0 };
+    case 'junxing': {
+      const ts = othersFromSeat(state, player.seat).filter((p) => p.alive).map((p) => p.seat);
+      return { targets: ts, min: 1, max: 1, cards: 1 };
+    }
+    case 'lieren2': {
+      const ts = othersFromSeat(state, player.seat).filter((p) => p.alive).map((p) => p.seat);
+      return { targets: ts, min: 1, max: 1, cards: 1 };
+    }
+    case 'xiansi': {
+      const ts = othersFromSeat(state, player.seat).filter((p) => p.alive).map((p) => p.seat);
+      return { targets: ts, min: 1, max: 1, cards: 1 };
+    }
+    case 'yifa': {
+      const ts = othersFromSeat(state, player.seat).filter((p) => p.alive).map((p) => p.seat);
+      return { targets: ts, min: 1, max: 1, cards: 0 };
+    }
+    case 'xiushi': {
+      const ts = othersFromSeat(state, player.seat).filter((p) => p.alive).map((p) => p.seat);
+      return { targets: ts, min: 1, max: 1, cards: 1 };
+    }
+    case 'jiange': {
+      const ts = othersFromSeat(state, player.seat).filter((p) => p.alive).map((p) => p.seat);
+      return { targets: ts, min: 1, max: 1, cards: 1 };
+    }
+    case 'tuxin': {
+      const ts = othersFromSeat(state, player.seat).filter((p) => p.alive).map((p) => p.seat);
+      return { targets: ts, min: 2, max: 2, cards: 0 };
+    }
+    case 'ganhuo': {
+      const ts = othersFromSeat(state, player.seat).filter((p) => p.alive).map((p) => p.seat);
+      return { targets: ts, min: 1, max: 1, cards: 0 };
+    }
+    case 'fencheng':
+      return { targets: [], min: 0, max: 0, cards: 0 };
+    case 'miewei':
+      return { targets: [], min: 0, max: 0, cards: 0 };
+    case 'cangxie': {
+      const ts = othersFromSeat(state, player.seat).filter((p) => p.alive).map((p) => p.seat);
+      return { targets: ts, min: 1, max: 1, cards: 'any' };
+    }
+    case 'huitu': {
+      const ts = othersFromSeat(state, player.seat).filter((p) => p.alive).map((p) => p.seat);
+      return { targets: ts, min: 1, max: 1, cards: 1 };
+    }
     case 'lijian': {
       const males = others.filter((t) => t.gender === 'm').map((t) => t.seat);
       return { targets: males, min: 2, max: 2, cards: 1, note: '先选决斗使用者，再选目标' };

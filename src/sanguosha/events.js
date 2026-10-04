@@ -273,6 +273,13 @@ export async function dealDamage(ctx, source, target, amount, opts = {}) {
   if (source) state.turnDamage.dealt.add(source.seat);
   state.turnDamage.taken.add(target.seat);
   ctx.emitDamage(source, target, amount, opts.card?.name);
+  // 2013-2015 事件钩子：受伤后
+  if (source && source !== target && source.alive) {
+    await fireSkillHooks(ctx, 'afterDamage', { owner: source, player: target, source, amount, opts });
+  }
+  if (target && target.alive) {
+    await fireSkillHooks(ctx, 'afterDamage', { owner: target, player: target, source, amount, opts });
+  }
   // 狂骨：对距离1以内的角色造成伤害后回复1点
   if (source && source.alive && source !== target && hasSkill(source, 'kuanggu')
     && source.hp < source.maxHp && distanceTo(state, source.seat, target.seat) <= 1) {
@@ -1199,6 +1206,10 @@ export async function askDiscardHand(ctx, player, n) {
   await tuntianCheck(ctx, player);
   await shangshiCheck(ctx, player);
   await luoyingHook(ctx, player, picked);
+  // 死谏：失去最后一张手牌时触发
+  if (!player.hand.length) {
+    await fireSkillHooks(ctx, 'emptyHand', { owner: player, player });
+  }
   return picked;
 }
 

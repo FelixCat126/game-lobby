@@ -197,6 +197,69 @@ export async function runTurn(ctx, player) {
     ctx.log(`${ctx.playerName(player)} 发动【自立】觉醒！体力上限 -1，获得【排异】`, 'skill');
   }
   // 秘计仅在结束阶段触发（准备阶段不调，避免与结束阶段重复）
+  // 颂威（曹叡）：准备阶段开始时，可选择一名其他角色
+  if (hasSkill(player, 'shenju') && player.alive) {
+    const others = othersFromSeat(state, player.seat).filter((p) => p.alive);
+    if (others.length) {
+      const want = await ctx.ask(player, {
+        kind: 'choice', tag: 'shenju', quick: !player.isHuman,
+        options: [{ value: 'yes', label: '发动颂威' }, { value: 'no', label: '不发动' }],
+        prompt: '【颂威】选择一名其他角色，比较手牌上限'
+      });
+      if (want === 'yes') {
+        const ans = await ctx.ask(player, {
+          kind: 'targets', candidates: others.map((p) => p.seat), min: 1, max: 1, quick: !player.isHuman,
+          prompt: '【颂威】选择目标'
+        });
+        const seat = Array.isArray(ans) ? ans[0] : ans?.targets?.[0];
+        const target = seat != null ? state.players[seat] : null;
+        if (target && target.alive) {
+          if (target.maxHp < player.maxHp) {
+            target.maxHp += 1;
+            target.hp = Math.min(target.hp, target.maxHp);
+            ctx.log(`【颂威】${ctx.playerName(target)} 手牌上限 +1（${target.maxHp}）`, 'skill');
+          } else if (target.maxHp > player.maxHp && target.hand.length > 0) {
+            const got = pickCardFromPlayer(ctx, target);
+            if (got) {
+              ctx.takeCard(got.id);
+              player.hand.push(got);
+              ctx.log(`【颂威】${ctx.playerName(player)} 获得 ${ctx.playerName(target)} 的 ${cardLabel(got)}`, 'skill');
+            }
+          }
+        }
+      }
+    }
+  }
+  // 谋议（公孙渊）：准备阶段开始时令所有其他角色各摸一张再交给另一名角色
+  if (hasSkill(player, 'maoyi') && player.alive) {
+    const others = othersFromSeat(state, player.seat).filter((p) => p.alive);
+    if (others.length) {
+      const want = await ctx.ask(player, {
+        kind: 'choice', tag: 'maoyi', quick: !player.isHuman,
+        options: [{ value: 'yes', label: '发动谋议' }, { value: 'no', label: '不发动' }],
+        prompt: '【谋议】是否发动？'
+      });
+      if (want === 'yes') {
+        const drawn = [];
+        for (const p of others) ctx.draw(p, 1, { silent: true });
+        // 简化：每人随机给一张给另一人
+        for (const giver of others) {
+          if (giver.hand.length === 0) continue;
+          const targets = others.filter((t) => t.alive && t.seat !== giver.seat);
+          if (!targets.length) continue;
+          const t = targets[Math.floor(state.rng() * targets.length)];
+          const idx = Math.floor(state.rng() * giver.hand.length);
+          const c = giver.hand.splice(idx, 1)[0];
+          t.hand.push(c);
+          drawn.push([giver, t, c]);
+        }
+        ctx.log(`【谋议】所有其他角色各摸一张并交换`, 'skill');
+        for (const [g, t, c] of drawn) {
+          ctx.log(`  ${ctx.playerName(g)} → ${ctx.playerName(t)}：${cardLabel(c)}`, 'skill');
+        }
+      }
+    }
+  }
   // 凿险（觉醒）：准备阶段田数≥3 → 减1上限，获得急袭
   if (hasSkill(player, 'zaoxian') && player.alive && (player.fields?.length || 0) >= 3
     && !(player.awakenedSkills || []).includes('jixi')) {
@@ -511,6 +574,46 @@ async function qiaobianSkip(ctx, player, phase) {
 
 async function drawPhase(ctx, player) {
   const { state } = ctx;
+  // 一将成名 2013：称象（曹冲）——每名其他角色的摸牌阶段开始前可弃牌令其获得三张随机牌并跳过摸牌阶段
+  if (alivePlayers(state).some((p) => p.alive && hasSkill(p, 'chengxiang') && p !== player)) {
+    const owner = alivePlayers(state).find((p) => p.alive && hasSkill(p, 'chengxiang') && p !== player);
+    if (owner) {
+      const droppable = owner.hand.length > 0 || Object.values(owner.equips).some(Boolean);
+      if (droppable) {
+        const want = await ctx.ask(owner, {
+          kind: 'choice', tag: 'chengxiang', quick: !owner.isHuman,
+          options: [{ value: 'yes', label: '弃一张牌发动【称象】' }, { value: 'no', label: '不发动' }],
+          prompt: `【称象】${ctx.playerName(player)} 摸牌阶段开始前，弃一张牌令其获得三种随机牌？`
+        });
+        if (want === 'yes') {
+          // 弃一张
+          const allCards = [...owner.hand, ...Object.values(owner.equips).filter(Boolean)];
+          const idx = Math.floor(state.rng() * allCards.length);
+          const dropped = allCards[idx];
+          if (dropped.type === 'equip' || dropped.equipType) {
+            const slot = dropped.equipType;
+            await ctx.unequip(owner, slot);
+          } else {
+            ctx.takeCard(dropped.id);
+          }
+          ctx.discardCards([dropped], `【称象】${ctx.playerName(owner)} 弃置 ${cardLabel(dropped)}`);
+          // 给 player 三张随机牌：1基本+1普通锦囊+1装备
+          const giveBasic = () => state.drawPile.splice(state.drawPile.findIndex((c) => c.type === 'basic'), 1)[0];
+          const giveTrick = () => state.drawPile.splice(state.drawPile.findIndex((c) => c.type === 'trick'), 1)[0];
+          const giveEquip = () => state.drawPile.splice(state.drawPile.findIndex((c) => c.type === 'equip'), 1)[0];
+          // drawPile.findIndex 返回首次出现的索引，splice 删除
+          const idxBasic = state.drawPile.findIndex((c) => c.type === 'basic');
+          const idxTrick = state.drawPile.findIndex((c) => c.type === 'trick');
+          const idxEquip = state.drawPile.findIndex((c) => c.type === 'equip');
+          if (idxBasic >= 0) { const c = state.drawPile.splice(idxBasic, 1)[0]; player.hand.push(c); }
+          if (idxTrick >= 0) { const c = state.drawPile.splice(idxTrick, 1)[0]; player.hand.push(c); }
+          if (idxEquip >= 0) { const c = state.drawPile.splice(idxEquip, 1)[0]; player.hand.push(c); }
+          ctx.log(`【称象】${ctx.playerName(player)} 获得3张随机牌（基本+锦囊+装备）并跳过摸牌阶段`, 'skill');
+          return; // 跳过摸牌
+        }
+      }
+    }
+  }
   // 将驰：多摸不能杀 / 少摸杀无限
   if (hasSkill(player, 'jiangchi') && player.alive) {
     const pick = await ctx.ask(player, {
@@ -703,6 +806,109 @@ async function discardPhase(ctx, player) {
 async function playPhase(ctx, player) {
   const { state } = ctx;
   if (player.turnFlags.skipPlay) return;
+  // 一将成名 2013 精策（郭淮）：出牌阶段开始时可摸2张牌→本阶段不能使用/打出牌，手牌上限1
+  if (hasSkill(player, 'jingce')) {
+    const want = await ctx.ask(player, {
+      kind: 'choice', tag: 'jingce', quick: !player.isHuman,
+      options: [{ value: 'yes', label: '发动【精策】（摸2张）' }, { value: 'no', label: '不发动' }],
+      prompt: '【精策】出牌阶段开始时，是否发动？'
+    });
+    if (want === 'yes') {
+      ctx.draw(player, 2, { silent: true });
+      player.turnFlags.jingce = true;
+      ctx.log(`${ctx.playerName(player)} 发动【精策】，摸2张牌，本阶段不能使用或打出手牌，手牌上限为1`, 'skill');
+    }
+  }
+  // 一将成名 2013 巧说（简雍）：出牌阶段开始时可与一名角色拼点
+  if (hasSkill(player, 'qiaoshuo') && !player.turnFlags.qiaoshuo && !player.turnFlags.jingce) {
+    const others = othersFromSeat(state, player.seat).filter((p) => p.alive && p.hand.length > 0);
+    if (others.length) {
+      const want = await ctx.ask(player, {
+        kind: 'choice', tag: 'qiaoshuo', quick: !player.isHuman,
+        options: [{ value: 'yes', label: '发动【巧说】' }, { value: 'no', label: '不发动' }],
+        prompt: '【巧说】与一名角色拼点？'
+      });
+      if (want === 'yes') {
+        const ans = await ctx.ask(player, {
+          kind: 'targets', candidates: others.map((p) => p.seat), min: 1, max: 1, quick: !player.isHuman, prompt: '【巧说】拼点目标'
+        });
+        const seat = Array.isArray(ans) ? ans[0] : ans?.targets?.[0];
+        const rival = seat != null ? state.players[seat] : null;
+        if (rival) {
+          player.turnFlags.qiaoshuo = true;
+          const myCard = player.hand[Math.floor(state.rng() * player.hand.length)];
+          const result = await pinDian(ctx, player, rival, myCard);
+          if (result === 'a') {
+            player.turnFlags.qiaoshuoSuit = myCard.suit;
+            ctx.log(`${ctx.playerName(player)} 【巧说】拼点赢，本回合使用 ${myCard.suit} 色牌无距离限制`, 'skill');
+          } else {
+            player.turnFlags.qiaoshuoFail = myCard.suit;
+            ctx.log(`${ctx.playerName(player)} 【巧说】拼点输，本阶段不能使用或打出 ${myCard.suit} 牌`, 'skill');
+          }
+        }
+      }
+    }
+  }
+  // 一将成名 2014 品第（陈群）：出牌阶段开始时对一名有牌的其他角色发动
+  if (hasSkill(player, 'pindi') && !player.turnFlags.pindi && !player.turnFlags.jingce) {
+    const targets = othersFromSeat(state, player.seat).filter((p) => p.alive && (p.hand.length > 0 || Object.values(p.equips).some(Boolean) || p.judgement.length > 0));
+    if (targets.length) {
+      const want = await ctx.ask(player, {
+        kind: 'choice', tag: 'pindi', quick: !player.isHuman,
+        options: [{ value: 'yes', label: '发动【品第】' }, { value: 'no', label: '不发动' }],
+        prompt: '【品第】对一名有牌的其他角色发动？'
+      });
+      if (want === 'yes') {
+        const ans = await ctx.ask(player, {
+          kind: 'targets', candidates: targets.map((p) => p.seat), min: 1, max: 1, quick: !player.isHuman, prompt: '【品第】选择目标'
+        });
+        const seat = Array.isArray(ans) ? ans[0] : ans?.targets?.[0];
+        const target = seat != null ? state.players[seat] : null;
+        if (target && target.alive) {
+          player.turnFlags.pindi = true;
+          if (target.hand.length > target.maxHp) {
+            // 手牌 > 上限：给手牌最少的一名其他角色一张手牌
+            const others2 = othersFromSeat(state, target.seat).filter((p) => p.alive && p !== target);
+            if (others2.length && target.hand.length > 0) {
+              const min = others2.sort((a, b) => a.hand.length - b.hand.length)[0];
+              const card = pickCardFromPlayer(ctx, target);
+              if (card) {
+                ctx.takeCard(card.id);
+                min.hand.push(card);
+                ctx.log(`【品第】${ctx.playerName(target)} 的一张手牌交给 ${ctx.playerName(min)}`, 'skill');
+              }
+            }
+          } else if (target.hand.length < target.hp && player.hand.length >= 2) {
+            // 手牌 < 体力：给目标两张手牌
+            const dropped = await askDiscardHand(ctx, player, 2);
+            if (dropped.length === 2) {
+              target.hand.push(...dropped);
+              ctx.log(`【品第】${ctx.playerName(player)} 给 ${ctx.playerName(target)} 两张手牌`, 'skill');
+            }
+          }
+        }
+      }
+    }
+  }
+  // 一将成名 2014 强识（张松）：出牌阶段开始时可展示两张手牌，本阶段可视为使用或打出其中一张（每张限一次）
+  if (hasSkill(player, 'qiangshi') && player.hand.length >= 2 && !player.turnFlags.jingce) {
+    const want = await ctx.ask(player, {
+      kind: 'choice', tag: 'qiangshi', quick: !player.isHuman,
+      options: [{ value: 'yes', label: '发动【强识】展示两张手牌' }, { value: 'no', label: '不发动' }],
+      prompt: '【强识】是否发动？'
+    });
+    if (want === 'yes') {
+      const ans = await ctx.ask(player, {
+        kind: 'cards', from: 'hand', count: 2, prompt: '【强识】展示两张手牌'
+      });
+      const ids = Array.isArray(ans) ? ans : ans?.cardIds || [];
+      const shown = ids.map((id) => player.hand.find((c) => c.id === id)).filter(Boolean);
+      if (shown.length === 2) {
+        player.turnFlags.qiangshi = shown;
+        ctx.log(`【强识】${ctx.playerName(player)} 展示：${shown.map(cardLabel).join('、')}`, 'skill');
+      }
+    }
+  }
   // 巧变：弃一张手牌跳过出牌阶段并移动场上一张牌
   if (hasSkill(player, 'qiaobian') && player.alive && player.hand.length) {
     const want = await ctx.ask(player, {
@@ -926,6 +1132,62 @@ function validatePlayAnswer(ctx, player, ans) {
     if (ans.skill === 'jiefan') {
       if (player.limitFlags?.jiefan || targets.length !== 1) return null;
       return { skill: 'jiefan', cardIds: [], targets };
+    }
+    // 一将成名 2013-2015 主动技
+    if (ans.skill === 'junxing') {
+      // 峻刑：出一张手牌给一名角色，限一次
+      if (player.turnFlags.junxing || ids.length !== 1 || targets.length !== 1) return null;
+      return { skill: 'junxing', cardIds: ids.map((c) => c.id), targets };
+    }
+    if (ans.skill === 'lieren2') {
+      // 关平烈刃：弃其一张牌
+      if (player.turnFlags.lieren2 || ids.length !== 1 || targets.length !== 1) return null;
+      return { skill: 'lieren2', cardIds: ids.map((c) => c.id), targets };
+    }
+    if (ans.skill === 'xiansi') {
+      // 陷嗣：置一张手牌于其他角色武将牌
+      if (player.turnFlags.xiansi || ids.length !== 1 || targets.length !== 1) return null;
+      return { skill: 'xiansi', cardIds: ids.map((c) => c.id), targets };
+    }
+    if (ans.skill === 'yifa') {
+      // 遗法：选一名其他角色
+      if (player.turnFlags.yifa || targets.length !== 1) return null;
+      return { skill: 'yifa', cardIds: [], targets };
+    }
+    if (ans.skill === 'xiushi') {
+      // 虚实：每回合限一次，可将一张手牌交给造成锦囊伤害的角色
+      if (player.turnFlags.xiushi || ids.length !== 1 || targets.length !== 1) return null;
+      return { skill: 'xiushi', cardIds: ids.map((c) => c.id), targets };
+    }
+    if (ans.skill === 'jiange') {
+      // 间计：每回合限一次，给一名其他角色一张手牌
+      if (player.turnFlags.jiange || ids.length !== 1 || targets.length !== 1) return null;
+      return { skill: 'jiange', cardIds: ids.map((c) => c.id), targets };
+    }
+    if (ans.skill === 'tuxin') {
+      if (player.turnFlags.tuxin || targets.length !== 2) return null;
+      return { skill: 'tuxin', cardIds: [], targets };
+    }
+    if (ans.skill === 'ganhuo') {
+      if (player.turnFlags.ganhuo || targets.length !== 1) return null;
+      return { skill: 'ganhuo', cardIds: [], targets };
+    }
+    if (ans.skill === 'fencheng') {
+      if (player.turnFlags.fencheng) return null;
+      return { skill: 'fencheng', cardIds: [] };
+    }
+    if (ans.skill === 'miewei') {
+      if (player.limitFlags?.miewei) return null;
+      return { skill: 'miewei', cardIds: [] };
+    }
+    if (ans.skill === 'cangxie') {
+      if (player.turnFlags.cangxie || targets.length !== 1) return null;
+      return { skill: 'cangxie', cardIds: [], targets };
+    }
+    if (ans.skill === 'huitu') {
+      // 恢图（曹叡）：弃一张牌，对其他角色视为使用无中生有
+      if (player.turnFlags.huitu || ids.length !== 1 || targets.length !== 1) return null;
+      return { skill: 'huitu', cardIds: ids.map((c) => c.id), targets };
     }
     if (ans.skill === 'jixi') {
       if (targets.length !== 1 || (player.fields?.length || 0) < 1) return null;
@@ -1361,6 +1623,233 @@ async function executeSkill(ctx, player, skill, cardIds, targets) {
         ctx.draw(player, 1, { silent: true });
         ctx.log(`【安恤】获得的牌花色为 ${gained.suit}，与原有手牌花色均不同，${ctx.playerName(player)} 摸一张牌`, 'skill');
       }
+      break;
+    }
+    case 'junxing': {
+      player.turnFlags.junxing = true;
+      const target = state.players[targets[0]];
+      const card = ctx.takeCard(cardIds[0]);
+      if (!target || !card) { if (card) player.hand.push(card); break; }
+      target.hand.push(card);
+      ctx.log(`${ctx.playerName(player)} 发动【峻刑】，将 ${cardLabel(card)} 交给 ${ctx.playerName(target)}`, 'skill');
+      const pick = await ctx.ask(target, {
+        kind: 'choice', tag: 'junxing-respond', quick: !target.isHuman,
+        options: [{ value: 'sha', label: '对攻击范围内另一名角色使用【杀】' }, { value: 'lose', label: '失去1点体力' }, { value: 'give', label: '将所有手牌交给使用者' }],
+        prompt: '【峻刑】请选择'
+      });
+      if (pick === 'lose') await ctx.loseHp(target, 1, '峻刑');
+      else if (pick === 'give' && target.hand.length) {
+        for (const c of target.hand) ctx.takeCard(c.id);
+        for (const c of target.hand) ctx.discardCards([c], '【峻刑】给予');
+        // 实际：直接把所有手牌移交
+        const all = target.hand.slice(); target.hand = [];
+        player.hand.push(...all);
+        ctx.log(`【峻刑】${ctx.playerName(target)} 将所有手牌交给 ${ctx.playerName(player)}`, 'skill');
+      } else if (pick === 'sha') {
+        const cands = othersFromSeat(state, target.seat).filter((p) => p.alive && inAttackRange(state, target.seat, p.seat) && p.seat !== player.seat);
+        if (cands.length) {
+          const ans = await ctx.ask(player, {
+            kind: 'targets', candidates: cands.map((p) => p.seat), min: 1, max: 1, quick: !player.isHuman, prompt: '【峻刑】请选择杀的目标'
+          });
+          const seat = Array.isArray(ans) ? ans[0] : ans?.targets?.[0];
+          const victim = seat != null ? state.players[seat] : null;
+          if (victim) {
+            const vSha = { id: `jx-${player.seat}-${state.turnCount}`, name: '杀', sub: 'sha', type: 'basic', suit: '♦', rank: 7 };
+            await resolveShaAt(ctx, target, vSha, victim, 0);
+          }
+        }
+      }
+      break;
+    }
+    case 'lieren2': {
+      // 关平烈刃：弃其一张牌，若黑则视为使用一张杀
+      player.turnFlags.lieren2 = true;
+      const target = state.players[targets[0]];
+      const card = pickCardFromPlayer(ctx, target);
+      if (!card) break;
+      ctx.takeCard(card.id);
+      ctx.discardCards([card], `【烈刃】${ctx.playerName(player)} 弃置 ${ctx.playerName(target)} 的 ${cardLabel(card)}`);
+      if (isBlack(card)) {
+        const vSha = { id: `lr-${player.seat}-${state.turnCount}`, name: '杀', sub: 'sha', type: 'basic', suit: '♦', rank: 7 };
+        await resolveShaAt(ctx, player, vSha, target, 0);
+        ctx.log(`【烈刃】视为对 ${ctx.playerName(target)} 使用【杀】`, 'skill');
+      }
+      break;
+    }
+    case 'xiansi': {
+      // 陷嗣：置一张手牌于其他角色武将牌
+      player.turnFlags.xiansi = true;
+      const target = state.players[targets[0]];
+      const card = ctx.takeCard(cardIds[0]);
+      if (!target || !card) { if (card) player.hand.push(card); break; }
+      target.marks = target.marks || {};
+      target.marks.xiansiCards = target.marks.xiansiCards || [];
+      target.marks.xiansiCards.push(card);
+      target.maxHp += 1;
+      ctx.log(`${ctx.playerName(player)} 发动【陷嗣】，将 ${cardLabel(card)} 置于 ${ctx.playerName(target)} 的武将牌上（手牌上限+1）`, 'skill');
+      break;
+    }
+    case 'yifa': {
+      player.turnFlags.yifa = true;
+      const target = state.players[targets[0]];
+      if (!target || !target.alive) break;
+      const ans = await ctx.ask(target, {
+        kind: 'choice', tag: 'yifa-respond', quick: !target.isHuman,
+        options: [{ value: 'give', label: '交给使用者一张手牌' }, { value: 'no', label: '不交（使用者本阶段不能对其使用牌）' }],
+        prompt: `【遗法】${ctx.playerName(player)} 受到伤害，请选择是否交给其一张手牌`
+      });
+      if (ans === 'give' && target.hand.length) {
+        const dropped = await askDiscardHand(ctx, target, 1);
+        if (dropped.length) {
+          ctx.takeCard(dropped[0].id);
+          player.hand.push(dropped[0]);
+          ctx.log(`【遗法】${ctx.playerName(target)} 给 ${ctx.playerName(player)} 一张手牌`, 'skill');
+        } else {
+          player.turnFlags.yifaSkip[target.seat] = true;
+        }
+      } else {
+        player.turnFlags.yifaSkip = player.turnFlags.yifaSkip || {};
+        player.turnFlags.yifaSkip[target.seat] = true;
+      }
+      break;
+    }
+    case 'xiushi': {
+      player.turnFlags.xiushi = true;
+      const target = state.players[targets[0]];
+      if (!target || !target.alive) break;
+      const card = ctx.takeCard(cardIds[0]);
+      if (!card) break;
+      target.hand.push(card);
+      ctx.log(`【虚实】${ctx.playerName(player)} 给 ${ctx.playerName(target)} 一张手牌`, 'skill');
+      break;
+    }
+    case 'jiange': {
+      player.turnFlags.jiange = true;
+      const target = state.players[targets[0]];
+      const card = ctx.takeCard(cardIds[0]);
+      if (!target || !card) { if (card) player.hand.push(card); break; }
+      target.hand.push(card);
+      ctx.log(`${ctx.playerName(player)} 发动【间计】，将 ${cardLabel(card)} 交给 ${ctx.playerName(target)}`, 'skill');
+      const pick = await ctx.ask(target, {
+        kind: 'choice', tag: 'jiange-respond', quick: !target.isHuman,
+        options: [{ value: 'discard', label: '弃两张手牌' }, { value: 'sha', label: '视为对攻击范围内另一名角色使用【杀】' }, { value: 'lose', label: '失去1点体力' }],
+        prompt: '【间计】请选择'
+      });
+      if (pick === 'discard' && target.hand.length >= 2) {
+        const dropped = await askDiscardHand(ctx, target, 2);
+        ctx.discardCards(dropped, `【间计】${ctx.playerName(target)} 弃置手牌`);
+      } else if (pick === 'lose') await ctx.loseHp(target, 1, '间计');
+      else if (pick === 'sha') {
+        const cands = othersFromSeat(state, target.seat).filter((p) => p.alive && inAttackRange(state, target.seat, p.seat) && p.seat !== player.seat);
+        if (cands.length) {
+          const ans = await ctx.ask(player, {
+            kind: 'targets', candidates: cands.map((p) => p.seat), min: 1, max: 1, quick: !player.isHuman, prompt: '【间计】杀的目标'
+          });
+          const seat = Array.isArray(ans) ? ans[0] : ans?.targets?.[0];
+          const victim = seat != null ? state.players[seat] : null;
+          if (victim) {
+            const vSha = { id: `jg-${player.seat}-${state.turnCount}`, name: '杀', sub: 'sha', type: 'basic', suit: '♦', rank: 7 };
+            await resolveShaAt(ctx, target, vSha, victim, 0);
+          }
+        }
+      }
+      break;
+    }
+    case 'tuxin': {
+      player.turnFlags.tuxin = true;
+      const giver = state.players[targets[0]];
+      const taker = state.players[targets[1]];
+      if (!giver || !taker || giver.hand.length === 0 || taker.hand.length < giver.hand.length) break;
+      const card = pickCardFromPlayer(ctx, giver);
+      if (!card) break;
+      ctx.takeCard(card.id);
+      taker.hand.push(card);
+      ctx.log(`【途嗔】${ctx.playerName(giver)} 给 ${ctx.playerName(taker)} 一张手牌`, 'skill');
+      break;
+    }
+    case 'ganhuo': {
+      player.turnFlags.ganhuo = true;
+      const target = state.players[targets[0]];
+      if (!target || !target.alive) break;
+      const n = Math.min(target.maxHp, player.hand.length);
+      const dropped = await askDiscardHand(ctx, player, n);
+      if (dropped.length) {
+        target.hand.push(...dropped);
+        ctx.log(`【甘佑】${ctx.playerName(player)} 将 ${dropped.length} 张手牌交给 ${ctx.playerName(target)}`, 'skill');
+        const x = dropped.length;
+        ctx.draw(target, x, { silent: true });
+      }
+      break;
+    }
+    case 'fencheng': {
+      player.turnFlags.fencheng = true;
+      ctx.log(`${ctx.playerName(player)} 发动【焚城】！其他角色各选择是否弃一张手牌`, 'skill');
+      for (const p of alivePlayers(state)) {
+        if (p.seat === player.seat || !p.alive) continue;
+        const opts = [];
+        if (p.hand.length) opts.push({ value: 'discard', label: '弃置一张手牌' });
+        opts.push({ value: 'damage', label: `受到${ctx.playerName(player)}造成的1点火焰伤害` });
+        const ans = await ctx.ask(p, {
+          kind: 'choice', tag: 'fencheng-respond', quick: !p.isHuman,
+          options: opts, prompt: '【焚城】请选择'
+        });
+        if (ans === 'discard' && p.hand.length) {
+          const dropped = await askDiscardHand(ctx, p, 1);
+          ctx.discardCards(dropped, `【焚城】${ctx.playerName(p)} 弃置手牌`);
+        } else {
+          await ctx.dealDamage(player, p, 1, { nature: 'fire', why: '焚城' });
+        }
+      }
+      break;
+    }
+    case 'miewei': {
+      player.limitFlags = player.limitFlags || {};
+      player.limitFlags.miewei = true;
+      ctx.log(`${ctx.playerName(player)} 发动【灭吴】（限定技）！其他角色各选择一项`, 'skill');
+      for (const p of alivePlayers(state)) {
+        if (p.seat === player.seat || !p.alive) continue;
+        const opts = [];
+        if (Object.values(p.equips).some(Boolean)) opts.push({ value: 'discard', label: '弃置一张装备牌' });
+        opts.push({ value: 'damage', label: `受到 ${ctx.playerName(player)} 造成的1点伤害` });
+        const ans = await ctx.ask(p, {
+          kind: 'choice', tag: 'miewei-respond', quick: !p.isHuman,
+          options: opts, prompt: '【灭吴】请选择'
+        });
+        if (ans === 'discard') {
+          const slots = ['weapon', 'armor', 'horsePlus', 'horseMinus'].filter((s2) => p.equips[s2]);
+          if (slots.length) {
+            const c = await ctx.unequip(p, slots[0]);
+            if (c) ctx.discardCards([c], `【灭吴】${ctx.playerName(p)} 弃置装备`);
+          } else {
+            await ctx.dealDamage(player, p, 1, { why: '灭吴' });
+          }
+        } else {
+          await ctx.dealDamage(player, p, 1, { why: '灭吴' });
+        }
+      }
+      break;
+    }
+    case 'cangxie': {
+      player.turnFlags.cangxie = true;
+      const target = state.players[targets[0]];
+      if (!target || !target.alive) break;
+      const giveN = Math.min(player.hand.length, Math.max(target.hand.length, 1));
+      const dropped = await askDiscardHand(ctx, player, giveN);
+      if (dropped.length) {
+        target.hand.push(...dropped);
+        ctx.draw(target, dropped.length, { silent: true });
+        ctx.log(`【仓廪】${ctx.playerName(player)} 给 ${ctx.playerName(target)} ${dropped.length} 张手牌`, 'skill');
+      }
+      break;
+    }
+    case 'huitu': {
+      player.turnFlags.huitu = true;
+      const target = state.players[targets[0]];
+      const card = ctx.takeCard(cardIds[0]);
+      if (!target || !card) { if (card) player.hand.push(card); break; }
+      ctx.discardCards([card], `【恢图】${ctx.playerName(player)} 弃牌`);
+      const v = { id: `ht-${player.seat}`, name: '无中生有', sub: 'wuzhong', type: 'trick', suit: '♥', rank: 7 };
+      await resolveUse(ctx, player, { cardIds: [v.id], as: '无中生有', targets: [target.seat] });
       break;
     }
     case 'jiefan': {

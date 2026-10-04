@@ -308,6 +308,56 @@ function aiChoice(ctx, player, q) {
       return 'no';
     case 'tuntian':
       return 'yes';
+    case 'shenju':
+    case 'maoyi':
+      return 'no';
+    case 'jingce':
+      return player.hp >= 2 ? 'yes' : 'no';
+    case 'qiaoshuo':
+      return player.hand.some((c) => c.rank >= 11) ? 'yes' : 'no';
+    case 'pindi':
+      return 'yes';
+    case 'qiangshi':
+      return 'yes';
+    case 'yifa':
+    case 'cangxie':
+    case 'ganhuo':
+      return 'no';
+    case 'huitu':
+      return 'no';
+    case 'fencheng':
+    case 'miewei':
+    case 'junxing-respond':
+    case 'jiange-respond':
+    case 'yifa-respond':
+    case 'jiefan-respond':
+    case 'miji-give':
+      return null;
+    case 'siji':
+      // 司敌：优先弃装备>手牌>受伤害
+      if (source?.equips?.weapon || source?.equips?.armor) return 'equip';
+      if (source?.hand?.length >= 2) return 'hand';
+      return 'damage';
+    case 'sijian':
+      return source?.hand?.length >= 2 ? 'hand' : 'damage';
+    case 'junxing':
+      return 'lose';
+    case 'jiange-respond':
+      return target.hand.length >= 2 ? 'discard' : (target.hand.length ? 'discard' : 'lose');
+    case 'yifa-respond':
+      return target.hand.length ? 'give' : 'no';
+    case 'gongshi':
+      return source?.hand?.length ? 'yes' : 'no';
+    case 'danshou':
+      return 'yes';
+    case 'jiefan':
+      return 'no';
+    case 'fencheng-respond':
+      return p.hand.length ? 'discard' : 'damage';
+    case 'miewei-respond':
+      return p.equips.weapon ? 'discard' : 'damage';
+    case 'chengxiang':
+      return 'no';
     case 'lihuo':
       return 'no';
     case 'jiangchi':

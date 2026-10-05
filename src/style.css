@@ -5877,3 +5877,8 @@ button.die.held:active {
 /* 修复：装备/判定/印章等内容把座位卡撑高，导致攻击箭头指向旧位置的漂移 */
 .sg-seat-slot { display: flex; min-height: 0; }
 .sg-seat { width: 100%; height: 100%; box-sizing: border-box; align-self: stretch; }
+
+/* ===== 开局设置排版：随机分配独占一行，四身份两行两列 ===== */
+.sg-setup-list { grid-template-columns: 1fr 1fr; }
+.sg-setup-list > .sg-setup-card:first-child { grid-column: 1 / -1; }
+.sg-setup-label { white-space: nowrap; }

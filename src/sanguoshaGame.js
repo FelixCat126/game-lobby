@@ -637,7 +637,17 @@ export function createSanguoshaGame(root, options = {}) {
       if (sel.skill === 'jieyin') return sel.cards.length === 2 && sel.targets.length === 1;
       if (sel.skill === 'fanjian') return sel.targets.length === 1;
       if (sel.skill === 'lijian') return sel.cards.length === 1 && sel.targets.length === 2;
-      return false;
+      // 通用兜底：按 skillInfo 的卡数/目标数判定（重铸/排异/急袭/驱虎/乱武/蛊惑等不再被白名单卡死）
+      {
+        const needCards = info.cards === 'any' ? 1 : (typeof info.cards === 'number' ? info.cards : 0);
+        if (sel.cards.length < needCards) return false;
+        const tMin = info.min || 0, tMax = info.max || 0;
+        if (tMax > 0) {
+          return sel.targets.length >= tMin && sel.targets.length <= tMax
+            && sel.targets.every((t) => (info.targets || []).includes(t));
+        }
+        return true;
+      }
     }
     if (!first || !hint || !hint.ok) return false;
     const needMax = hint.max || 0;

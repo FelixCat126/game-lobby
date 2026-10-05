@@ -5882,3 +5882,6 @@ button.die.held:active {
 .sg-setup-list { grid-template-columns: 1fr 1fr; }
 .sg-setup-list > .sg-setup-card:first-child { grid-column: 1 / -1; }
 .sg-setup-label { white-space: nowrap; }
+
+/* ===== 选将列表：固定每行一张卡（不再随宽度一/两行漂移） ===== */
+.sg-gen-list { grid-template-columns: 1fr; }

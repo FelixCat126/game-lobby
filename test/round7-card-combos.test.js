@@ -191,6 +191,64 @@ test('祸首②：孟获代替成为南蛮入侵的伤害来源', async () => {
   assert.ok(lordHit && lordHit.src === menghuo.seat, '对主公的伤害记为孟获（不是我）');
 });
 
+test('祸首②边界：孟获是主公，南蛮误杀忠臣时惩罚落在孟获头上', async () => {
+  const s = setup({ idents: ['loyal', 'rebel', 'rebel', 'rebel', 'spy', 'loyal', 'rebel'] });
+  const me = s.players[0];
+  const menghuo = s.players[3];
+  applyGeneral(s, menghuo, 'menghuo');
+  // 孟获当主公
+  menghuo.identity = 'lord';
+  me.identity = 'rebel';
+  s.players[0].identityRevealed = false;
+  menghuo.hand = [grab(s, 'tao'), grab(s, 'sha'), grab(s, 'sha')];
+  menghuo.equips.weapon = grab(s, 'qinglong');
+  const loyal = s.players[1];
+  loyal.identity = 'loyal';
+  loyal.hp = 1;
+  loyal.hand = [];
+  const nm = grab(s, 'nanman');
+  me.hand = [nm];
+  const ctx = createCtx(s, mkIo([], []));
+  try { await resolveUse(ctx, me, { cardIds: [nm.id], targets: [] }); } catch (e) { if (e !== AUDIT_GAME_OVER && e !== AUDIT_ABORT) throw e; }
+  assert.equal(loyal.alive, false, '忠臣死于南蛮');
+  // 官方：祸首使孟获成为来源 → 主公（孟获）杀忠臣 → 弃全部牌
+  assert.equal(menghuo.hand.length, 0, '主公孟获弃全部手牌');
+  assert.equal(menghuo.equips.weapon, null, '主公孟获弃全部装备');
+});
+
+test('祸首②边界：孟获已死则不再替代来源', async () => {
+  const s = setup({ idents: ['loyal', 'rebel', 'rebel', 'rebel', 'spy', 'loyal', 'rebel'] });
+  const me = s.players[0];
+  const menghuo = s.players[3];
+  applyGeneral(s, menghuo, 'menghuo');
+  menghuo.alive = false; // 孟获先死
+  const victim = s.players[1];
+  victim.hand = [];
+  const nm = grab(s, 'nanman');
+  me.hand = [nm];
+  const logs = [];
+  const ctx = createCtx(s, mkIo([], logs));
+  try { await resolveUse(ctx, me, { cardIds: [nm.id], targets: [] }); } catch (e) { if (e !== AUDIT_GAME_OVER && e !== AUDIT_ABORT) throw e; }
+  assert.ok(!logs.some((l) => l.includes('祸首') && l.includes('伤害来源')), '孟获已死：无替代');
+  const hit = s.behavior.filter((b) => b.type === 'damage' && b.dst === victim.seat).at(-1);
+  assert.ok(hit && hit.src === me.seat, '来源回到放南蛮的人');
+});
+
+test('祸首②边界：孟获自己放南蛮，自己本来就是来源', async () => {
+  const s = setup({ idents: ['loyal', 'rebel', 'rebel', 'rebel', 'spy', 'loyal', 'rebel'] });
+  const me = s.players[0];
+  applyGeneral(s, me, 'menghuo');
+  const victim = s.players[1];
+  victim.hand = [];
+  const nm = grab(s, 'nanman');
+  me.hand = [nm];
+  const logs = [];
+  const ctx = createCtx(s, mkIo([], logs));
+  try { await resolveUse(ctx, me, { cardIds: [nm.id], targets: [] }); } catch (e) { if (e !== AUDIT_GAME_OVER && e !== AUDIT_ABORT) throw e; }
+  assert.ok(!logs.some((l) => l.includes('代替成为')), '自己放南蛮无替代日志');
+  assert.equal(victim.hp, victim.maxHp - 1, '正常结算伤害');
+});
+
 // ===== 锦囊 + 帷幕/无言/看破 =====
 
 test('锦囊 + 帷幕（贾诩，黑色）：黑色锦囊对贾诩无效', async () => {

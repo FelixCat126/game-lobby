@@ -101,6 +101,12 @@ function enemiesOf(ctx, player) {
   const others = othersFromSeat(ctx.state, player.seat).filter((p) => p.alive);
   const enemy = others.filter((p) => predictedSide(ctx, player, p) === 'enemy');
   if (enemy.length) return enemy;
+  // 僵局破局：回合拖太久（信息不足会演变成全场消极的死局），放宽敌人范围打破平衡。
+  // 内奸同样适用——官方内奸必须收头才有胜机，无限隐忍只会陪着牌局烂尾。
+  if ((ctx.state.turnCount || 0) > 30) {
+    const pressable = others.filter((p) => predictedSide(ctx, player, p) !== 'friend');
+    if (pressable.length) return pressable;
+  }
   if (player.identity === 'spy') return enemy; // 内奸保持隐忍，不主动树敌
   // 残局兜底：无法确定敌人时把非确定友方视为潜在敌人，避免无人进攻的僵局（限存活≤4）
   const aliveN = ctx.state.players.filter((p) => p.alive).length;
@@ -122,7 +128,8 @@ function bestEnemy(ctx, player, candidates = null) {
     // 身份不确定性：偶尔误打中立角色（真人局反贼也会猜错）
     if (ctx.state.rng() < 0.15) {
       const neutrals = othersFromSeat(ctx.state, player.seat)
-        .filter((p) => p.alive && predictedSide(ctx, player, p) === 'neutral');
+        .filter((p) => p.alive && predictedSide(ctx, player, p) === 'neutral'
+          && (!candidates || candidates.some((c) => c.seat === p.seat)));
       if (neutrals.length) return neutrals[Math.floor(ctx.state.rng() * neutrals.length)];
     }
     // 反贼以主公为主要目标，但保留相当火力打忠臣
@@ -390,6 +397,13 @@ function aiChoice(ctx, player, q) {
 }
 
 function aiTargets(ctx, player, q) {
+  if (q.tag === 'official:zhiyan') {
+    // 直言是补牌/回复技能，优先帮助已知友方，不因座位排序给敌方主公持续补给。
+    const allies = (q.candidates || []).map((seat) => ctx.state.players[seat])
+      .filter((p) => p?.alive && predictedSide(ctx, player, p) === 'friend');
+    allies.sort((a, b) => ((b.maxHp - b.hp) - (a.maxHp - a.hp)) || (a.hand.length - b.hand.length));
+    return allies.slice(0, q.max || 1).map((p) => p.seat);
+  }
   if(q.tag?.startsWith('official:')) return (q.candidates||[]).slice(0,q.max||1);
   // 秘计：牌交给队友（或自己）
   if (q.tag === 'miji-give') {
@@ -469,8 +483,6 @@ function aiPlay(ctx, player) {
   const hand = player.hand;
   const enemies = enemiesOf(ctx, player);
   const friends = friendsOf(ctx, player);
-  const hasKillUnlimited = hasSkill(player, 'paoxiao') || player.equips.weapon?.sub === 'gongnu';
-  const killsPlayed = player.turnFlags.shaUsed || 0;
 
   // 1. 濒危自保
   if (player.hp <= 2 && player.hp < player.maxHp) {
@@ -484,9 +496,11 @@ function aiPlay(ctx, player) {
     const info = cardUseInfo(ctx, player, c);
     if (!info.ok) continue;
     const cur = player.equips[c.equipType];
+    // 等价坐骑/不同护甲并不自动构成升级；反复换装会让囤牌武将耗尽出牌次数。
+    // 白银狮子卸甲时的回复是明确收益，仍允许在受伤时换下。
     const better = !cur
       || (c.equipType === 'weapon' && c.range > cur.range)
-      || (c.equipType !== 'weapon' && cur.sub !== c.sub);
+      || (c.equipType === 'armor' && cur.sub === 'baiyin' && player.hp < player.maxHp);
     if (better) return cardAns(c);
   }
 
@@ -504,12 +518,15 @@ function aiPlay(ctx, player) {
   }
 
   // 3.8 酒：出杀前先喝酒
-  if ((hasKillUnlimited || killsPlayed < 1) && !player.turnFlags.jiuUsed) {
+  // 先确认本回合仍有合法杀及目标，避免无杀空喝酒；同一次决策复用目标。
+  const kill = bestKillOption(ctx, player, enemies);
+  if (kill && !player.turnFlags.jiuUsed) {
     const jiu = hand.find((c) => c.sub === 'jiu');
-    if (jiu && enemies.some((e) => inAttackRange(state, player.seat, e.seat))) return cardAns(jiu);
+    if (jiu && !kill.cardIds.includes(jiu.id) && useOk(ctx, player, jiu)) return cardAns(jiu);
     if (!jiu && hasSkill(player, 'jiuchi')) {
-      const spade = hand.find((c) => c.suit === '♠' && c.sub !== 'jiu' && keepValue(c) <= 5 && c.sub !== 'shan');
-      if (spade && enemies.some((e) => inAttackRange(state, player.seat, e.seat))) {
+      const spade = hand.find((c) => c.suit === '♠' && c.sub !== 'jiu' && keepValue(c) <= 5 && c.sub !== 'shan'
+        && !kill.cardIds.includes(c.id));
+      if (spade) {
         return { type: 'skill', skill: 'jiuchi', cardIds: [spade.id] };
       }
     }
@@ -537,10 +554,7 @@ function aiPlay(ctx, player) {
   }
 
   // 4. 杀（真杀 / 武圣 / 龙胆 / 丈八）
-  if (hasKillUnlimited || killsPlayed < 1) {
-    const kill = bestKillOption(ctx, player, enemies);
-    if (kill) return kill;
-  }
+  if (kill) return kill;
 
   // 5. 乐不思蜀（真牌 / 国色）：只打给还没贴乐的敌人
   const leTarget = bestEnemy(ctx, player, enemies.filter((e) => !e.judgement.some((c) => c.sub === 'lebusishu')));
@@ -571,6 +585,10 @@ function aiPlay(ctx, player) {
   const myShaCount = hand.filter((c) => c.sub === 'sha' || (isRed(c) && hasSkill(player, 'wusheng'))).length;
   if (juedou) {
     const t = bestEnemy(ctx, player);
+    // 目标手牌枯竭时决斗近似白嫖：对方还不起手（我有一张杀兜底或对方空手即可）
+    if (t && t.hand.length <= 1 && (myShaCount >= 1 || t.hand.length === 0)) {
+      if (useOk(ctx, player, juedou, [t.seat])) return cardAns(juedou, [t.seat]);
+    }
     if (t && (myShaCount >= 1 || t.hp <= 1) && (t.hp <= 2 || myShaCount >= 2 || hasSkill(player, 'wushuang'))) {
       if (useOk(ctx, player, juedou, [t.seat])) return cardAns(juedou, [t.seat]);
     }
@@ -625,7 +643,9 @@ function bestKillOption(ctx, player, enemies) {
   // 丈八蛇矛
   if (player.equips.weapon?.sub === 'zhangba' && player.hand.length >= 3) {
     const sorted = hand.slice().sort((a, b) => keepValue(a) - keepValue(b));
-    const t = bestEnemy(ctx, player, enemies.filter((e) => inAttackRange(ctx.state, player.seat, e.seat)));
+    const info = cardUseInfo(ctx, player, sorted[0], '杀');
+    if (!info.ok) return null;
+    const t = bestEnemy(ctx, player, enemies.filter((e) => info.targets.includes(e.seat)));
     if (t) {
       return { type: 'card', cardIds: sorted.slice(0, 2).map((c) => c.id), as: '杀', targets: [t.seat] };
     }

@@ -780,12 +780,25 @@ function aiPlayAnswer(state, seat) {
   return aiAnswer(ctx, state.players[seat], q);
 }
 
-test('AI优化：手里没有杀且敌人血量健康时不空手决斗', () => {
+test('AI优化：手里没有杀且敌人能还手时不空手决斗', () => {
   const s = skillGame('caocao', { identity: 'rebel' });
+  s.players[1].identity = 'lord';
+  s.players[1].hp = 4;
+  s.players[1].hand = [grab(s, 'sha'), grab(s, 'sha')]; // 有还手之力
   s.players[0].hand = [grab(s, 'juedou')];
   const ans = aiPlayAnswer(s, 0);
   const usesJuedou = ans.type === 'card' && ans.cardIds.some((id) => s.cardMap.get(id)?.sub === 'juedou');
   assert.equal(usesJuedou, false);
+});
+
+test('AI优化：决斗打空手敌人近似白嫖（没有杀也用）', () => {
+  const s = skillGame('caocao', { identity: 'rebel' });
+  s.players[1].identity = 'lord';
+  s.players[1].hand = []; // 空城：还不起手
+  s.players[0].hand = [grab(s, 'juedou')];
+  const ans = aiPlayAnswer(s, 0);
+  const usesJuedou = ans.type === 'card' && ans.cardIds.some((id) => s.cardMap.get(id)?.sub === 'juedou');
+  assert.equal(usesJuedou, true);
 });
 
 test('AI优化：有杀或对方残血时会用决斗', () => {

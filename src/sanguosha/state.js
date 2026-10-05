@@ -3,7 +3,11 @@
 import { buildDeck, shuffle } from './cards.js';
 import { findGeneral, GENERALS } from './generals.js';
 
-export const PLAYER_COUNT = 8;
+export const PLAYER_COUNT = 8; // 默认八人局（向后兼容；五人局用 createState({playerCount:5})）
+
+// 五人局身份配比（官方）：1 主公 1 忠臣 2 反贼 1 内奸
+const FIVE_IDENTITY_SET = ['lord', 'loyal', 'rebel', 'rebel', 'spy'];
+const EIGHT_IDENTITY_SET = ['lord', 'loyal', 'loyal', 'rebel', 'rebel', 'rebel', 'rebel', 'spy'];
 export const IDENTITY_NAMES = { lord: '主公', loyal: '忠臣', rebel: '反贼', spy: '内奸' };
 
 // AI 座位的占位称呼用天干，避免与武将名混淆（选将后显示与日志均使用武将名）
@@ -49,9 +53,9 @@ function emptyPlayer(seat, name, isHuman) {
   };
 }
 
-export function createState({ humanName = '你', seed } = {}) {
+export function createState({ humanName = '你', seed, playerCount = PLAYER_COUNT } = {}) {
   const players = [];
-  for (let i = 0; i < PLAYER_COUNT; i++) {
+  for (let i = 0; i < playerCount; i++) {
     players.push(emptyPlayer(i, i === 0 ? humanName : AI_NAMES[i - 1], i === 0));
   }
   const rng = seed != null ? createRng(seed) : Math.random;
@@ -88,9 +92,10 @@ export function aliveSeats(state) {
 
 // 从 seat（含）开始按座次遍历存活角色
 export function aliveFromSeat(state, seat) {
+  const n = state.players.length;
   const out = [];
-  for (let i = 0; i < PLAYER_COUNT; i++) {
-    const p = state.players[(seat + i) % PLAYER_COUNT];
+  for (let i = 0; i < n; i++) {
+    const p = state.players[(seat + i) % n];
     if (p.alive) out.push(p);
   }
   return out;
@@ -98,9 +103,10 @@ export function aliveFromSeat(state, seat) {
 
 // 从 seat 的下家（不含 seat）开始遍历
 export function othersFromSeat(state, seat) {
+  const n = state.players.length;
   const out = [];
-  for (let i = 1; i < PLAYER_COUNT; i++) {
-    const p = state.players[(seat + i) % PLAYER_COUNT];
+  for (let i = 1; i < n; i++) {
+    const p = state.players[(seat + i) % n];
     if (p.alive) out.push(p);
   }
   return out;
@@ -212,10 +218,9 @@ export function handCount(player) {
 
 // ---------- 身份与武将 ----------
 
-const EIGHT_IDENTITY_SET = ['lord', 'loyal', 'loyal', 'rebel', 'rebel', 'rebel', 'rebel', 'spy'];
-
 export function assignIdentities(state, rng = state.rng) {
-  const bag = shuffle(EIGHT_IDENTITY_SET, rng);
+  const set = state.players.length === 5 ? FIVE_IDENTITY_SET : EIGHT_IDENTITY_SET;
+  const bag = shuffle(set, rng);
   state.players.forEach((p, i) => {
     p.identity = bag[i];
   });
@@ -230,7 +235,7 @@ export function generalOffers(state, rng = state.rng) {
   const lord = lordPlayer(state);
   const offers = new Map();
   offers.set(lord.seat, pool.splice(0, 5));
-  for (const p of aliveFromSeat(state, (lord.seat + 1) % PLAYER_COUNT)) {
+  for (const p of aliveFromSeat(state, (lord.seat + 1) % state.players.length)) {
     if (p.seat === lord.seat) continue;
     offers.set(p.seat, pool.splice(0, 3));
   }

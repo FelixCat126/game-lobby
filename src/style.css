@@ -5864,3 +5864,11 @@ button.die.held:active {
  .sg-main { min-height:464px; grid-template-rows:minmax(362px,1fr) 96px; }
  .sg-table { grid-template-rows:repeat(3,minmax(114px,1fr)); }
 }
+
+/* ===== 开局设置：人数模式选择 ===== */
+.sg-setup-modes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-bottom: 10px;
+}

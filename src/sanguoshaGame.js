@@ -49,6 +49,8 @@ const FACTION_COLOR = { 蜀: '#ff7a6b', 魏: '#5db3ff', 吴: '#3fe0bd', 群: '#b
 const IDENTITY_COLOR = { lord: '#ffb347', loyal: '#3fe0bd', rebel: '#ff7a6b', spy: '#b79bff' };
 
 const SEAT_AREAS = ['me', 's1', 's2', 's3', 's4', 's5', 's6', 's7'];
+// 五人局座位映射：我底中，其余顺时针 右下→右上→左上→左中
+const SEAT_AREAS_5 = ['me', 's6', 's5', 's3', 's2'];
 
 export function createSanguoshaGame(root, options = {}) {
   root.innerHTML = `
@@ -93,6 +95,10 @@ export function createSanguoshaGame(root, options = {}) {
   root.querySelectorAll('[data-ref]').forEach((el) => { refs[el.dataset.ref] = el; });
   const seatSlots = {};
   root.querySelectorAll('.sg-seat-slot').forEach((el) => { seatSlots[el.dataset.area] = el; });
+  // 五人局/八人局：座位→槽位映射 + 未用槽位隐藏
+  let gameMode = 8;
+  const seatAreas = () => (state && state.players.length === 5 ? SEAT_AREAS_5 : SEAT_AREAS);
+  const seatSlotOf = (seat) => seatSlots[seatAreas()[seat]];
 
   // ----- 运行时状态 -----
   let destroyed = false;
@@ -361,9 +367,13 @@ export function createSanguoshaGame(root, options = {}) {
     refs.roundStat.textContent = `第 ${state.turnCount} 回合 · ${state.turnSeat != null ? `行动：${esc(playerName(state.players[state.turnSeat]))}` : ''}`;
     refs.pileStat.textContent = `牌堆 ${state.drawPile.length} · 弃牌 ${state.discardPile.length}`;
 
-    // 座位
+    // 座位（五人局隐藏未用槽位）
+    const usedAreas = new Set(seatAreas().slice(0, state.players.length));
+    for (const [area, slot] of Object.entries(seatSlots)) {
+      slot.style.display = usedAreas.has(area) ? '' : 'none';
+    }
     for (const p of state.players) {
-      seatSlots[SEAT_AREAS[p.seat]].innerHTML = seatHtml(p, SEAT_AREAS[p.seat]);
+      seatSlotOf(p.seat).innerHTML = seatHtml(p, seatAreas()[p.seat]);
     }
 
     // 中央
@@ -420,16 +430,27 @@ export function createSanguoshaGame(root, options = {}) {
 
   function renderSetupOverlay(q) {
     if (sel.setupIdentity == null) sel.setupIdentity = 'random';
+    const modes = [
+      [8, '八人局', '1 主公 · 2 忠臣 · 4 反贼 · 1 内奸'],
+      [5, '五人局', '1 主公 · 1 忠臣 · 2 反贼 · 1 内奸']
+    ];
     const options = [
       ['random', '随机分配', '身份随机发放（经典玩法）'],
       ['lord', '主公', '明置身份，体力上限 +1，先手行动'],
       ['loyal', '忠臣', '辅佐主公，阵亡时亮明身份'],
-      ['rebel', '反贼', '四人同阵营，合力击杀主公'],
+      ['rebel', '反贼', '合力击杀主公'],
       ['spy', '内奸', '先除反贼，最后与主公单挑']
     ];
     refs.overlay.innerHTML = `
       <div class="sg-over sg-setup">
         <div class="sg-over-title">开局设置</div>
+        <div class="sg-setup-modes">
+          ${modes.map(([value, label, desc]) => `
+            <button class="sg-gen-card sg-setup-card ${gameMode === value ? 'sg-active' : ''}" data-mode="${value}">
+              <span class="sg-setup-label">${esc(label)}</span>
+              <span class="sg-gen-meta">${esc(desc)}</span>
+            </button>`).join('')}
+        </div>
         <p class="sg-muted">选择你的身份（其余身份由 AI 分配，全场配比不变）</p>
         <div class="sg-setup-list">
           ${options.map(([value, label, desc]) => `
@@ -860,6 +881,13 @@ export function createSanguoshaGame(root, options = {}) {
       scheduleRender();
       return;
     }
+    // 人数模式切换（开局设置浮层）：中止当前引擎，按新模式重开
+    const modeBtn = e.target.closest('[data-mode]');
+    if (modeBtn) {
+      const m = Number(modeBtn.dataset.mode);
+      if (m !== gameMode && (m === 5 || m === 8)) startGame(m);
+      return;
+    }
     // 反间抽牌（覆盖层里的牌背）
     const fjBtn = e.target.closest('.sg-fj-back[data-card]');
     if (fjBtn) { answerHuman([fjBtn.dataset.card]); return; }
@@ -957,7 +985,7 @@ export function createSanguoshaGame(root, options = {}) {
   };
 
   function seatCenter(seat) {
-    const slot = seatSlots[SEAT_AREAS[seat]];
+    const slot = seatSlotOf(seat);
     if (!slot) return null;
     const r = slot.getBoundingClientRect();
     const tableR = slot.closest('.sg-table')?.getBoundingClientRect() || r;
@@ -966,7 +994,7 @@ export function createSanguoshaGame(root, options = {}) {
 
   // 座位顶缘中心（桌面坐标系）：气泡/判定牌的锚点
   function seatTopCenter(seat) {
-    const slot = seatSlots[SEAT_AREAS[seat]];
+    const slot = seatSlotOf(seat);
     if (!slot) return null;
     const r = slot.getBoundingClientRect();
     const tableR = slot.closest('.sg-table')?.getBoundingClientRect() || r;
@@ -975,7 +1003,7 @@ export function createSanguoshaGame(root, options = {}) {
 
   // 动效挂点：持久的 .sg-table 层（座位 innerHTML 每次渲染都会重写，气泡不能挂在座位里）
   function fxLayer(seat) {
-    return seatSlots[SEAT_AREAS[seat]]?.closest('.sg-table') || null;
+    return seatSlotOf(seat)?.closest('.sg-table') || null;
   }
 
   function actionBubble(seat, text, color, extraClass = '') {
@@ -997,7 +1025,7 @@ export function createSanguoshaGame(root, options = {}) {
     const from = seatCenter(fromSeat);
     const to = toSeat != null ? seatCenter(toSeat) : null;
     if (!from || !to) return;
-    const table = seatSlots[SEAT_AREAS[fromSeat]].closest('.sg-table');
+    const table = seatSlotOf(fromSeat).closest('.sg-table');
     if (!table) return;
     const dx = to.x - from.x;
     const dy = to.y - from.y;
@@ -1027,7 +1055,7 @@ export function createSanguoshaGame(root, options = {}) {
   }
 
   function actionHpPulse(seat, delta) {
-    const slot = seatSlots[SEAT_AREAS[seat]];
+    const slot = seatSlotOf(seat);
     if (!slot) return;
     slot.classList.remove('sg-fx-hp-dmg', 'sg-fx-hp-heal');
     void slot.offsetWidth; // 强制重排触发动画
@@ -1037,7 +1065,7 @@ export function createSanguoshaGame(root, options = {}) {
 
   // 座位附加一个临时动效 class（红闪/绿闪/濒死脉冲等）
   function seatFx(seat, cls, ms = 800) {
-    const slot = seatSlots[SEAT_AREAS[seat]];
+    const slot = seatSlotOf(seat);
     if (!slot) return;
     slot.classList.remove(cls);
     void slot.offsetWidth;
@@ -1172,14 +1200,15 @@ export function createSanguoshaGame(root, options = {}) {
     } catch (e) { console.warn('三国杀动作展示失败',e); }
   }
 
-  function startGame() {
+  function startGame(mode) {
     if (destroyed) return;
+    if (mode != null) gameMode = mode; // 五/八人局切换（重开保持当前模式）
     if (state) state.aborted = true;
     if(pending){pending.resolve(null);pending=null;}
     timeline.reset();clearAnimationTimers();inspectSeat=null;followLog=true;resetSel();refs.inspector.hidden=true;
     root.querySelectorAll('[class*="sg-fx-"]').forEach(el=>{if(el.closest('.sg-seat-slot'))return;el.remove();});
     refs.stage.innerHTML='<span class="sg-stage-empty">出牌 · 响应 · 判定</span>';refs.centerPlay.textContent='';
-    state = options.createInitialState ? options.createInitialState() : createState({ seed: (Date.now() % 100000) + Math.floor(Math.random() * 1000) });
+    state = options.createInitialState ? options.createInitialState() : createState({ seed: (Date.now() % 100000) + Math.floor(Math.random() * 1000), playerCount: gameMode });
     const thisGame=state;
     const scopedIo={...io,isAborted:()=>destroyed||thisGame!==state||thisGame.aborted};
     for(const key of ['log','onState','onAction','wait'])scopedIo[key]=(...args)=>thisGame===state&&!destroyed?io[key](...args):Promise.resolve(null);

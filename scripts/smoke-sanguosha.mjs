@@ -1,15 +1,17 @@
 // 百局自跑冒烟：全 AI 身份局，检测异常/超时/胜负分布
+// 用法：node scripts/smoke-sanguosha.mjs [局数] [人数=8|5]
 import { createState } from '../src/sanguosha/state.js';
 import { runGame } from '../src/sanguosha/actions.js';
 
 const N = Number(process.argv[2] || 100);
+const PLAYER_COUNT = Number(process.argv[3] || 8);
 const winners = { lord: 0, rebel: 0, spy: 0, timeout: 0, unknown: 0 };
 const errors = [];
 let totalTurns = 0;
 let totalLogs = 0;
 
 for (let i = 0; i < N; i++) {
-  const s = createState({ seed: 1000 + i });
+  const s = createState({ seed: 1000 + i, playerCount: PLAYER_COUNT });
   s.players.forEach((p) => { p.isHuman = false; }); // 全 AI：不触发人类选将/明置
   let logCount = 0;
   let askedHuman = false;

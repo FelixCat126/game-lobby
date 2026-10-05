@@ -17,7 +17,7 @@ import { createPegSolitaireGame } from './pegSolitaireGame.js';
 import { createPuzzle15Game } from './puzzle15Game.js';
 import { createReactionGame } from './reactionGame.js';
 import { createReversiGame } from './reversiGame.js';
-import { createSanguoshaGame } from './sanguoshaGame.js?v=20261004-stage-piles-v10';
+import { createSanguoshaGame } from './sanguoshaGame.js?v=20261005-experience-v11';
 import { createSimonGame } from './simonGame.js';
 import { createSnakeGame } from './snakeGame.js';
 import { createSnakesLaddersGame } from './snakesLaddersGame.js';

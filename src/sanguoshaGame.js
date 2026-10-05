@@ -2,12 +2,12 @@
 // 引擎通过 io.askHuman(question) 向人类提问，UI 渲染题板并把点击结果 resolve 回去。
 
 import { publicPiles, createActionTimeline, actionDuration } from './sanguosha/presentation.js';
-import { createState } from './sanguosha/state.js';
+import { createState, distanceTo, hasSkill } from './sanguosha/state.js';
 import { runGame } from './sanguosha/actions.js';
 import { cardLabel, CARD_NAMES } from './sanguosha/cards.js';
 import { GENERALS, SKILL_INFO, findGeneral } from './sanguosha/generals.js';
 import { generalPortraitSvg, cardIconSvg, cardStyleType } from './sanguosha/art.js';
-import { OFFICIAL_ART } from './sanguosha/artwork-assets.js?v=20261004-stage-piles-v10';
+import { OFFICIAL_ART } from './sanguosha/artwork-assets.js?v=20261005-experience-v11';
 
 // ---------- 自定义美术探测（artwork/ 目录有同名图则替换默认素材） ----------
 
@@ -75,15 +75,17 @@ export function createSanguoshaGame(root, options = {}) {
           </div>
         </div>
         <div class="sg-side">
-          <div class="sg-log" data-ref="log"></div>
+          <div class="sg-log" data-ref="log" tabindex="0" aria-label="对局记录"></div><button class="sg-log-latest ghost-button" data-ref="logLatest" data-log-latest hidden>回到最新 ↓</button>
         </div>
       </div>
       <div class="sg-bottom">
-        <div class="sg-prompt" data-ref="prompt"></div>
+        <div class="sg-prompt" data-ref="prompt" aria-live="polite"></div>
+        <div class="sg-guidance" data-ref="guidance"></div>
         <div class="sg-skillbar" data-ref="skillbar"></div>
         <div class="sg-hand" data-ref="hand"></div>
       </div>
       <div class="sg-overlay" data-ref="overlay"></div>
+      <div class="sg-inspector" data-ref="inspector" hidden></div>
     </div>
   `;
 
@@ -99,10 +101,15 @@ export function createSanguoshaGame(root, options = {}) {
   let renderQueued = false;
   const sel = { cards: [], targets: [], skill: null, respondOpt: null };
   let logLines = [];
+  let inspectSeat = null;
+  let followLog = true;
+  let endConfirmation = false;
 
   // ----- io 桥 -----
 
   let pace = 1;
+  try { const saved=Number(localStorage.getItem('sanguosha:pace')); if([0.55,1,1.6].includes(saved))pace=saved; } catch {}
+  refs.pace.value=String(pace);
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   let animationTimers = new Map();
   function later(fn, ms) {
@@ -115,7 +122,8 @@ export function createSanguoshaGame(root, options = {}) {
   }
   function clearAnimationTimers(){for(const cancel of animationTimers.values())cancel();animationTimers.clear();}
   const timeline=createActionTimeline({present:handleAction,wait:action=>wait(actionDuration(action,pace,reducedMotion)),onIdle:scheduleRender});
-  refs.pace.addEventListener('change',()=>{pace=Number(refs.pace.value)||1;});
+  refs.pace.addEventListener('change',()=>{pace=Number(refs.pace.value)||1;try{localStorage.setItem('sanguosha:pace',String(pace));}catch{}});
+  refs.log.addEventListener('scroll',()=>{followLog=refs.log.scrollHeight-refs.log.scrollTop-refs.log.clientHeight<24;refs.logLatest.hidden=followLog;});
 
   const io = {
     log(text, kind) {
@@ -152,6 +160,7 @@ export function createSanguoshaGame(root, options = {}) {
   };
 
   function resetSel() {
+    endConfirmation=false;
     sel.cards = [];
     sel.targets = [];
     sel.skill = null;
@@ -228,13 +237,14 @@ export function createSanguoshaGame(root, options = {}) {
     if (!p.alive) classes.push('sg-dead');
     const faction = findGeneral(p.general)?.faction || '';
     return `
-      <div class="${classes.join(' ')}" data-seat="${p.seat}" style="--faction-ring: var(--sg-${faction || '群'});">
+      <div class="${classes.join(' ')}" data-seat="${p.seat}" ${targetable?`role="button" tabindex="0" aria-label="选择目标 ${esc(p.generalName||p.name)}" aria-pressed="${targeted}"`: ''} style="--faction-ring: var(--sg-${faction || '群'});">
         <div class="sg-seat-portrait">${p.general ? generalArtHtml(p.general) : `<div class="sg-portrait-empty">?</div>`}</div>
         <div class="sg-seat-body">
           <div class="sg-seat-head">
             ${p.identity === 'lord' ? '<span class="sg-lord-crown">👑</span>' : ''}
             <span class="sg-seat-name">${esc(p.generalName || p.name)}</span>
             ${identityBadge(p)}
+            ${p.general?`<button class="sg-inspect-btn" data-inspect="${p.seat}" aria-label="查看${esc(p.generalName)}的技能与牌区">ⓘ</button>`:''}
           </div>
           <div class="sg-seat-sub">${p.isHuman ? '<span class="sg-me-tag">你</span> · ' : ''}${hpHtml(p)}</div>
           <div class="sg-seat-meta">
@@ -250,10 +260,10 @@ export function createSanguoshaGame(root, options = {}) {
   }
 
   function pileHtml(p) {
-    return publicPiles(p).map(pile=>`<div class="sg-pile" data-pile="${pile.key}" aria-label="${esc(pile.label)} ${pile.count} 张">
+    return publicPiles(p).map(pile=>`<button class="sg-pile" data-inspect="${p.seat}" data-pile="${pile.key}" aria-label="查看${esc(p.generalName)}的${esc(pile.label)} ${pile.count} 张">
       <span class="sg-pile-count">${pile.label}<b>${pile.count}</b></span>
       <span class="sg-pile-ranks">${pile.cards.map(c=>`<span class="${['♥','♦'].includes(c.suit)?'sg-pile-red':''}" title="${esc(cardLabel(c))}">${esc(c.suit)}${esc(rankText(c))}</span>`).join('')}${pile.active?esc(findGeneral(pile.active)?.name||''):''}</span>
-    </div>`).join('');
+    </button>`).join('');
   }
 
   function isSeatTargetable(p) {
@@ -315,17 +325,21 @@ export function createSanguoshaGame(root, options = {}) {
 
   function handCardHtml(card) {
     const q = pending?.question;
-    const selectable = q && (q.kind === 'play' || q.kind === 'cards' || q.kind === 'guicai' || q.kind === 'wuxie' || (q.kind === 'respond' && sel.respondOpt?.special === 'zhangba'));
+    const response=(q?.kind==='respond'||q?.kind==='wuxie')?(q.options||[]).find(o=>o.cardIds?.length===1&&o.cardIds[0]===card.id&&!o.special):null;
+    const judgeAllowed=q?.kind==='guicai'&&q.hand.some(c=>c.id===card.id);
+    const selectable = q && (q.kind === 'play' || q.kind === 'cards' || judgeAllowed || response || (q.kind === 'respond' && sel.respondOpt?.special === 'zhangba'));
+    const unavailable=q?.kind==='play'&&!sel.skill&&q.hints.find(h=>h.cardId===card.id)?.ok===false;
     const picked = sel.cards.includes(card.id);
     const classes = ['sg-handcard'];
     if (picked) classes.push('sg-picked');
     if (selectable) classes.push('sg-selectable');
+    if(unavailable)classes.push('sg-unavailable');
     let badge = '';
     if (q?.kind === 'play') {
       const hint = q.hints.find((h) => h.cardId === card.id);
       if (hint && !hint.ok) badge = `<span class="sg-hint-bad">${esc(hint.reason || '不可用')}</span>`;
     }
-    return `<div class="${classes.join(' ')}" data-card="${card.id}">
+    return `<div class="${classes.join(' ')}" data-card="${card.id}" role="button" tabindex="${selectable?0:-1}" aria-label="${esc(cardLabel(card))}" aria-pressed="${picked}" aria-disabled="${!selectable}">
       <span class="sg-cardface ${cardFaceClass(card)}">${cardFaceInner(card)}</span>
       ${badge}
     </div>`;
@@ -360,15 +374,23 @@ export function createSanguoshaGame(root, options = {}) {
     const lastUse = [...state.log].reverse().find((l) => l.kind === 'use' || l.kind === 'damage');
     if(!refs.stage.querySelector('.sg-stage-card'))refs.centerPlay.textContent = lastUse ? lastUse.text : '';
     refs.stage.classList.toggle('sg-stage-busy',timeline.busy);
+    const kind=pending?.question.kind;
+    refs.centerHint.textContent=timeline.busy?'正在结算':kind==='respond'||kind==='wuxie'?'等待你响应':kind==='target'||kind==='targets'?'等待你选择目标':kind==='play'?'你的出牌阶段':pending?'等待你操作':'';
+    refs.centerHint.classList.toggle('sg-awaiting',!!pending);
+    const phaseHint=timeline.busy?'结算中':kind==='respond'||kind==='wuxie'?'待响应':kind==='target'||kind==='targets'?'待选目标':kind==='play'?'出牌阶段':pending?'待操作':'';
+    if(phaseHint)refs.centerPhase.textContent+=' · '+phaseHint;
 
     // 手牌
     renderHand();
 
     // 日志
+    const oldLogTop=refs.log.scrollTop;
+    refs.logLatest.hidden=followLog;
     refs.log.innerHTML = logLines.slice(-60).map((l) => `<div class="sg-logline sg-log-${esc(l.kind || 'info')}">${esc(l.text)}</div>`).join('');
-    refs.log.scrollTop = refs.log.scrollHeight;
+    refs.log.scrollTop = followLog ? refs.log.scrollHeight : oldLogTop;
 
     renderPrompt();
+    renderInspector();
 
     // 结束覆盖层
     if (state.phase === 'gameOver' && !timeline.busy) {
@@ -442,7 +464,9 @@ export function createSanguoshaGame(root, options = {}) {
       refs.hand.innerHTML = '<div class="sg-hand-empty">（没有手牌）</div>';
       return;
     }
+    const handScroll=refs.hand.scrollLeft;
     refs.hand.innerHTML = me.hand.map((c) => handCardHtml(c)).join('');
+    refs.hand.scrollLeft=handScroll;
   }
 
   function renderPrompt() {
@@ -450,12 +474,56 @@ export function createSanguoshaGame(root, options = {}) {
     const prompt = refs.prompt;
     const skillbar = refs.skillbar;
     if (!q) {
-      prompt.textContent = state?.phase === 'gameOver' ? '本局已结束' : '等待场上行动…';
+      prompt.textContent = state?.phase === 'gameOver' ? '本局已结束' : timeline.busy?'正在结算场上行动…':`${state.turnSeat!=null?playerName(state.players[state.turnSeat]):'其他角色'}正在行动…`;
+      refs.guidance.textContent='';
       skillbar.innerHTML = '';
       return;
     }
     prompt.innerHTML = `<span class="sg-prompt-text">${esc(q.prompt || '')}</span>${renderPromptExtras(q)}`;
     skillbar.innerHTML = renderSkillbar(q);
+    renderGuidance(q);
+  }
+
+  function renderGuidance(q) {
+    let text='';
+    if(q.kind==='play'){
+      const {def,info,first,hint}=playContext();
+      const label=sel.skill?(def?.label||SKILL_INFO[sel.skill]?.name||sel.skill):first?(first.horseName||first.name):'';
+      const names=sel.targets.map(seat=>state.players[seat]?.generalName||playerName(state.players[seat]));
+      if(endConfirmation)text='仍有选择未出示。确认结束后将放弃当前选择。';
+      else if(label){
+        if(!sel.skill&&!hint?.ok)text=`【${label}】${hint?.reason||'当前无法使用'}`;
+        else if(hint?.victims)text=sel.targets.length===0?`【${label}】先选择持有武器的角色，再选择其杀的目标`:sel.targets.length===1?`持械者：${names[0]} · 再选择杀的目标`:`持械者：${names[0]} → 杀的目标：${names[1]} · 点击出牌`;
+        else {
+          const min=sel.skill?(info?.min||0):(hint?.min||0), max=sel.skill?(info?.max||0):(hint?.max||0);
+          text=`【${label}】`;
+          if(sel.skill&&info?.cards&&sel.cards.length<(typeof info.cards==='number'?info.cards:1))text+=`请选择${info.cards==='any'?'至少一':info.cards}张手牌 · `;
+          if(max&&sel.targets.length<min)text+=`请选择${min===max?min:`${min}–${max}`}名目标（发光的武将）`;
+          else if(max)text+=`目标：${names.join('、')||'未选择'} · ${canConfirmPlay()?'可以确认，可再次点击取消目标':'继续选择'}`;
+          else text+=canConfirmPlay()?'可以确认出示':'继续选择';
+        }
+      }else text='先选择手牌或技能，再选择发光的目标。';
+    }else if(q.kind==='respond'||q.kind==='wuxie')text=sel.respondOpt?.special==='zhangba'?`请选择两张手牌：${sel.cards.length}/2`:'点击下方可用手牌或响应按钮即可打出。';
+    else if(q.kind==='cards')text=`请选择 ${q.count??1} 张牌，选完后点击确定。`;
+    else if(q.kind==='targets')text='点击发光的武将选择目标，再点击确定。';
+    refs.guidance.textContent=text;
+    refs.guidance.classList.toggle('sg-guidance-alert',endConfirmation||!!(q.kind==='play'&&sel.cards.length&&!sel.skill&&!playContext().hint?.ok));
+  }
+
+  function renderInspector(){
+    refs.inspector.hidden=inspectSeat==null;
+    if(inspectSeat==null)return;
+    const p=state.players[inspectSeat];if(!p)return;
+    const g=findGeneral(p.general), piles=publicPiles(p), equips=Object.values(p.equips).filter(Boolean);
+    const skills=(g?.skills||[]).concat(p.awakenedSkills||[],p.huashenActive?.skillId?[p.huashenActive.skillId]:[],p.turnFlags.fuhun?['wusheng','paoxiao']:[]).filter((id,i,a)=>a.indexOf(id)===i);
+    refs.inspector.innerHTML=`<section class="sg-inspect-panel" role="dialog" aria-label="${esc(p.generalName)}的技能与牌区">
+      <div class="sg-inspect-heading"><strong>${esc(p.generalName)} · 技能与牌区</strong><button class="ghost-button" data-inspect-close aria-label="关闭牌区详情">关闭</button></div>
+      <p class="sg-inspect-summary">体力 ${p.hp}/${p.maxHp} · 手牌 ${p.hand.length} 张${p.seat!==0&&p.alive&&state.players[0].alive?` · 你到其距离 ${distanceTo(state,0,p.seat)}`:''}${p.chained?' · 横置':''}${p.faceDown?' · 翻面':''}</p>
+      <div class="sg-inspect-skills">${skills.map(id=>`<p><b>${esc(SKILL_INFO[id]?.name||id)}</b> ${esc(SKILL_INFO[id]?.desc||'')}${hasSkill(p,id)?'':'（技能已失去）'}</p>`).join('')}</div>
+      ${equips.length?`<h4>装备区</h4><div class="sg-inspect-cards">${equips.map(c=>cardMiniHtml(c)).join('')}</div>`:''}
+      ${p.judgement.length?`<h4>判定区</h4><div class="sg-inspect-cards">${p.judgement.map(c=>cardMiniHtml(c)).join('')}</div>`:''}
+      ${piles.map(pile=>`<h4>${esc(pile.label)} · ${pile.count} 张${pile.active?` · 当前${esc(findGeneral(pile.active)?.name||'')}`:''}</h4><div class="sg-inspect-cards">${pile.cards.length?pile.cards.map(c=>cardMiniHtml(c)).join(''):`<span class="sg-muted">${pile.count?'候选武将未公开':'尚未积累'}</span>`}</div>`).join('')}
+    </section>`;
   }
 
   function renderPromptExtras(q) {
@@ -492,7 +560,7 @@ export function createSanguoshaGame(root, options = {}) {
       if (sel.cards.length || sel.targets.length || sel.skill) {
         buttons.push('<button class="ghost-button" data-act="cancel">取消选择</button>');
       }
-      buttons.push('<button class="ghost-button" data-act="end">结束出牌</button>');
+      buttons.push(endConfirmation?'<button class="ghost-button sg-end-confirm" data-act="end-confirm">确认结束出牌</button><button class="ghost-button" data-act="end-cancel">继续选择</button>':'<button class="ghost-button" data-act="end">结束出牌</button>');
       for (const s of q.skills || []) {
         const active = sel.skill === s.skill;
         buttons.push(`<button class="ghost-button sg-skill-btn ${active ? 'sg-active' : ''}" data-skill="${esc(s.skill)}">${esc(s.label)}</button>`);
@@ -509,7 +577,7 @@ export function createSanguoshaGame(root, options = {}) {
         const minis = o.special ? '' : cards.map((c) => cardMiniHtml(c)).join('');
         return `<button class="sg-opt-chip" data-opt="${i}">${minis}<span class="sg-opt-label">${esc(label)}${cardTxt ? `<small>${esc(cardTxt)}</small>` : ''}</span></button>`;
       }).join('');
-      const decline = q.optional === false ? '' : '<button class="ghost-button" data-act="decline">放弃</button>';
+      const decline = q.optional === false ? '' : `<button class="ghost-button" data-act="decline">${q.kind==='wuxie'?'不使用无懈':'不响应'}</button>`;
       const cancelZb = sel.respondOpt?.special === 'zhangba' ? '<button class="ghost-button" data-act="cancel-zb">重选</button>' : '';
       const confirmZb = sel.respondOpt?.special === 'zhangba' && sel.cards.length === 2 ? '<button class="sg-primary-btn" data-act="confirm-zb">打出</button>' : '';
       return `${chips}${decline}${cancelZb}${confirmZb}`;
@@ -543,7 +611,7 @@ export function createSanguoshaGame(root, options = {}) {
     const me = state.players[0];
     if (sel.skill) {
       const def = (q.skills || []).find((s) => s.skill === sel.skill);
-      const info = q.skillInfo[sel.skill] || {};
+      const info = q.skillInfo?.[sel.skill] || {};
       return { q, me, def, info };
     }
     const first = sel.cards.length ? state.cardMap.get(sel.cards[0]) : null;
@@ -595,17 +663,15 @@ export function createSanguoshaGame(root, options = {}) {
       if (!sel.allowedTargets.includes(seat)) return;
       if (sel.currentHint?.victims) {
         // 借刀两段目标
-        if (sel.targets.length === 0) {
-          sel.targets = [seat];
-          sel.allowedTargets = sel.currentHint.victims[seat] || [];
-        } else if (sel.targets.length === 1) {
-          sel.targets = [sel.targets[0], seat];
-        }
+        if(sel.targets[0]===seat){sel.targets=[];sel.allowedTargets=sel.currentHint.targets.slice();}
+        else if(!sel.targets.length){sel.targets=[seat];sel.allowedTargets=[seat,...(sel.currentHint.victims[seat]||[])];}
+        else if(sel.targets[1]===seat)sel.targets=[sel.targets[0]];
+        else sel.targets=[sel.targets[0],seat];
       } else {
         const max = sel.currentHint?.max || 1;
         if (sel.targets.includes(seat)) sel.targets = sel.targets.filter((t) => t !== seat);
         else if (sel.targets.length < max) sel.targets.push(seat);
-        if (sel.targets.length >= max && max > 1) { confirmPlay(); return; }
+        // 多目标先完整预览，再由出牌按钮确认。
       }
       scheduleRender();
       return;
@@ -618,10 +684,7 @@ export function createSanguoshaGame(root, options = {}) {
       if (!q.candidates.includes(seat)) return;
       if (sel.targets.includes(seat)) sel.targets = sel.targets.filter((t) => t !== seat);
       else if (sel.targets.length < (q.max || 1)) sel.targets.push(seat);
-      if (sel.targets.length >= (q.max || 1)) {
-        answerHuman(sel.targets.slice());
-        return;
-      }
+      // 保留选择，允许取消或更换目标后再确认。
       scheduleRender();
     }
   }
@@ -633,12 +696,13 @@ export function createSanguoshaGame(root, options = {}) {
     const q = pending.question;
     const card = state.cardMap.get(cardId);
     if (q.kind === 'guicai') {
+      if(!q.hand.some(c=>c.id===cardId))return;
       answerHuman({ cardId });
       return;
     }
-    if (q.kind === 'wuxie') {
-      // 点无懈可击牌 → 打出该张；再点同一张或“放弃”按钮取消
-      answerHuman({ cardIds: [cardId], as: '无懈可击' });
+    if(q.kind==='wuxie'||(q.kind==='respond'&&!sel.respondOpt?.special)){
+      const opt=(q.options||[]).find(o=>!o.special&&o.cardIds?.length===1&&o.cardIds[0]===cardId);
+      if(opt)answerHuman({cardIds:opt.cardIds.slice(),as:opt.as,via:opt.via});
       return;
     }
     if (q.kind === 'respond' && sel.respondOpt?.special === 'zhangba') {
@@ -663,7 +727,7 @@ export function createSanguoshaGame(root, options = {}) {
     if (sel.skill) {
       const { def } = playContext();
       if (def?.mode === 'convert' && def.filter && !def.filter(card)) return;
-      const info = q.skillInfo[sel.skill] || {};
+      const info = q.skillInfo?.[sel.skill] || {};
       if (info.cards === 0) return; // 该技能不需要选牌（如反间）
       const maxCards = info.cards === 2 ? 2 : (info.cards === 'any' ? 99 : info.cards || 1);
       if (sel.cards.includes(cardId)) sel.cards = sel.cards.filter((c) => c !== cardId);
@@ -679,7 +743,7 @@ export function createSanguoshaGame(root, options = {}) {
       sel.cards = [cardId];
       sel.targets = [];
       sel.currentHint = hint;
-      sel.needTargets = (hint.max || 0) > 0;
+      sel.needTargets = hint.ok && (hint.max || 0) > 0;
       sel.allowedTargets = hint.targets.slice();
     }
     scheduleRender();
@@ -705,7 +769,7 @@ export function createSanguoshaGame(root, options = {}) {
     const btn = e.target.closest('[data-skill]');
     if (!btn || !pending) return;
     const skill = btn.dataset.skill;
-    if (sel.skill === skill) { sel.skill = null; sel.needTargets = false; sel.allowedTargets = []; sel.currentHint = null; }
+    if (sel.skill === skill) resetSel();
     else {
       sel.skill = skill;
       sel.cards = [];
@@ -736,7 +800,9 @@ export function createSanguoshaGame(root, options = {}) {
       case 'redeal': answerHuman({ redeal: true }); return;
       case 'confirm': confirmPlay(); return;
       case 'cancel': resetSel(); scheduleRender(); return;
-      case 'end': answerHuman({ type: 'end' }); return;
+      case 'end': if(sel.cards.length||sel.targets.length||sel.skill){endConfirmation=true;scheduleRender();}else answerHuman({type:'end'});return;
+      case 'end-confirm': answerHuman({type:'end'});return;
+      case 'end-cancel': endConfirmation=false;scheduleRender();return;
       case 'decline': answerHuman(null); return;
       case 'cancel-zb': sel.respondOpt = null; sel.cards = []; scheduleRender(); return;
       case 'confirm-zb': answerHuman({ special: 'zhangba', cardIds: sel.cards.slice(), via: '丈八蛇矛', as: '杀' }); return;
@@ -978,10 +1044,11 @@ export function createSanguoshaGame(root, options = {}) {
     const title=`${sourceName} · ${verb}【${action.cardName||''}】${targets.length?' → '+targets.join('、'):''}`;
     const cards=action.cards?.length?action.cards:[{name:action.cardName,sub:action.cardSub,type:'basic',suit:'',rank:'',virtual:true}];
     refs.stage.querySelector('.sg-stage-empty')?.remove();
+    refs.stage.querySelectorAll('.sg-stage-current').forEach(el=>el.classList.remove('sg-stage-current'));
     const group=action.presentationId;
     if(group)refs.stage.querySelectorAll('.sg-stage-card').forEach(el=>{if(el.dataset.group===group)el.remove();});
     for(const card of cards){
-      const el=document.createElement('figure');el.className='sg-stage-card';el.dataset.event=String(++stageSeq);if(group)el.dataset.group=group;
+      const el=document.createElement('figure');el.className='sg-stage-card sg-stage-current';el.dataset.event=String(++stageSeq);if(group)el.dataset.group=group;
       el.setAttribute('aria-label',`${title} ${cardLabel(card)}`);
       el.innerHTML=`<span class="sg-cardface ${cardFaceClass(card)}">${cardFaceInner(card)}</span><figcaption>${esc(sourceName)} · ${verb}</figcaption>`;
       if(action.type==='judge')el.classList.add(action.ok===true?'sg-stage-ok':action.ok===false?'sg-stage-no':'sg-stage-judging');
@@ -1099,7 +1166,7 @@ export function createSanguoshaGame(root, options = {}) {
     if (destroyed) return;
     if (state) state.aborted = true;
     if(pending){pending.resolve(null);pending=null;}
-    timeline.reset();clearAnimationTimers();
+    timeline.reset();clearAnimationTimers();inspectSeat=null;followLog=true;resetSel();refs.inspector.hidden=true;
     root.querySelectorAll('[class*="sg-fx-"]').forEach(el=>{if(el.closest('.sg-seat-slot'))return;el.remove();});
     refs.stage.innerHTML='<span class="sg-stage-empty">出牌 · 响应 · 判定</span>';refs.centerPlay.textContent='';
     state = options.createInitialState ? options.createInitialState() : createState({ seed: (Date.now() % 100000) + Math.floor(Math.random() * 1000) });
@@ -1128,6 +1195,11 @@ export function createSanguoshaGame(root, options = {}) {
 
   const onRootClick = (e) => {
     if (destroyed) return;
+    if(e.target.closest('[data-log-latest]')){followLog=true;refs.log.scrollTop=refs.log.scrollHeight;refs.logLatest.hidden=true;return;}
+    const inspect=e.target.closest('[data-inspect]');
+    if(inspect){inspectSeat=Number(inspect.dataset.inspect);scheduleRender();return;}
+    if(e.target.closest('[data-inspect-close]')||e.target===refs.inspector){inspectSeat=null;scheduleRender();return;}
+    if(e.target.closest('.sg-inspector'))return;
     onClickSeat(e);
     onClickHand(e);
     onClickSkill(e);
@@ -1136,6 +1208,12 @@ export function createSanguoshaGame(root, options = {}) {
     onClickMisc(e);
   };
   root.addEventListener('click', onRootClick);
+  const onKeyDown=e=>{
+    if(e.repeat||e.target.closest('input,select,textarea'))return;
+    if(e.key==='Escape'){if(inspectSeat!=null){inspectSeat=null;scheduleRender();}else if(pending?.question.kind==='play'){resetSel();scheduleRender();}return;}
+    if((e.key==='Enter'||e.key===' ')&&e.target.matches('.sg-handcard,.sg-seat[role=button]')){e.preventDefault();e.target.click();}
+  };
+  root.addEventListener('keydown',onKeyDown);
   const onRestart = () => startGame();
   refs.restartBtn.addEventListener('click', onRestart);
 
@@ -1160,6 +1238,7 @@ export function createSanguoshaGame(root, options = {}) {
       }
       timeline.reset();clearAnimationTimers();
       root.removeEventListener('click', onRootClick);
+      root.removeEventListener('keydown',onKeyDown);
       root.removeEventListener('click', onClickGuanxing);
       refs.restartBtn.removeEventListener('click', onRestart);
       root.innerHTML = '';

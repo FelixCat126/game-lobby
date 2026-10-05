@@ -69,7 +69,7 @@ function baseCardUseInfo(ctx, player, card, asName = null) {
 
   let candidates = othersFromSeat(state, player.seat)
     .filter((t) => !qimuBlocks(t) && !wuyanBlocks(t));
-  if (wuyanUser) candidates = [];
+  if (wuyanUser && (card.type === 'trick' || card.type === 'delay')) candidates = [];
   // 自守：本回合不能对其他角色使用牌
   if (player.turnFlags.zishou) candidates = [];
 

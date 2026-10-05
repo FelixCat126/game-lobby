@@ -1,0 +1,8562 @@
+{
+  "scope": "100 newly seeded eight-player games; structural and AI smoke checks, not exhaustive official-rule proof",
+  "seedStart": 615100,
+  "seedEnd": 615199,
+  "productionTurnSafeguard": 500,
+  "passedPriorCasesRerun": 0,
+  "cases": [
+    {
+      "seed": 615100,
+      "roster": [
+        {
+          "seat": 0,
+          "general": "wolong",
+          "identity": "rebel"
+        },
+        {
+          "seat": 1,
+          "general": "huangyueying",
+          "identity": "loyal"
+        },
+        {
+          "seat": 2,
+          "general": "liubiao",
+          "identity": "rebel"
+        },
+        {
+          "seat": 3,
+          "general": "wangyi",
+          "identity": "rebel"
+        },
+        {
+          "seat": 4,
+          "general": "yanliang",
+          "identity": "spy"
+        },
+        {
+          "seat": 5,
+          "general": "zhaoyun",
+          "identity": "rebel"
+        },
+        {
+          "seat": 6,
+          "general": "chengpu",
+          "identity": "loyal"
+        },
+        {
+          "seat": 7,
+          "general": "caorui",
+          "identity": "lord"
+        }
+      ],
+      "turns": 20,
+      "winner": "rebel",
+      "status": "finished",
+      "checkpoints": 58,
+      "questions": 115,
+      "damageEvents": 16,
+      "aiErrors": [],
+      "errors": [],
+      "living": [
+        {
+          "general": "wolong",
+          "identity": "rebel",
+          "hp": 3,
+          "hand": 4
+        },
+        {
+          "general": "liubiao",
+          "identity": "rebel",
+          "hp": 3,
+          "hand": 6
+        },
+        {
+          "general": "wangyi",
+          "identity": "rebel",
+          "hp": 3,
+          "hand": 3
+        },
+        {
+          "general": "yanliang",
+          "identity": "spy",
+          "hp": 3,
+          "hand": 3
+        },
+        {
+          "general": "zhaoyun",
+          "identity": "rebel",
+          "hp": 4,
+          "hand": 4
+        }
+      ]
+    },
+    {
+      "seed": 615101,
+      "roster": [
+        {
+          "seat": 0,
+          "general": "guojia",
+          "identity": "lord"
+        },
+        {
+          "seat": 1,
+          "general": "zhuran",
+          "identity": "rebel"
+        },
+        {
+          "seat": 2,
+          "general": "xiahouyuan",
+          "identity": "rebel"
+        },
+        {
+          "seat": 3,
+          "general": "fazheng",
+          "identity": "spy"
+        },
+        {
+          "seat": 4,
+          "general": "liushan",
+          "identity": "loyal"
+        },
+        {
+          "seat": 5,
+          "general": "caozhen",
+          "identity": "loyal"
+        },
+        {
+          "seat": 6,
+          "general": "jushou",
+          "identity": "rebel"
+        },
+        {
+          "seat": 7,
+          "general": "liubiao",
+          "identity": "rebel"
+        }
+      ],
+      "turns": 70,
+      "winner": "rebel",
+      "status": "finished",
+      "checkpoints": 152,
+      "questions": 327,
+      "damageEvents": 28,
+      "aiErrors": [],
+      "errors": [],
+      "living": [
+        {
+          "general": "fazheng",
+          "identity": "spy",
+          "hp": 2,
+          "hand": 3
+        },
+        {
+          "general": "liushan",
+          "identity": "loyal",
+          "hp": 3,
+          "hand": 2
+        },
+        {
+          "general": "liubiao",
+          "identity": "rebel",
+          "hp": 3,
+          "hand": 6
+        }
+      ]
+    },
+    {
+      "seed": 615102,
+      "roster": [
+        {
+          "seat": 0,
+          "general": "chenqun",
+          "identity": "rebel"
+        },
+        {
+          "seat": 1,
+          "general": "yujin",
+          "identity": "rebel"
+        },
+        {
+          "seat": 2,
+          "general": "sunjian",
+          "identity": "rebel"
+        },
+        {
+          "seat": 3,
+          "general": "liufeng",
+          "identity": "lord"
+        },
+        {
+          "seat": 4,
+          "general": "hanhaoshihuan",
+          "identity": "loyal"
+        },
+        {
+          "seat": 5,
+          "general": "panzhangmazhong",
+          "identity": "spy"
+        },
+        {
+          "seat": 6,
+          "general": "sunxiu",
+          "identity": "rebel"
+        },
+        {
+          "seat": 7,
+          "general": "gongsunshan",
+          "identity": "loyal"
+        }
+      ],
+      "turns": 18,
+      "winner": "rebel",
+      "status": "finished",
+      "checkpoints": 61,
+      "questions": 123,
+      "damageEvents": 26,
+      "aiErrors": [],
+      "errors": [],
+      "living": [
+        {
+          "general": "yujin",
+          "identity": "rebel",
+          "hp": 3,
+          "hand": 1
+        },
+        {
+          "general": "sunjian",
+          "identity": "rebel",
+          "hp": 3,
+          "hand": 1
+        },
+        {
+          "general": "hanhaoshihuan",
+          "identity": "loyal",
+          "hp": 2,
+          "hand": 2
+        },
+        {
+          "general": "panzhangmazhong",
+          "identity": "spy",
+          "hp": 3,
+          "hand": 2
+        },
+        {
+          "general": "sunxiu",
+          "identity": "rebel",
+          "hp": 1,
+          "hand": 1
+        },
+        {
+          "general": "gongsunshan",
+          "identity": "loyal",
+          "hp": 2,
+          "hand": 1
+        }
+      ]
+    },
+    {
+      "seed": 615103,
+      "roster": [
+        {
+          "seat": 0,
+          "general": "chengong",
+          "identity": "loyal"
+        },
+        {
+          "seat": 1,
+          "general": "caoxiu",
+          "identity": "rebel"
+        },
+        {
+          "seat": 2,
+          "general": "huaxiong",
+          "identity": "lord"
+        },
+        {
+          "seat": 3,
+          "general": "liushan",
+          "identity": "loyal"
+        },
+        {
+          "seat": 4,
+          "general": "guohuai",
+          "identity": "rebel"
+        },
+        {
+          "seat": 5,
+          "general": "zhongyao",
+          "identity": "rebel"
+        },
+        {
+          "seat": 6,
+          "general": "yuji",
+          "identity": "rebel"
+        },
+        {
+          "seat": 7,
+          "general": "dengai",
+          "identity": "spy"
+        }
+      ],
+      "turns": 45,
+      "winner": "rebel",
+      "status": "finished",
+      "checkpoints": 113,
+      "questions": 217,
+      "damageEvents": 20,
+      "aiErrors": [],
+      "errors": [],
+      "living": [
+        {
+          "general": "chengong",
+          "identity": "loyal",
+          "hp": 3,
+          "hand": 1
+        },
+        {
+          "general": "caoxiu",
+          "identity": "rebel",
+          "hp": 2,
+          "hand": 2
+        },
+        {
+          "general": "liushan",
+          "identity": "loyal",
+          "hp": 3,
+          "hand": 2
+        },
+        {
+          "general": "guohuai",
+          "identity": "rebel",
+          "hp": 4,
+          "hand": 4
+        },
+        {
+          "general": "zhongyao",
+          "identity": "rebel",
+          "hp": 3,
+          "hand": 1
+        },
+        {
+          "general": "yuji",
+          "identity": "rebel",
+          "hp": 2,
+          "hand": 2
+        },
+        {
+          "general": "dengai",
+          "identity": "spy",
+          "hp": 3,
+          "hand": 3
+        }
+      ]
+    },
+    {
+      "seed": 615104,
+      "roster": [
+        {
+          "seat": 0,
+          "general": "xiahoushi",
+          "identity": "rebel"
+        },
+        {
+          "seat": 1,
+          "general": "lusu",
+          "identity": "loyal"
+        },
+        {
+          "seat": 2,
+          "general": "taishici",
+          "identity": "rebel"
+        },
+        {
+          "seat": 3,
+          "general": "liaohua",
+          "identity": "lord"
+        },
+        {
+          "seat": 4,
+          "general": "handang",
+          "identity": "spy"
+        },
+        {
+          "seat": 5,
+          "general": "xuchu",
+          "identity": "rebel"
+        },
+        {
+          "seat": 6,
+          "general": "sunxiu",
+          "identity": "rebel"
+        },
+        {
+          "seat": 7,
+          "general": "xiahouyuan",
+          "identity": "loyal"
+        }
+      ],
+      "turns": 27,
+      "winner": "rebel",
+      "status": "finished",
+      "checkpoints": 77,
+      "questions": 187,
+      "damageEvents": 20,
+      "aiErrors": [],
+      "errors": [],
+      "living": [
+        {
+          "general": "xiahoushi",
+          "identity": "rebel",
+          "hp": 3,
+          "hand": 3
+        },
+        {
+          "general": "taishici",
+          "identity": "rebel",
+          "hp": 3,
+          "hand": 3
+        },
+        {
+          "general": "handang",
+          "identity": "spy",
+          "hp": 3,
+          "hand": 3
+        },
+        {
+          "general": "xuchu",
+          "identity": "rebel",
+          "hp": 3,
+          "hand": 0
+        },
+        {
+          "general": "xiahouyuan",
+          "identity": "loyal",
+          "hp": 2,
+          "hand": 0
+        }
+      ]
+    },
+    {
+      "seed": 615105,
+      "roster": [
+        {
+          "seat": 0,
+          "general": "zhangsong",
+          "identity": "rebel"
+        },
+        {
+          "seat": 1,
+          "general": "guanxingzhangbao",
+          "identity": "rebel"
+        },
+        {
+          "seat": 2,
+          "general": "gaoshun",
+          "identity": "loyal"
+        },
+        {
+          "seat": 3,
+          "general": "daqiao",
+          "identity": "loyal"
+        },
+        {
+          "seat": 4,
+          "general": "jianyong",
+          "identity": "rebel"
+        },
+        {
+          "seat": 5,
+          "general": "yuanshao",
+          "identity": "lord"
+        },
+        {
+          "seat": 6,
+          "general": "sunluban",
+          "identity": "spy"
+        },
+        {
+          "seat": 7,
+          "general": "sunquan",
+          "identity": "rebel"
+        }
+      ],
+      "turns": 40,
+      "winner": "rebel",
+      "status": "finished",
+      "checkpoints": 106,
+      "questions": 208,
+      "damageEvents": 16,
+      "aiErrors": [],
+      "errors": [],
+      "living": [
+        {
+          "general": "gaoshun",
+          "identity": "loyal",
+          "hp": 3,
+          "hand": 1
+        },
+        {
+          "general": "daqiao",
+          "identity": "loyal",
+          "hp": 2,
+          "hand": 0
+        },
+        {
+          "general": "jianyong",
+          "identity": "rebel",
+          "hp": 3,
+          "hand": 3
+        },
+        {
+          "general": "sunluban",
+          "identity": "spy",
+          "hp": 3,
+          "hand": 4
+        }
+      ]
+    },
+    {
+      "seed": 615106,
+      "roster": [
+        {
+          "seat": 0,
+          "general": "huangyueying",
+          "identity": "loyal"
+        },
+        {
+          "seat": 1,
+          "general": "liaohua",
+          "identity": "rebel"
+        },
+        {
+          "seat": 2,
+          "general": "huaxiong",
+          "identity": "rebel"
+        },
+        {
+          "seat": 3,
+          "general": "zhonghui",
+          "identity": "lord"
+        },
+        {
+          "seat": 4,
+          "general": "zhongyao",
+          "identity": "loyal"
+        },
+        {
+          "seat": 5,
+          "general": "chenqun",
+          "identity": "spy"
+        },
+        {
+          "seat": 6,
+          "general": "yujin",
+          "identity": "rebel"
+        },
+        {
+          "seat": 7,
+          "general": "guohuai",
+          "identity": "rebel"
+        }
+      ],
+      "turns": 49,
+      "winner": "rebel",
+      "status": "finished",
+      "checkpoints": 157,
+      "questions": 293,
+      "damageEvents": 28,
+      "aiErrors": [],
+      "errors": [],
+      "living": [
+        {
+          "general": "huangyueying",
+          "identity": "loyal",
+          "hp": 2,
+          "hand": 5
+        },
+        {
+          "general": "liaohua",
+          "identity": "rebel",
+          "hp": 3,
+          "hand": 1
+        },
+        {
+          "general": "chenqun",
+          "identity": "spy",
+          "hp": 3,
+          "hand": 2
+        },
+        {
+          "general": "yujin",
+          "identity": "rebel",
+          "hp": 3,
+          "hand": 3
+        }
+      ]
+    },
+    {
+      "seed": 615107,
+      "roster": [
+        {
+          "seat": 0,
+          "general": "zhangsong",
+          "identity": "rebel"
+        },
+        {
+          "seat": 1,
+          "general": "guyong",
+          "identity": "loyal"
+        },
+        {
+          "seat": 2,
+          "general": "xuhuang",
+          "identity": "rebel"
+        },
+        {
+          "seat": 3,
+          "general": "lvmeng",
+          "identity": "spy"
+        },
+        {
+          "seat": 4,
+          "general": "yuanshao",
+          "identity": "rebel"
+        },
+        {
+          "seat": 5,
+          "general": "huangyueying",
+          "identity": "lord"
+        },
+        {
+          "seat": 6,
+          "general": "liru",
+          "identity": "loyal"
+        },
+        {
+          "seat": 7,
+          "general": "caozhang",
+          "identity": "rebel"
+        }
+      ],
+      "turns": 9,
+      "winner": "rebel",
+      "status": "finished",
+      "checkpoints": 34,
+      "questions": 87,
+      "damageEvents": 6,
+      "aiErrors": [],
+      "errors": [],
+      "living": [
+        {
+          "general": "guyong",
+          "identity": "loyal",
+          "hp": 1,
+          "hand": 3
+        },
+        {
+          "general": "xuhuang",
+          "identity": "rebel",
+          "hp": 4,
+          "hand": 0
+        },
+        {
+          "general": "lvmeng",
+          "identity": "spy",
+          "hp": 2,
+          "hand": 5
+        },
+        {
+          "general": "yuanshao",
+          "identity": "rebel",
+          "hp": 4,
+          "hand": 0
+        },
+        {
+          "general": "liru",
+          "identity": "loyal",
+          "hp": 3,
+          "hand": 3
+        },
+        {
+          "general": "caozhang",
+          "identity": "rebel",
+          "hp": 4,
+          "hand": 0
+        }
+      ]
+    },
+    {
+      "seed": 615108,
+      "roster": [
+        {
+          "seat": 0,
+          "general": "zhoutai",
+          "identity": "loyal"
+        },
+        {
+          "seat": 1,
+          "general": "lvmeng",
+          "identity": "rebel"
+        },
+        {
+          "seat": 2,
+          "general": "caopi",
+          "identity": "rebel"
+        },
+        {
+          "seat": 3,
+          "general": "zuoci",
+          "identity": "spy"
+        },
+        {
+          "seat": 4,
+          "general": "zhangyi",
+          "identity": "rebel"
+        },
+        {
+          "seat": 5,
+          "general": "lingtong",
+          "identity": "lord"
+        },
+        {
+          "seat": 6,
+          "general": "wuyi",
+          "identity": "rebel"
+        },
+        {
+          "seat": 7,
+          "general": "zhangliao",
+          "identity": "loyal"
+        }
+      ],
+      "turns": 67,
+      "winner": "lord",
+      "status": "finished",
+      "checkpoints": 170,
+      "questions": 281,
+      "damageEvents": 24,
+      "aiErrors": [],
+      "errors": [],
+      "living": [
+        {
+          "general": "zhoutai",
+          "identity": "loyal",
+          "hp": 3,
+          "hand": 5
+        },
+        {
+          "general": "lingtong",
+          "identity": "lord",
+          "hp": 1,
+          "hand": 0
+        },
+        {
+          "general": "zhangliao",
+          "identity": "loyal",
+          "hp": 3,
+          "hand": 3
+        }
+      ]
+    },
+    {
+      "seed": 615109,
+      "roster": [
+        {
+          "seat": 0,
+          "general": "fuhuanghou",
+          "identity": "loyal"
+        },
+        {
+          "seat": 1,
+          "general": "luxun",
+          "identity": "rebel"
+        },
+        {
+          "seat": 2,
+          "general": "jushou",
+          "identity": "rebel"
+        },
+        {
+          "seat": 3,
+          "general": "guohuai",
+          "identity": "lord"
+        },
+        {
+          "seat": 4,
+          "general": "zhuzhi",
+          "identity": "rebel"
+        },
+        {
+          "seat": 5,
+          "general": "jianyong",
+          "identity": "spy"
+        },
+        {
+          "seat": 6,
+          "general": "caoren",
+          "identity": "rebel"
+        },
+        {
+          "seat": 7,
+          "general": "liufeng",
+          "identity": "loyal"
+        }
+      ],
+      "turns": 17,
+      "winner": "rebel",
+      "status": "finished",
+      "checkpoints": 57,
+      "questions": 126,
+      "damageEvents": 15,
+      "aiErrors": [],
+      "errors": [],
+      "living": [
+        {
+          "general": "fuhuanghou",
+          "identity": "loyal",
+          "hp": 2,
+          "hand": 0
+        },
+        {
+          "general": "luxun",
+          "identity": "rebel",
+          "hp": 3,
+          "hand": 1
+        },
+        {
+          "general": "jushou",
+          "identity": "rebel",
+          "hp": 3,
+          "hand": 1
+        },
+        {
+          "general": "zhuzhi",
+          "identity": "rebel",
+          "hp": 4,
+          "hand": 4
+        },
+        {
+          "general": "jianyong",
+          "identity": "spy",
+          "hp": 2,
+          "hand": 2
+        },
+        {
+          "general": "caoren",
+          "identity": "rebel",
+          "hp": 4,
+          "hand": 3
+        },
+        {
+          "general": "liufeng",
+          "identity": "loyal",
+          "hp": 4,
+          "hand": 2
+        }
+      ]
+    },
+    {
+      "seed": 615110,
+      "roster": [
+        {
+          "seat": 0,
+          "general": "chenqun",
+          "identity": "lord"
+        },
+        {
+          "seat": 1,
+          "general": "hanhaoshihuan",
+          "identity": "loyal"
+        },
+        {
+          "seat": 2,
+          "general": "xiahoushi",
+          "identity": "loyal"
+        },
+        {
+          "seat": 3,
+          "general": "yanliang",
+          "identity": "spy"
+        },
+        {
+          "seat": 4,
+          "general": "huanggai",
+          "identity": "rebel"
+        },
+        {
+          "seat": 5,
+          "general": "jianyong",
+          "identity": "rebel"
+        },
+        {
+          "seat": 6,
+          "general": "xiaoqiao",
+          "identity": "rebel"
+        },
+        {
+          "seat": 7,
+          "general": "guyong",
+          "identity": "rebel"
+        }
+      ],
+      "turns": 66,
+      "winner": "lord",
+      "status": "finished",
+      "checkpoints": 211,
+      "questions": 492,
+      "damageEvents": 34,
+      "aiErrors": [],
+      "errors": [],
+      "living": [
+        {
+          "general": "chenqun",
+          "identity": "lord",
+          "hp": 1,
+          "hand": 1
+        },
+        {
+          "general": "hanhaoshihuan",
+          "identity": "loyal",
+          "hp": 3,
+          "hand": 5
+        }
+      ]
+    },
+    {
+      "seed": 615111,
+      "roster": [
+        {
+          "seat": 0,
+          "general": "xunyu",
+          "identity": "rebel"
+        },
+        {
+          "seat": 1,
+          "general": "zhoucang",
+          "identity": "spy"
+        },
+        {
+          "seat": 2,
+          "general": "sunquan",
+          "identity": "rebel"
+        },
+        {
+          "seat": 3,
+          "general": "caorui",
+          "identity": "rebel"
+        },
+        {
+          "seat": 4,
+          "general": "xiahou",
+          "identity": "loyal"
+        },
+        {
+          "seat": 5,
+          "general": "huanggai",
+          "identity": "loyal"
+        },
+        {
+          "seat": 6,
+          "general": "jianyong",
+          "identity": "rebel"
+        },
+        {
+          "seat": 7,
+          "general": "zhonghui",
+          "identity": "lord"
+        }
+      ],
+      "turns": 82,
+      "winner": "lord",
+      "status": "finished",
+      "checkpoints": 229,
+      "questions": 394,
+      "damageEvents": 36,
+      "aiErrors": [],
+      "errors": [],
+      "living": [
+        {
+          "general": "zhonghui",
+          "identity": "lord",
+          "hp": 3,
+          "hand": 1
+        }
+      ]
+    },
+    {
+      "seed": 615112,
+      "roster": [
+        {
+          "seat": 0,
+          "general": "sunce",
+          "identity": "spy"
+        },
+        {
+          "seat": 1,
+          "general": "chengong",
+          "identity": "lord"
+        },
+        {
+          "seat": 2,
+          "general": "lvbu",
+          "identity": "loyal"
+        },
+        {
+          "seat": 3,
+          "general": "caozhi",
+          "identity": "rebel"
+        },
+        {
+          "seat": 4,
+          "general": "hanhaoshihuan",
+          "identity": "loyal"
+        },
+        {
+          "seat": 5,
+          "general": "manchong",
+          "identity": "rebel"
+        },
+        {
+          "seat": 6,
+          "general": "xunyu",
+          "identity": "rebel"
+        },
+        {
+          "seat": 7,
+          "general": "caiwenji",
+          "identity": "rebel"
+        }
+      ],
+      "turns": 73,
+      "winner": "rebel",
+      "status": "finished",
+      "checkpoints": 173,
+      "questions": 326,
+      "damageEvents": 33,
+      "aiErrors": [],
+      "errors": [],
+      "living": [
+        {
+          "general": "sunce",
+          "identity": "spy",
+          "hp": 4,
+          "hand": 3
+        },
+        {
+          "general": "lvbu",
+          "identity": "loyal",
+          "hp": 3,
+          "hand": 2
+        },
+        {
+          "general": "xunyu",
+          "identity": "rebel",
+          "hp": 3,
+          "hand": 2
+        }
+      ]
+    },
+    {
+      "seed": 615113,
+      "roster": [
+        {
+          "seat": 0,
+          "general": "menghuo",
+          "identity": "spy"
+        },
+        {
+          "seat": 1,
+          "general": "zhangjiao",
+          "identity": "rebel"
+        },
+        {
+          "seat": 2,
+          "general": "liufeng",
+          "identity": "loyal"
+        },
+        {
+          "seat": 3,
+          "general": "yujin",
+          "identity": "lord"
+        },
+        {
+          "seat": 4,
+          "general": "ganning",
+          "identity": "loyal"
+        },
+        {
+          "seat": 5,
+          "general": "caopi",
+          "identity": "rebel"
+        },
+        {
+          "seat": 6,
+          "general": "huatuo",
+          "identity": "rebel"
+        },
+        {
+          "seat": 7,
+          "general": "masu",
+          "identity": "rebel"
+        }
+      ],
+      "turns": 226,
+      "winner": "lord",
+      "status": "finished",
+      "checkpoints": 909,
+      "questions": 1244,
+      "damageEvents": 46,
+      "aiErrors": [],
+      "errors": [],
+      "living": [
+        {
+          "general": "yujin",
+          "identity": "lord",
+          "hp": 2,
+          "hand": 2
+        }
+      ]
+    },
+    {
+      "seed": 615114,
+      "roster": [
+        {
+          "seat": 0,
+          "general": "xiaoqiao",
+          "identity": "rebel"
+        },
+        {
+          "seat": 1,
+          "general": "liuchen",
+          "identity": "lord"
+        },
+        {
+          "seat": 2,
+          "general": "caifuren",
+          "identity": "rebel"
+        },
+        {
+          "seat": 3,
+          "general": "zhouyu",
+          "identity": "rebel"
+        },
+        {
+          "seat": 4,
+          "general": "liushan",
+          "identity": "loyal"
+        },
+        {
+          "seat": 5,
+          "general": "caozhang",
+          "identity": "spy"
+        },
+        {
+          "seat": 6,
+          "general": "guanyu",
+          "identity": "loyal"
+        },
+        {
+          "seat": 7,
+          "general": "panzhangmazhong",
+          "identity": "rebel"
+        }
+      ],
+      "turns": 11,
+      "winner": "rebel",
+      "status": "finished",
+      "checkpoints": 45,
+      "questions": 74,
+      "damageEvents": 8,
+      "aiErrors": [],
+      "errors": [],
+      "living": [
+        {
+          "general": "xiaoqiao",
+          "identity": "rebel",
+          "hp": 3,
+          "hand": 3
+        },
+        {
+          "general": "caifuren",
+          "identity": "rebel",
+          "hp": 3,
+          "hand": 1
+        },
+        {
+          "general": "zhouyu",
+          "identity": "rebel",
+          "hp": 3,
+          "hand": 1
+        },
+        {
+          "general": "liushan",
+          "identity": "loyal",
+          "hp": 3,
+          "hand": 3
+        },
+        {
+          "general": "caozhang",
+          "identity": "spy",
+          "hp": 4,
+          "hand": 4
+        },
+        {
+          "general": "guanyu",
+          "identity": "loyal",
+          "hp": 4,
+          "hand": 3
+        },
+        {
+          "general": "panzhangmazhong",
+          "identity": "rebel",
+          "hp": 3,
+          "hand": 3
+        }
+      ]
+    },
+    {
+      "seed": 615115,
+      "roster": [
+        {
+          "seat": 0,
+          "general": "fazheng",
+          "identity": "rebel"
+        },
+        {
+          "seat": 1,
+          "general": "zhenji",
+          "identity": "spy"
+        },
+        {
+          "seat": 2,
+          "general": "bulianshi",
+          "identity": "rebel"
+        },
+        {
+          "seat": 3,
+          "general": "guanxingzhangbao",
+          "identity": "loyal"
+        },
+        {
+          "seat": 4,
+          "general": "sunshangxiang",
+          "identity": "loyal"
+        },
+        {
+          "seat": 5,
+          "general": "caochong",
+          "identity": "rebel"
+        },
+        {
+          "seat": 6,
+          "general": "wangyi",
+          "identity": "lord"
+        },
+        {
+          "seat": 7,
+          "general": "zhanghe",
+          "identity": "rebel"
+        }
+      ],
+      "turns": 17,
+      "winner": "rebel",
+      "status": "finished",
+      "checkpoints": 55,
+      "questions": 117,
+      "damageEvents": 5,
+      "aiErrors": [],
+      "errors": [],
+      "living": [
+        {
+          "general": "fazheng",
+          "identity": "rebel",
+          "hp": 3,
+          "hand": 2
+        },
+        {
+          "general": "zhenji",
+          "identity": "spy",
+          "hp": 3,
+          "hand": 3
+        },
+        {
+          "general": "bulianshi",
+          "identity": "rebel",
+          "hp": 3,
+          "hand": 3
+        },
+        {
+          "general": "guanxingzhangbao",
+          "identity": "loyal",
+          "hp": 4,
+          "hand": 0
+        },
+        {
+          "general": "sunshangxiang",
+          "identity": "loyal",
+          "hp": 2,
+          "hand": 1
+        },
+        {
+          "general": "caochong",
+          "identity": "rebel",
+          "hp": 1,
+          "hand": 1
+        },
+        {
+          "general": "zhanghe",
+          "identity": "rebel",
+          "hp": 4,
+          "hand": 2
+        }
+      ]
+    },
+    {
+      "seed": 615116,
+      "roster": [
+        {
+          "seat": 0,
+          "general": "xiaoqiao",
+          "identity": "loyal"
+        },
+        {
+          "seat": 1,
+          "general": "jushou",
+          "identity": "rebel"
+        },
+        {
+          "seat": 2,
+          "general": "xiahou",
+          "identity": "rebel"
+        },
+        {
+          "seat": 3,
+          "general": "chengpu",
+          "identity": "rebel"
+        },
+        {
+          "seat": 4,
+          "general": "guanyu",
+          "identity": "spy"
+        },
+        {
+          "seat": 5,
+          "general": "yuji",
+          "identity": "loyal"
+        },
+        {
+          "seat": 6,
+          "general": "caifuren",
+          "identity": "lord"
+        },
+        {
+          "seat": 7,
+          "general": "jianyong",
+          "identity": "rebel"
+        }
+      ],
+      "turns": 134,
+      "winner": "lord",
+      "status": "finished",
+      "checkpoints": 393,
+      "questions": 816,
+      "damageEvents": 47,
+      "aiErrors": [],
+      "errors": [],
+      "living": [
+        {
+          "general": "xiaoqiao",
+          "identity": "loyal",
+          "hp": 2,
+          "hand": 5
+        },
+        {
+          "general": "yuji",
+          "identity": "loyal",
+          "hp": 1,
+          "hand": 0
+        },
+        {
+          "general": "caifuren",
+          "identity": "lord",
+          "hp": 2,
+          "hand": 2
+        }
+      ]
+    },
+    {
+      "seed": 615117,
+      "roster": [
+        {
+          "seat": 0,
+          "general": "liushan",
+          "identity": "rebel"
+        },
+        {
+          "seat": 1,
+          "general": "quanchong",
+          "identity": "lord"
+        },
+        {
+          "seat": 2,
+          "general": "madai",
+          "identity": "loyal"
+        },
+        {
+          "seat": 3,
+          "general": "yufan",
+          "identity": "rebel"
+        },
+        {
+          "seat": 4,
+          "general": "lvmeng",
+          "identity": "rebel"
+        },
+        {
+          "seat": 5,
+          "general": "xunyou",
+          "identity": "loyal"
+        },
+        {
+          "seat": 6,
+          "general": "liufeng",
+          "identity": "spy"
+        },
+        {
+          "seat": 7,
+          "general": "xiaoqiao",
+          "identity": "rebel"
+        }
+      ],
+      "turns": 28,
+      "winner": "rebel",
+      "status": "finished",
+      "checkpoints": 76,
+      "questions": 164,
+      "damageEvents": 7,
+      "aiErrors": [],
+      "errors": [],
+      "living": [
+        {
+          "general": "liushan",
+          "identity": "rebel",
+          "hp": 3,
+          "hand": 0
+        },
+        {
+          "general": "madai",
+          "identity": "loyal",
+          "hp": 4,
+          "hand": 1
+        },
+        {
+          "general": "yufan",
+          "identity": "rebel",
+          "hp": 3,
+          "hand": 4
+        },
+        {
+          "general": "lvmeng",
+          "identity": "rebel",
+          "hp": 3,
+          "hand": 3
+        },
+        {
+          "general": "xunyou",
+          "identity": "loyal",
+          "hp": 3,
+          "hand": 1
+        },
+        {
+          "general": "liufeng",
+          "identity": "spy",
+          "hp": 4,
+          "hand": 3
+        },
+        {
+          "general": "xiaoqiao",
+          "identity": "rebel",
+          "hp": 2,
+          "hand": 2
+        }
+      ]
+    },
+    {
+      "seed": 615118,
+      "roster": [
+        {
+          "seat": 0,
+          "general": "gaoshun",
+          "identity": "loyal"
+        },
+        {
+          "seat": 1,
+          "general": "zhoucang",
+          "identity": "lord"
+        },
+        {
+          "seat": 2,
+          "general": "menghuo",
+          "identity": "rebel"
+        },
+        {
+          "seat": 3,
+          "general": "dengai",
+          "identity": "rebel"
+        },
+        {
+          "seat": 4,
+          "general": "caozhang",
+          "identity": "spy"
+        },
+        {
+          "seat": 5,
+          "general": "yuanshao",
+          "identity": "loyal"
+        },
+        {
+          "seat": 6,
+          "general": "huangyueying",
+          "identity": "rebel"
+        },
+        {
+          "seat": 7,
+          "general": "sunquan",
+          "identity": "rebel"
+        }
+      ],
+      "turns": 23,
+      "winner": "rebel",
+      "status": "finished",
+      "checkpoints": 61,
+      "questions": 105,
+      "damageEvents": 14,
+      "aiErrors": [],
+      "errors": [],
+      "living": [
+        {
+          "general": "gaoshun",
+          "identity": "loyal",
+          "hp": 1,
+          "hand": 0
+        },
+        {
+          "general": "menghuo",
+          "identity": "rebel",
+          "hp": 3,
+          "hand": 1
+        },
+        {
+          "general": "dengai",
+          "identity": "rebel",
+          "hp": 4,
+          "hand": 4
+        },
+        {
+          "general": "caozhang",
+          "identity": "spy",
+          "hp": 3,
+          "hand": 0
+        },
+        {
+          "general": "yuanshao",
+          "identity": "loyal",
+          "hp": 4,
+          "hand": 2
+        },
+        {
+          "general": "huangyueying",
+          "identity": "rebel",
+          "hp": 3,
+          "hand": 3
+        },
+        {
+          "general": "sunquan",
+          "identity": "rebel",
+          "hp": 2,
+          "hand": 2
+        }
+      ]
+    },
+    {
+      "seed": 615119,
+      "roster": [
+        {
+          "seat": 0,
+          "general": "guanping",
+          "identity": "rebel"
+        },
+        {
+          "seat": 1,
+          "general": "guanxingzhangbao",
+          "identity": "rebel"
+        },
+        {
+          "seat": 2,
+          "general": "zhurong",
+          "identity": "loyal"
+        },
+        {
+          "seat": 3,
+          "general": "zhenji",
+          "identity": "loyal"
+        },
+        {
+          "seat": 4,
+          "general": "chengong",
+          "identity": "rebel"
+        },
+        {
+          "seat": 5,
+          "general": "yuanshao",
+          "identity": "lord"
+        },
+        {
+          "seat": 6,
+          "general": "caoren",
+          "identity": "rebel"
+        },
+        {
+          "seat": 7,
+          "general": "xuhuang",
+          "identity": "spy"
+        }
+      ],
+      "turns": 19,
+      "winner": "rebel",
+      "status": "finished",
+      "checkpoints": 61,
+      "questions": 102,
+      "damageEvents": 17,
+      "aiErrors": [],
+      "errors": [],
+      "living": [
+        {
+          "general": "guanxingzhangbao",
+          "identity": "rebel",
+          "hp": 4,
+          "hand": 2
+        },
+        {
+          "general": "zhurong",
+          "identity": "loyal",
+          "hp": 4,
+          "hand": 3
+        },
+        {
+          "general": "zhenji",
+          "identity": "loyal",
+          "hp": 1,
+          "hand": 2
+        },
+        {
+          "general": "chengong",
+          "identity": "rebel",
+          "hp": 2,
+          "hand": 3
+        },
+        {
+          "general": "caoren",
+          "identity": "rebel",
+          "hp": 2,
+          "hand": 3
+        }
+      ]
+    },
+    {
+      "seed": 615120,
+      "roster": [
+        {
+          "seat": 0,
+          "general": "zuoci",
+          "identity": "rebel"
+        },
+        {
+          "seat": 1,
+          "general": "yuanshao",
+          "identity": "rebel"
+        },
+        {
+          "seat": 2,
+          "general": "zhanghe",
+          "identity": "rebel"
+        },
+        {
+          "seat": 3,
+          "general": "caorui",
+          "identity": "loyal"
+        },
+        {
+          "seat": 4,
+          "general": "masu",
+          "identity": "lord"
+        },
+        {
+          "seat": 5,
+          "general": "lingtong",
+          "identity": "spy"
+        },
+        {
+          "seat": 6,
+          "general": "guanyu",
+          "identity": "loyal"
+        },
+        {
+          "seat": 7,
+          "general": "huangzhong",
+          "identity": "rebel"
+        }
+      ],
+      "turns": 24,
+      "winner": "rebel",
+      "status": "finished",
+      "checkpoints": 104,
+      "questions": 154,
+      "damageEvents": 19,
+      "aiErrors": [],
+      "errors": [],
+      "living": [
+        {
+          "general": "zuoci",
+          "identity": "rebel",
+          "hp": 2,
+          "hand": 1
+        },
+        {
+          "general": "yuanshao",
+          "identity": "rebel",
+          "hp": 3,
+          "hand": 3
+        },
+        {
+          "general": "zhanghe",
+          "identity": "rebel",
+          "hp": 2,
+          "hand": 0
+        },
+        {
+          "general": "lingtong",
+          "identity": "spy",
+          "hp": 3,
+          "hand": 1
+        },
+        {
+          "general": "guanyu",
+          "identity": "loyal",
+          "hp": 3,
+          "hand": 2
+        },
+        {
+          "general": "huangzhong",
+          "identity": "rebel",
+          "hp": 3,
+          "hand": 2
+        }
+      ]
+    },
+    {
+      "seed": 615121,
+      "roster": [
+        {
+          "seat": 0,
+          "general": "gaoshun",
+          "identity": "rebel"
+        },
+        {
+          "seat": 1,
+          "general": "zhangliao",
+          "identity": "loyal"
+        },
+        {
+          "seat": 2,
+          "general": "weiyan",
+          "identity": "rebel"
+        },
+        {
+          "seat": 3,
+          "general": "daqiao",
+          "identity": "lord"
+        },
+        {
+          "seat": 4,
+          "general": "masu",
+          "identity": "spy"
+        },
+        {
+          "seat": 5,
+          "general": "zhangsong",
+          "identity": "rebel"
+        },
+        {
+          "seat": 6,
+          "general": "madai",
+          "identity": "loyal"
+        },
+        {
+          "seat": 7,
+          "general": "caiwenji",
+          "identity": "rebel"
+        }
+      ],
+      "turns": 22,
+      "winner": "rebel",
+      "status": "finished",
+      "checkpoints": 133,
+      "questions": 201,
+      "damageEvents": 15,
+      "aiErrors": [],
+      "errors": [],
+      "living": [
+        {
+          "general": "gaoshun",
+          "identity": "rebel",
+          "hp": 1,
+          "hand": 0
+        },
+        {
+          "general": "zhangliao",
+          "identity": "loyal",
+          "hp": 3,
+          "hand": 1
+        },
+        {
+          "general": "weiyan",
+          "identity": "rebel",
+          "hp": 4,
+          "hand": 0
+        },
+        {
+          "general": "masu",
+          "identity": "spy",
+          "hp": 3,
+          "hand": 1
+        },
+        {
+          "general": "madai",
+          "identity": "loyal",
+          "hp": 3,
+          "hand": 3
+        },
+        {
+          "general": "caiwenji",
+          "identity": "rebel",
+          "hp": 2,
+          "hand": 1
+        }
+      ]
+    },
+    {
+      "seed": 615122,
+      "roster": [
+        {
+          "seat": 0,
+          "general": "sunquan",
+          "identity": "rebel"
+        },
+        {
+          "seat": 1,
+          "general": "huatuo",
+          "identity": "lord"
+        },
+        {
+          "seat": 2,
+          "general": "xushu",
+          "identity": "spy"
+        },
+        {
+          "seat": 3,
+          "general": "dengai",
+          "identity": "rebel"
+        },
+        {
+          "seat": 4,
+          "general": "zhangchunhua",
+          "identity": "loyal"
+        },
+        {
+          "seat": 5,
+          "general": "yujin",
+          "identity": "rebel"
+        },
+        {
+          "seat": 6,
+          "general": "sunjian",
+          "identity": "loyal"
+        },
+        {
+          "seat": 7,
+          "general": "caozhang",
+          "identity": "rebel"
+        }
+      ],
+      "turns": 58,
+      "winner": "rebel",
+      "status": "finished",
+      "checkpoints": 135,
+      "questions": 234,
+      "damageEvents": 17,
+      "aiErrors": [],
+      "errors": [],
+      "living": [
+        {
+          "general": "xushu",
+          "identity": "spy",
+          "hp": 3,
+          "hand": 3
+        },
+        {
+          "general": "zhangchunhua",
+          "identity": "loyal",
+          "hp": 3,
+          "hand": 3
+        },
+        {
+          "general": "yujin",
+          "identity": "rebel",
+          "hp": 4,
+          "hand": 1
+        },
+        {
+          "general": "sunjian",
+          "identity": "loyal",
+          "hp": 3,
+          "hand": 3
+        }
+      ]
+    },
+    {
+      "seed": 615123,
+      "roster": [
+        {
+          "seat": 0,
+          "general": "zhugeliang",
+          "identity": "spy"
+        },
+        {
+          "seat": 1,
+          "general": "pangtong",
+          "identity": "lord"
+        },
+        {
+          "seat": 2,
+          "general": "fazheng",
+          "identity": "rebel"
+        },
+        {
+          "seat": 3,
+          "general": "jianyong",
+          "identity": "loyal"
+        },
+        {
+          "seat": 4,
+          "general": "simayi",
+          "identity": "rebel"
+        },
+        {
+          "seat": 5,
+          "general": "guanyu",
+          "identity": "rebel"
+        },
+        {
+          "seat": 6,
+          "general": "yuji",
+          "identity": "rebel"
+        },
+        {
+          "seat": 7,
+          "general": "zhangliao",
+          "identity": "loyal"
+        }
+      ],
+      "turns": 90,
+      "winner": "rebel",
+      "status": "finished",
+      "checkpoints": 345,
+      "questions": 703,
+      "damageEvents": 35,
+      "aiErrors": [],
+      "errors": [],
+      "living": [
+        {
+          "general": "zhugeliang",
+          "identity": "spy",
+          "hp": 2,
+          "hand": 1
+        },
+        {
+          "general": "jianyong",
+          "identity": "loyal",
+          "hp": 1,
+          "hand": 0
+        },
+        {
+          "general": "zhangliao",
+          "identity": "loyal",
+          "hp": 1,
+          "hand": 1
+        }
+      ]
+    },
+    {
+      "seed": 615124,
+      "roster": [
+        {
+          "seat": 0,
+          "general": "fuhuanghou",
+          "identity": "lord"
+        },
+        {
+          "seat": 1,
+          "general": "zhangchunhua",
+          "identity": "loyal"
+        },
+        {
+          "seat": 2,
+          "general": "wuguotai",
+          "identity": "spy"
+        },
+        {
+          "seat": 3,
+          "general": "hanhaoshihuan",
+          "identity": "rebel"
+        },
+        {
+          "seat": 4,
+          "general": "jushou",
+          "identity": "rebel"
+        },
+        {
+          "seat": 5,
+          "general": "daqiao",
+          "identity": "loyal"
+        },
+        {
+          "seat": 6,
+          "general": "liubiao",
+          "identity": "rebel"
+        },
+        {
+          "seat": 7,
+          "general": "zhangyi",
+          "identity": "rebel"
+        }
+      ],
+      "turns": 44,
+      "winner": "rebel",
+      "status": "finished",
+      "checkpoints": 121,
+      "questions": 259,
+      "damageEvents": 25,
+      "aiErrors": [],
+      "errors": [],
+      "living": [
+        {
+          "general": "hanhaoshihuan",
+          "identity": "rebel",
+          "hp": 1,
+          "hand": 1
+        },
+        {
+          "general": "jushou",
+          "identity": "rebel",
+          "hp": 3,
+          "hand": 2
+        },
+        {
+          "general": "daqiao",
+          "identity": "loyal",
+          "hp": 2,
+          "hand": 2
+        },
+        {
+          "general": "zhangyi",
+          "identity": "rebel",
+          "hp": 1,
+          "hand": 1
+        }
+      ]
+    },
+    {
+      "seed": 615125,
+      "roster": [
+        {
+          "seat": 0,
+          "general": "zhurong",
+          "identity": "rebel"
+        },
+        {
+          "seat": 1,
+          "general": "simayi",
+          "identity": "rebel"
+        },
+        {
+          "seat": 2,
+          "general": "lingtong",
+          "identity": "lord"
+        },
+        {
+          "seat": 3,
+          "general": "zhangjiao",
+          "identity": "loyal"
+        },
+        {
+          "seat": 4,
+          "general": "caochong",
+          "identity": "rebel"
+        },
+        {
+          "seat": 5,
+          "general": "dengai",
+          "identity": "spy"
+        },
+        {
+          "seat": 6,
+          "general": "caozhang",
+          "identity": "loyal"
+        },
+        {
+          "seat": 7,
+          "general": "guojia",
+          "identity": "rebel"
+        }
+      ],
+      "turns": 34,
+      "winner": "rebel",
+      "status": "finished",
+      "checkpoints": 81,
+      "questions": 174,
+      "damageEvents": 16,
+      "aiErrors": [],
+      "errors": [],
+      "living": [
+        {
+          "general": "zhurong",
+          "identity": "rebel",
+          "hp": 2,
+          "hand": 2
+        },
+        {
+          "general": "caochong",
+          "identity": "rebel",
+          "hp": 2,
+          "hand": 2
+        },
+        {
+          "general": "dengai",
+          "identity": "spy",
+          "hp": 4,
+          "hand": 4
+        },
+        {
+          "general": "caozhang",
+          "identity": "loyal",
+          "hp": 4,
+          "hand": 3
+        },
+        {
+          "general": "guojia",
+          "identity": "rebel",
+          "hp": 3,
+          "hand": 2
+        }
+      ]
+    },
+    {
+      "seed": 615126,
+      "roster": [
+        {
+          "seat": 0,
+          "general": "caorui",
+          "identity": "rebel"
+        },
+        {
+          "seat": 1,
+          "general": "zhoutai",
+          "identity": "rebel"
+        },
+        {
+          "seat": 2,
+          "general": "xunyu",
+          "identity": "loyal"
+        },
+        {
+          "seat": 3,
+          "general": "zhuzhi",
+          "identity": "rebel"
+        },
+        {
+          "seat": 4,
+          "general": "liufeng",
+          "identity": "lord"
+        },
+        {
+          "seat": 5,
+          "general": "xushu",
+          "identity": "loyal"
+        },
+        {
+          "seat": 6,
+          "general": "chengong",
+          "identity": "rebel"
+        },
+        {
+          "seat": 7,
+          "general": "ganning",
+          "identity": "spy"
+        }
+      ],
+      "turns": 47,
+      "winner": "rebel",
+      "status": "finished",
+      "checkpoints": 114,
+      "questions": 225,
+      "damageEvents": 24,
+      "aiErrors": [],
+      "errors": [],
+      "living": [
+        {
+          "general": "caorui",
+          "identity": "rebel",
+          "hp": 3,
+          "hand": 2
+        },
+        {
+          "general": "zhoutai",
+          "identity": "rebel",
+          "hp": 0,
+          "hand": 0
+        },
+        {
+          "general": "xunyu",
+          "identity": "loyal",
+          "hp": 3,
+          "hand": 4
+        },
+        {
+          "general": "zhuzhi",
+          "identity": "rebel",
+          "hp": 3,
+          "hand": 3
+        },
+        {
+          "general": "xushu",
+          "identity": "loyal",
+          "hp": 2,
+          "hand": 2
+        },
+        {
+          "general": "chengong",
+          "identity": "rebel",
+          "hp": 3,
+          "hand": 3
+        },
+        {
+          "general": "ganning",
+          "identity": "spy",
+          "hp": 4,
+          "hand": 3
+        }
+      ]
+    },
+    {
+      "seed": 615127,
+      "roster": [
+        {
+          "seat": 0,
+          "general": "fuhuanghou",
+          "identity": "spy"
+        },
+        {
+          "seat": 1,
+          "general": "guanyu",
+          "identity": "rebel"
+        },
+        {
+          "seat": 2,
+          "general": "guotufengji",
+          "identity": "rebel"
+        },
+        {
+          "seat": 3,
+          "general": "guanxingzhangbao",
+          "identity": "loyal"
+        },
+        {
+          "seat": 4,
+          "general": "fazheng",
+          "identity": "rebel"
+        },
+        {
+          "seat": 5,
+          "general": "daqiao",
+          "identity": "rebel"
+        },
+        {
+          "seat": 6,
+          "general": "liushan",
+          "identity": "lord"
+        },
+        {
+          "seat": 7,
+          "general": "simayi",
+          "identity": "loyal"
+        }
+      ],
+      "turns": 63,
+      "winner": "rebel",
+      "status": "finished",
+      "checkpoints": 159,
+      "questions": 284,
+      "damageEvents": 26,
+      "aiErrors": [],
+      "errors": [],
+      "living": [
+        {
+          "general": "guanyu",
+          "identity": "rebel",
+          "hp": 3,
+          "hand": 1
+        },
+        {
+          "general": "fazheng",
+          "identity": "rebel",
+          "hp": 3,
+          "hand": 4
+        }
+      ]
+    },
+    {
+      "seed": 615128,
+      "roster": [
+        {
+          "seat": 0,
+          "general": "xusheng",
+          "identity": "loyal"
+        },
+        {
+          "seat": 1,
+          "general": "huangzhong",
+          "identity": "lord"
+        },
+        {
+          "seat": 2,
+          "general": "liubei",
+          "identity": "rebel"
+        },
+        {
+          "seat": 3,
+          "general": "taishici",
+          "identity": "loyal"
+        },
+        {
+          "seat": 4,
+          "general": "zhurong",
+          "identity": "rebel"
+        },
+        {
+          "seat": 5,
+          "general": "fazheng",
+          "identity": "rebel"
+        },
+        {
+          "seat": 6,
+          "general": "caozhang",
+          "identity": "spy"
+        },
+        {
+          "seat": 7,
+          "general": "hanhaoshihuan",
+          "identity": "rebel"
+        }
+      ],
+      "turns": 388,
+      "winner": "spy",
+      "status": "finished",
+      "checkpoints": 776,
+      "questions": 1296,
+      "damageEvents": 49,
+      "aiErrors": [],
+      "errors": [],
+      "living": [
+        {
+          "general": "caozhang",
+          "identity": "spy",
+          "hp": 3,
+          "hand": 3
+        }
+      ]
+    },
+    {
+      "seed": 615129,
+      "roster": [
+        {
+          "seat": 0,
+          "general": "xuhuang",
+          "identity": "rebel"
+        },
+        {
+          "seat": 1,
+          "general": "zhangzhao",
+          "identity": "loyal"
+        },
+        {
+          "seat": 2,
+          "general": "liushan",
+          "identity": "loyal"
+        },
+        {
+          "seat": 3,
+          "general": "dianwei",
+          "identity": "rebel"
+        },
+        {
+          "seat": 4,
+          "general": "quanchong",
+          "identity": "rebel"
+        },
+        {
+          "seat": 5,
+          "general": "xiahouyuan",
+          "identity": "lord"
+        },
+        {
+          "seat": 6,
+          "general": "lingtong",
+          "identity": "rebel"
+        },
+        {
+          "seat": 7,
+          "general": "jiangwei",
+          "identity": "spy"
+        }
+      ],
+      "turns": 33,
+      "winner": "rebel",
+      "status": "finished",
+      "checkpoints": 90,
+      "questions": 161,
+      "damageEvents": 19,
+      "aiErrors": [],
+      "errors": [],
+      "living": [
+        {
+          "general": "zhangzhao",
+          "identity": "loyal",
+          "hp": 3,
+          "hand": 3
+        },
+        {
+          "general": "dianwei",
+          "identity": "rebel",
+          "hp": 4,
+          "hand": 5
+        },
+        {
+          "general": "lingtong",
+          "identity": "rebel",
+          "hp": 3,
+          "hand": 3
+        },
+        {
+          "general": "jiangwei",
+          "identity": "spy",
+          "hp": 4,
+          "hand": 5
+        }
+      ]
+    },
+    {
+      "seed": 615130,
+      "roster": [
+        {
+          "seat": 0,
+          "general": "manchong",
+          "identity": "rebel"
+        },
+        {
+          "seat": 1,
+          "general": "xiahouyuan",
+          "identity": "rebel"
+        },
+        {
+          "seat": 2,
+          "general": "caochong",
+          "identity": "rebel"
+        },
+        {
+          "seat": 3,
+          "general": "liubiao",
+          "identity": "loyal"
+        },
+        {
+          "seat": 4,
+          "general": "caoxiu",
+          "identity": "spy"
+        },
+        {
+          "seat": 5,
+          "general": "hanhaoshihuan",
+          "identity": "loyal"
+        },
+        {
+          "seat": 6,
+          "general": "xuhuang",
+          "identity": "lord"
+        },
+        {
+          "seat": 7,
+          "general": "sunxiu",
+          "identity": "rebel"
+        }
+      ],
+      "turns": 69,
+      "winner": "rebel",
+      "status": "finished",
+      "checkpoints": 177,
+      "questions": 389,
+      "damageEvents": 32,
+      "aiErrors": [],
+      "errors": [],
+      "living": [
+        {
+          "general": "liubiao",
+          "identity": "loyal",
+          "hp": 3,
+          "hand": 5
+        },
+        {
+          "general": "caoxiu",
+          "identity": "spy",
+          "hp": 1,
+          "hand": 1
+        },
+        {
+          "general": "hanhaoshihuan",
+          "identity": "loyal",
+          "hp": 2,
+          "hand": 3
+        }
+      ]
+    },
+    {
+      "seed": 615131,
+      "roster": [
+        {
+          "seat": 0,
+          "general": "lvbu",
+          "identity": "spy"
+        },
+        {
+          "seat": 1,
+          "general": "zhaoyun",
+          "identity": "rebel"
+        },
+        {
+          "seat": 2,
+          "general": "zhangliao",
+          "identity": "loyal"
+        },
+        {
+          "seat": 3,
+          "general": "guyong",
+          "identity": "rebel"
+        },
+        {
+          "seat": 4,
+          "general": "lusu",
+          "identity": "rebel"
+        },
+        {
+          "seat": 5,
+          "general": "liufeng",
+          "identity": "rebel"
+        },
+        {
+          "seat": 6,
+          "general": "zhenji",
+          "identity": "loyal"
+        },
+        {
+          "seat": 7,
+          "general": "weiyan",
+          "identity": "lord"
+        }
+      ],
+      "turns": 47,
+      "winner": "lord",
+      "status": "finished",
+      "checkpoints": 113,
+      "questions": 231,
+      "damageEvents": 22,
+      "aiErrors": [],
+      "errors": [],
+      "living": [
+        {
+          "general": "zhangliao",
+          "identity": "loyal",
+          "hp": 3,
+          "hand": 3
+        },
+        {
+          "general": "zhenji",
+          "identity": "loyal",
+          "hp": 3,
+          "hand": 9
+        },
+        {
+          "general": "weiyan",
+          "identity": "lord",
+          "hp": 2,
+          "hand": 1
+        }
+      ]
+    },
+    {
+      "seed": 615132,
+      "roster": [
+        {
+          "seat": 0,
+          "general": "sunce",
+          "identity": "spy"
+        },
+        {
+          "seat": 1,
+          "general": "machao",
+          "identity": "loyal"
+        },
+        {
+          "seat": 2,
+          "general": "sunxiu",
+          "identity": "lord"
+        },
+        {
+          "seat": 3,
+          "general": "dongzhuo",
+          "identity": "rebel"
+        },
+        {
+          "seat": 4,
+          "general": "jianyong",
+          "identity": "rebel"
+        },
+        {
+          "seat": 5,
+          "general": "zhoucang",
+          "identity": "loyal"
+        },
+        {
+          "seat": 6,
+          "general": "xushu",
+          "identity": "rebel"
+        },
+        {
+          "seat": 7,
+          "general": "guojia",
+          "identity": "rebel"
+        }
+      ],
+      "turns": 20,
+      "winner": "rebel",
+      "status": "finished",
+      "checkpoints": 68,
+      "questions": 150,
+      "damageEvents": 13,
+      "aiErrors": [],
+      "errors": [],
+      "living": [
+        {
+          "general": "sunce",
+          "identity": "spy",
+          "hp": 4,
+          "hand": 4
+        },
+        {
+          "general": "machao",
+          "identity": "loyal",
+          "hp": 3,
+          "hand": 2
+        },
+        {
+          "general": "dongzhuo",
+          "identity": "rebel",
+          "hp": 5,
+          "hand": 0
+        },
+        {
+          "general": "zhoucang",
+          "identity": "loyal",
+          "hp": 4,
+          "hand": 2
+        },
+        {
+          "general": "xushu",
+          "identity": "rebel",
+          "hp": 3,
+          "hand": 6
+        }
+      ]
+    },
+    {
+      "seed": 615133,
+      "roster": [
+        {
+          "seat": 0,
+          "general": "ganning",
+          "identity": "rebel"
+        },
+        {
+          "seat": 1,
+          "general": "liuchen",
+          "identity": "lord"
+        },
+        {
+          "seat": 2,
+          "general": "jiaxu",
+          "identity": "spy"
+        },
+        {
+          "seat": 3,
+          "general": "zhangzhao",
+          "identity": "rebel"
+        },
+        {
+          "seat": 4,
+          "general": "zhouyu",
+          "identity": "rebel"
+        },
+        {
+          "seat": 5,
+          "general": "hanhaoshihuan",
+          "identity": "rebel"
+        },
+        {
+          "seat": 6,
+          "general": "caoxiu",
+          "identity": "loyal"
+        },
+        {
+          "seat": 7,
+          "general": "zhaoyun",
+          "identity": "loyal"
+        }
+      ],
+      "turns": 20,
+      "winner": "rebel",
+      "status": "finished",
+      "checkpoints": 61,
+      "questions": 113,
+      "damageEvents": 9,
+      "aiErrors": [],
+      "errors": [],
+      "living": [
+        {
+          "general": "ganning",
+          "identity": "rebel",
+          "hp": 4,
+          "hand": 0
+        },
+        {
+          "general": "jiaxu",
+          "identity": "spy",
+          "hp": 2,
+          "hand": 3
+        },
+        {
+          "general": "zhangzhao",
+          "identity": "rebel",
+          "hp": 3,
+          "hand": 3
+        },
+        {
+          "general": "zhouyu",
+          "identity": "rebel",
+          "hp": 3,
+          "hand": 4
+        },
+        {
+          "general": "hanhaoshihuan",
+          "identity": "rebel",
+          "hp": 3,
+          "hand": 1
+        },
+        {
+          "general": "caoxiu",
+          "identity": "loyal",
+          "hp": 3,
+          "hand": 2
+        },
+        {
+          "general": "zhaoyun",
+          "identity": "loyal",
+          "hp": 4,
+          "hand": 1
+        }
+      ]
+    },
+    {
+      "seed": 615134,
+      "roster": [
+        {
+          "seat": 0,
+          "general": "sunce",
+          "identity": "lord"
+        },
+        {
+          "seat": 1,
+          "general": "huatuo",
+          "identity": "spy"
+        },
+        {
+          "seat": 2,
+          "general": "liaohua",
+          "identity": "loyal"
+        },
+        {
+          "seat": 3,
+          "general": "zhurong",
+          "identity": "rebel"
+        },
+        {
+          "seat": 4,
+          "general": "zhuran",
+          "identity": "rebel"
+        },
+        {
+          "seat": 5,
+          "general": "zhuzhi",
+          "identity": "rebel"
+        },
+        {
+          "seat": 6,
+          "general": "guotufengji",
+          "identity": "rebel"
+        },
+        {
+          "seat": 7,
+          "general": "fuhuanghou",
+          "identity": "loyal"
+        }
+      ],
+      "turns": 70,
+      "winner": "lord",
+      "status": "finished",
+      "checkpoints": 199,
+      "questions": 351,
+      "damageEvents": 35,
+      "aiErrors": [],
+      "errors": [],
+      "living": [
+        {
+          "general": "sunce",
+          "identity": "lord",
+          "hp": 3,
+          "hand": 1
+        },
+        {
+          "general": "liaohua",
+          "identity": "loyal",
+          "hp": 2,
+          "hand": 6
+        }
+      ]
+    },
+    {
+      "seed": 615135,
+      "roster": [
+        {
+          "seat": 0,
+          "general": "zhoucang",
+          "identity": "rebel"
+        },
+        {
+          "seat": 1,
+          "general": "masu",
+          "identity": "lord"
+        },
+        {
+          "seat": 2,
+          "general": "diaochan",
+          "identity": "rebel"
+        },
+        {
+          "seat": 3,
+          "general": "lingtong",
+          "identity": "rebel"
+        },
+        {
+          "seat": 4,
+          "general": "handang",
+          "identity": "loyal"
+        },
+        {
+          "seat": 5,
+          "general": "zhonghui",
+          "identity": "loyal"
+        },
+        {
+          "seat": 6,
+          "general": "caorui",
+          "identity": "spy"
+        },
+        {
+          "seat": 7,
+          "general": "sunce",
+          "identity": "rebel"
+        }
+      ],
+      "turns": 22,
+      "winner": "rebel",
+      "status": "finished",
+      "checkpoints": 105,
+      "questions": 145,
+      "damageEvents": 15,
+      "aiErrors": [],
+      "errors": [],
+      "living": [
+        {
+          "general": "zhoucang",
+          "identity": "rebel",
+          "hp": 3,
+          "hand": 4
+        },
+        {
+          "general": "diaochan",
+          "identity": "rebel",
+          "hp": 2,
+          "hand": 0
+        },
+        {
+          "general": "handang",
+          "identity": "loyal",
+          "hp": 1,
+          "hand": 1
+        },
+        {
+          "general": "zhonghui",
+          "identity": "loyal",
+          "hp": 4,
+          "hand": 3
+        },
+        {
+          "general": "caorui",
+          "identity": "spy",
+          "hp": 3,
+          "hand": 3
+        },
+        {
+          "general": "sunce",
+          "identity": "rebel",
+          "hp": 4,
+          "hand": 0
+        }
+      ]
+    },
+    {
+      "seed": 615136,
+      "roster": [
+        {
+          "seat": 0,
+          "general": "caozhang",
+          "identity": "spy"
+        },
+        {
+          "seat": 1,
+          "general": "guojia",
+          "identity": "rebel"
+        },
+        {
+          "seat": 2,
+          "general": "guanping",
+          "identity": "rebel"
+        },
+        {
+          "seat": 3,
+          "general": "jiangwei",
+          "identity": "rebel"
+        },
+        {
+          "seat": 4,
+          "general": "yufan",
+          "identity": "rebel"
+        },
+        {
+          "seat": 5,
+          "general": "caochong",
+          "identity": "lord"
+        },
+        {
+          "seat": 6,
+          "general": "lusu",
+          "identity": "loyal"
+        },
+        {
+          "seat": 7,
+          "general": "caiwenji",
+          "identity": "loyal"
+        }
+      ],
+      "turns": 21,
+      "winner": "rebel",
+      "status": "finished",
+      "checkpoints": 62,
+      "questions": 163,
+      "damageEvents": 7,
+      "aiErrors": [],
+      "errors": [],
+      "living": [
+        {
+          "general": "caozhang",
+          "identity": "spy",
+          "hp": 4,
+          "hand": 3
+        },
+        {
+          "general": "guojia",
+          "identity": "rebel",
+          "hp": 3,
+          "hand": 5
+        },
+        {
+          "general": "guanping",
+          "identity": "rebel",
+          "hp": 4,
+          "hand": 0
+        },
+        {
+          "general": "jiangwei",
+          "identity": "rebel",
+          "hp": 1,
+          "hand": 0
+        },
+        {
+          "general": "yufan",
+          "identity": "rebel",
+          "hp": 3,
+          "hand": 2
+        },
+        {
+          "general": "lusu",
+          "identity": "loyal",
+          "hp": 2,
+          "hand": 2
+        },
+        {
+          "general": "caiwenji",
+          "identity": "loyal",
+          "hp": 2,
+          "hand": 2
+        }
+      ]
+    },
+    {
+      "seed": 615137,
+      "roster": [
+        {
+          "seat": 0,
+          "general": "xiahoushi",
+          "identity": "rebel"
+        },
+        {
+          "seat": 1,
+          "general": "zhangliao",
+          "identity": "spy"
+        },
+        {
+          "seat": 2,
+          "general": "liru",
+          "identity": "loyal"
+        },
+        {
+          "seat": 3,
+          "general": "lingtong",
+          "identity": "rebel"
+        },
+        {
+          "seat": 4,
+          "general": "jushou",
+          "identity": "lord"
+        },
+        {
+          "seat": 5,
+          "general": "guotufengji",
+          "identity": "rebel"
+        },
+        {
+          "seat": 6,
+          "general": "liaohua",
+          "identity": "loyal"
+        },
+        {
+          "seat": 7,
+          "general": "caopi",
+          "identity": "rebel"
+        }
+      ],
+      "turns": 21,
+      "winner": "rebel",
+      "status": "finished",
+      "checkpoints": 71,
+      "questions": 172,
+      "damageEvents": 21,
+      "aiErrors": [],
+      "errors": [],
+      "living": [
+        {
+          "general": "xiahoushi",
+          "identity": "rebel",
+          "hp": 3,
+          "hand": 1
+        },
+        {
+          "general": "zhangliao",
+          "identity": "spy",
+          "hp": 2,
+          "hand": 2
+        },
+        {
+          "general": "liru",
+          "identity": "loyal",
+          "hp": 2,
+          "hand": 1
+        },
+        {
+          "general": "guotufengji",
+          "identity": "rebel",
+          "hp": 2,
+          "hand": 0
+        },
+        {
+          "general": "liaohua",
+          "identity": "loyal",
+          "hp": 3,
+          "hand": 0
+        }
+      ]
+    },
+    {
+      "seed": 615138,
+      "roster": [
+        {
+          "seat": 0,
+          "general": "sunluban",
+          "identity": "rebel"
+        },
+        {
+          "seat": 1,
+          "general": "yujin",
+          "identity": "loyal"
+        },
+        {
+          "seat": 2,
+          "general": "menghuo",
+          "identity": "loyal"
+        },
+        {
+          "seat": 3,
+          "general": "zhuran",
+          "identity": "rebel"
+        },
+        {
+          "seat": 4,
+          "general": "sunjian",
+          "identity": "spy"
+        },
+        {
+          "seat": 5,
+          "general": "weiyan",
+          "identity": "rebel"
+        },
+        {
+          "seat": 6,
+          "general": "fazheng",
+          "identity": "lord"
+        },
+        {
+          "seat": 7,
+          "general": "guanxingzhangbao",
+          "identity": "rebel"
+        }
+      ],
+      "turns": 25,
+      "winner": "rebel",
+      "status": "finished",
+      "checkpoints": 72,
+      "questions": 136,
+      "damageEvents": 14,
+      "aiErrors": [],
+      "errors": [],
+      "living": [
+        {
+          "general": "sunluban",
+          "identity": "rebel",
+          "hp": 3,
+          "hand": 5
+        },
+        {
+          "general": "yujin",
+          "identity": "loyal",
+          "hp": 1,
+          "hand": 0
+        },
+        {
+          "general": "menghuo",
+          "identity": "loyal",
+          "hp": 3,
+          "hand": 0
+        },
+        {
+          "general": "sunjian",
+          "identity": "spy",
+          "hp": 4,
+          "hand": 4
+        },
+        {
+          "general": "weiyan",
+          "identity": "rebel",
+          "hp": 3,
+          "hand": 4
+        }
+      ]
+    },
+    {
+      "seed": 615139,
+      "roster": [
+        {
+          "seat": 0,
+          "general": "dongzhuo",
+          "identity": "lord"
+        },
+        {
+          "seat": 1,
+          "general": "xusheng",
+          "identity": "rebel"
+        },
+        {
+          "seat": 2,
+          "general": "xiahoushi",
+          "identity": "loyal"
+        },
+        {
+          "seat": 3,
+          "general": "jianyong",
+          "identity": "loyal"
+        },
+        {
+          "seat": 4,
+          "general": "liru",
+          "identity": "rebel"
+        },
+        {
+          "seat": 5,
+          "general": "zhangjiao",
+          "identity": "rebel"
+        },
+        {
+          "seat": 6,
+          "general": "caozhang",
+          "identity": "spy"
+        },
+        {
+          "seat": 7,
+          "general": "zhongyao",
+          "identity": "rebel"
+        }
+      ],
+      "turns": 39,
+      "winner": "lord",
+      "status": "finished",
+      "checkpoints": 113,
+      "questions": 290,
+      "damageEvents": 32,
+      "aiErrors": [],
+      "errors": [],
+      "living": [
+        {
+          "general": "dongzhuo",
+          "identity": "lord",
+          "hp": 2,
+          "hand": 0
+        },
+        {
+          "general": "xiahoushi",
+          "identity": "loyal",
+          "hp": 3,
+          "hand": 1
+        },
+        {
+          "general": "jianyong",
+          "identity": "loyal",
+          "hp": 1,
+          "hand": 6
+        }
+      ]
+    },
+    {
+      "seed": 615140,
+      "roster": [
+        {
+          "seat": 0,
+          "general": "zhuran",
+          "identity": "loyal"
+        },
+        {
+          "seat": 1,
+          "general": "liufeng",
+          "identity": "spy"
+        },
+        {
+          "seat": 2,
+          "general": "caopi",
+          "identity": "rebel"
+        },
+        {
+          "seat": 3,
+          "general": "lingtong",
+          "identity": "loyal"
+        },
+        {
+          "seat": 4,
+          "general": "sunjian",
+          "identity": "lord"
+        },
+        {
+          "seat": 5,
+          "general": "sunluban",
+          "identity": "rebel"
+        },
+        {
+          "seat": 6,
+          "general": "chengpu",
+          "identity": "rebel"
+        },
+        {
+          "seat": 7,
+          "general": "bulianshi",
+          "identity": "rebel"
+        }
+      ],
+      "turns": 42,
+      "winner": "rebel",
+      "status": "finished",
+      "checkpoints": 102,
+      "questions": 238,
+      "damageEvents": 22,
+      "aiErrors": [],
+      "errors": [],
+      "living": [
+        {
+          "general": "liufeng",
+          "identity": "spy",
+          "hp": 1,
+          "hand": 1
+        },
+        {
+          "general": "lingtong",
+          "identity": "loyal",
+          "hp": 3,
+          "hand": 3
+        },
+        {
+          "general": "sunluban",
+          "identity": "rebel",
+          "hp": 3,
+          "hand": 2
+        },
+        {
+          "general": "bulianshi",
+          "identity": "rebel",
+          "hp": 3,
+          "hand": 0
+        }
+      ]
+    },
+    {
+      "seed": 615141,
+      "roster": [
+        {
+          "seat": 0,
+          "general": "lusu",
+          "identity": "rebel"
+        },
+        {
+          "seat": 1,
+          "general": "guanyu",
+          "identity": "loyal"
+        },
+        {
+          "seat": 2,
+          "general": "liru",
+          "identity": "rebel"
+        },
+        {
+          "seat": 3,
+          "general": "zhangjiao",
+          "identity": "rebel"
+        },
+        {
+          "seat": 4,
+          "general": "liushan",
+          "identity": "spy"
+        },
+        {
+          "seat": 5,
+          "general": "xiahou",
+          "identity": "lord"
+        },
+        {
+          "seat": 6,
+          "general": "caozhen",
+          "identity": "loyal"
+        },
+        {
+          "seat": 7,
+          "general": "zhouyu",
+          "identity": "rebel"
+        }
+      ],
+      "turns": 39,
+      "winner": "lord",
+      "status": "finished",
+      "checkpoints": 91,
+      "questions": 222,
+      "damageEvents": 22,
+      "aiErrors": [],
+      "errors": [],
+      "living": [
+        {
+          "general": "guanyu",
+          "identity": "loyal",
+          "hp": 4,
+          "hand": 4
+        },
+        {
+          "general": "xiahou",
+          "identity": "lord",
+          "hp": 1,
+          "hand": 0
+        },
+        {
+          "general": "caozhen",
+          "identity": "loyal",
+          "hp": 3,
+          "hand": 0
+        }
+      ]
+    },
+    {
+      "seed": 615142,
+      "roster": [
+        {
+          "seat": 0,
+          "general": "zhurong",
+          "identity": "rebel"
+        },
+        {
+          "seat": 1,
+          "general": "zhugeliang",
+          "identity": "rebel"
+        },
+        {
+          "seat": 2,
+          "general": "lingtong",
+          "identity": "rebel"
+        },
+        {
+          "seat": 3,
+          "general": "caozhen",
+          "identity": "loyal"
+        },
+        {
+          "seat": 4,
+          "general": "madai",
+          "identity": "spy"
+        },
+        {
+          "seat": 5,
+          "general": "chengong",
+          "identity": "lord"
+        },
+        {
+          "seat": 6,
+          "general": "guohuai",
+          "identity": "rebel"
+        },
+        {
+          "seat": 7,
+          "general": "zhangfei",
+          "identity": "loyal"
+        }
+      ],
+      "turns": 34,
+      "winner": "lord",
+      "status": "finished",
+      "checkpoints": 83,
+      "questions": 163,
+      "damageEvents": 30,
+      "aiErrors": [],
+      "errors": [],
+      "living": [
+        {
+          "general": "chengong",
+          "identity": "lord",
+          "hp": 1,
+          "hand": 1
+        },
+        {
+          "general": "zhangfei",
+          "identity": "loyal",
+          "hp": 4,
+          "hand": 10
+        }
+      ]
+    },
+    {
+      "seed": 615143,
+      "roster": [
+        {
+          "seat": 0,
+          "general": "caorui",
+          "identity": "spy"
+        },
+        {
+          "seat": 1,
+          "general": "jushou",
+          "identity": "loyal"
+        },
+        {
+          "seat": 2,
+          "general": "handang",
+          "identity": "rebel"
+        },
+        {
+          "seat": 3,
+          "general": "caochong",
+          "identity": "loyal"
+        },
+        {
+          "seat": 4,
+          "general": "zhaoyun",
+          "identity": "rebel"
+        },
+        {
+          "seat": 5,
+          "general": "zhouyu",
+          "identity": "rebel"
+        },
+        {
+          "seat": 6,
+          "general": "huangyueying",
+          "identity": "rebel"
+        },
+        {
+          "seat": 7,
+          "general": "dianwei",
+          "identity": "lord"
+        }
+      ],
+      "turns": 69,
+      "winner": "rebel",
+      "status": "finished",
+      "checkpoints": 164,
+      "questions": 315,
+      "damageEvents": 26,
+      "aiErrors": [],
+      "errors": [],
+      "living": [
+        {
+          "general": "caorui",
+          "identity": "spy",
+          "hp": 1,
+          "hand": 0
+        },
+        {
+          "general": "jushou",
+          "identity": "loyal",
+          "hp": 3,
+          "hand": 5
+        },
+        {
+          "general": "zhaoyun",
+          "identity": "rebel",
+          "hp": 4,
+          "hand": 3
+        }
+      ]
+    },
+    {
+      "seed": 615144,
+      "roster": [
+        {
+          "seat": 0,
+          "general": "weiyan",
+          "identity": "rebel"
+        },
+        {
+          "seat": 1,
+          "general": "liushan",
+          "identity": "loyal"
+        },
+        {
+          "seat": 2,
+          "general": "huanggai",
+          "identity": "spy"
+        },
+        {
+          "seat": 3,
+          "general": "zhongyao",
+          "identity": "rebel"
+        },
+        {
+          "seat": 4,
+          "general": "lvbu",
+          "identity": "rebel"
+        },
+        {
+          "seat": 5,
+          "general": "wolong",
+          "identity": "loyal"
+        },
+        {
+          "seat": 6,
+          "general": "caopi",
+          "identity": "lord"
+        },
+        {
+          "seat": 7,
+          "general": "pangtong",
+          "identity": "rebel"
+        }
+      ],
+      "turns": 14,
+      "winner": "rebel",
+      "status": "finished",
+      "checkpoints": 40,
+      "questions": 95,
+      "damageEvents": 11,
+      "aiErrors": [],
+      "errors": [],
+      "living": [
+        {
+          "general": "weiyan",
+          "identity": "rebel",
+          "hp": 2,
+          "hand": 5
+        },
+        {
+          "general": "liushan",
+          "identity": "loyal",
+          "hp": 2,
+          "hand": 1
+        },
+        {
+          "general": "huanggai",
+          "identity": "spy",
+          "hp": 3,
+          "hand": 3
+        },
+        {
+          "general": "zhongyao",
+          "identity": "rebel",
+          "hp": 3,
+          "hand": 2
+        },
+        {
+          "general": "lvbu",
+          "identity": "rebel",
+          "hp": 3,
+          "hand": 3
+        },
+        {
+          "general": "wolong",
+          "identity": "loyal",
+          "hp": 1,
+          "hand": 1
+        },
+        {
+          "general": "pangtong",
+          "identity": "rebel",
+          "hp": 2,
+          "hand": 2
+        }
+      ]
+    },
+    {
+      "seed": 615145,
+      "roster": [
+        {
+          "seat": 0,
+          "general": "caopi",
+          "identity": "rebel"
+        },
+        {
+          "seat": 1,
+          "general": "masu",
+          "identity": "rebel"
+        },
+        {
+          "seat": 2,
+          "general": "quanchong",
+          "identity": "loyal"
+        },
+        {
+          "seat": 3,
+          "general": "yufan",
+          "identity": "spy"
+        },
+        {
+          "seat": 4,
+          "general": "zhangliao",
+          "identity": "loyal"
+        },
+        {
+          "seat": 5,
+          "general": "pangde",
+          "identity": "lord"
+        },
+        {
+          "seat": 6,
+          "general": "sunshangxiang",
+          "identity": "rebel"
+        },
+        {
+          "seat": 7,
+          "general": "liaohua",
+          "identity": "rebel"
+        }
+      ],
+      "turns": 40,
+      "winner": "rebel",
+      "status": "finished",
+      "checkpoints": 141,
+      "questions": 251,
+      "damageEvents": 21,
+      "aiErrors": [],
+      "errors": [],
+      "living": [
+        {
+          "general": "caopi",
+          "identity": "rebel",
+          "hp": 1,
+          "hand": 0
+        },
+        {
+          "general": "quanchong",
+          "identity": "loyal",
+          "hp": 2,
+          "hand": 4
+        },
+        {
+          "general": "yufan",
+          "identity": "spy",
+          "hp": 3,
+          "hand": 1
+        },
+        {
+          "general": "zhangliao",
+          "identity": "loyal",
+          "hp": 1,
+          "hand": 1
+        },
+        {
+          "general": "sunshangxiang",
+          "identity": "rebel",
+          "hp": 1,
+          "hand": 0
+        },
+        {
+          "general": "liaohua",
+          "identity": "rebel",
+          "hp": 2,
+          "hand": 1
+        }
+      ]
+    },
+    {
+      "seed": 615146,
+      "roster": [
+        {
+          "seat": 0,
+          "general": "xiahou",
+          "identity": "rebel"
+        },
+        {
+          "seat": 1,
+          "general": "gaoshun",
+          "identity": "loyal"
+        },
+        {
+          "seat": 2,
+          "general": "fuhuanghou",
+          "identity": "rebel"
+        },
+        {
+          "seat": 3,
+          "general": "wangyi",
+          "identity": "loyal"
+        },
+        {
+          "seat": 4,
+          "general": "zhugeliang",
+          "identity": "rebel"
+        },
+        {
+          "seat": 5,
+          "general": "zhuran",
+          "identity": "spy"
+        },
+        {
+          "seat": 6,
+          "general": "xiahoushi",
+          "identity": "rebel"
+        },
+        {
+          "seat": 7,
+          "general": "ganning",
+          "identity": "lord"
+        }
+      ],
+      "turns": 16,
+      "winner": "rebel",
+      "status": "finished",
+      "checkpoints": 51,
+      "questions": 87,
+      "damageEvents": 7,
+      "aiErrors": [],
+      "errors": [],
+      "living": [
+        {
+          "general": "xiahou",
+          "identity": "rebel",
+          "hp": 2,
+          "hand": 2
+        },
+        {
+          "general": "gaoshun",
+          "identity": "loyal",
+          "hp": 4,
+          "hand": 4
+        },
+        {
+          "general": "fuhuanghou",
+          "identity": "rebel",
+          "hp": 3,
+          "hand": 3
+        },
+        {
+          "general": "wangyi",
+          "identity": "loyal",
+          "hp": 3,
+          "hand": 1
+        },
+        {
+          "general": "zhugeliang",
+          "identity": "rebel",
+          "hp": 3,
+          "hand": 4
+        },
+        {
+          "general": "zhuran",
+          "identity": "spy",
+          "hp": 4,
+          "hand": 5
+        },
+        {
+          "general": "xiahoushi",
+          "identity": "rebel",
+          "hp": 3,
+          "hand": 4
+        }
+      ]
+    },
+    {
+      "seed": 615147,
+      "roster": [
+        {
+          "seat": 0,
+          "general": "caozhang",
+          "identity": "rebel"
+        },
+        {
+          "seat": 1,
+          "general": "handang",
+          "identity": "spy"
+        },
+        {
+          "seat": 2,
+          "general": "zhangsong",
+          "identity": "rebel"
+        },
+        {
+          "seat": 3,
+          "general": "zhugeliang",
+          "identity": "rebel"
+        },
+        {
+          "seat": 4,
+          "general": "liru",
+          "identity": "loyal"
+        },
+        {
+          "seat": 5,
+          "general": "daqiao",
+          "identity": "rebel"
+        },
+        {
+          "seat": 6,
+          "general": "simayi",
+          "identity": "lord"
+        },
+        {
+          "seat": 7,
+          "general": "lvbu",
+          "identity": "loyal"
+        }
+      ],
+      "turns": 34,
+      "winner": "lord",
+      "status": "finished",
+      "checkpoints": 91,
+      "questions": 209,
+      "damageEvents": 21,
+      "aiErrors": [],
+      "errors": [],
+      "living": [
+        {
+          "general": "liru",
+          "identity": "loyal",
+          "hp": 3,
+          "hand": 3
+        },
+        {
+          "general": "simayi",
+          "identity": "lord",
+          "hp": 1,
+          "hand": 1
+        }
+      ]
+    },
+    {
+      "seed": 615148,
+      "roster": [
+        {
+          "seat": 0,
+          "general": "zhonghui",
+          "identity": "lord"
+        },
+        {
+          "seat": 1,
+          "general": "pangtong",
+          "identity": "rebel"
+        },
+        {
+          "seat": 2,
+          "general": "caozhen",
+          "identity": "loyal"
+        },
+        {
+          "seat": 3,
+          "general": "caocao",
+          "identity": "rebel"
+        },
+        {
+          "seat": 4,
+          "general": "zhuran",
+          "identity": "rebel"
+        },
+        {
+          "seat": 5,
+          "general": "dengai",
+          "identity": "loyal"
+        },
+        {
+          "seat": 6,
+          "general": "xiahoushi",
+          "identity": "spy"
+        },
+        {
+          "seat": 7,
+          "general": "fuhuanghou",
+          "identity": "rebel"
+        }
+      ],
+      "turns": 13,
+      "winner": "rebel",
+      "status": "finished",
+      "checkpoints": 41,
+      "questions": 89,
+      "damageEvents": 14,
+      "aiErrors": [],
+      "errors": [],
+      "living": [
+        {
+          "general": "pangtong",
+          "identity": "rebel",
+          "hp": 1,
+          "hand": 1
+        },
+        {
+          "general": "caozhen",
+          "identity": "loyal",
+          "hp": 4,
+          "hand": 3
+        },
+        {
+          "general": "zhuran",
+          "identity": "rebel",
+          "hp": 3,
+          "hand": 1
+        },
+        {
+          "general": "dengai",
+          "identity": "loyal",
+          "hp": 3,
+          "hand": 0
+        },
+        {
+          "general": "xiahoushi",
+          "identity": "spy",
+          "hp": 3,
+          "hand": 2
+        },
+        {
+          "general": "fuhuanghou",
+          "identity": "rebel",
+          "hp": 2,
+          "hand": 0
+        }
+      ]
+    },
+    {
+      "seed": 615149,
+      "roster": [
+        {
+          "seat": 0,
+          "general": "caoren",
+          "identity": "rebel"
+        },
+        {
+          "seat": 1,
+          "general": "zhangyi",
+          "identity": "spy"
+        },
+        {
+          "seat": 2,
+          "general": "sunshangxiang",
+          "identity": "rebel"
+        },
+        {
+          "seat": 3,
+          "general": "xushu",
+          "identity": "rebel"
+        },
+        {
+          "seat": 4,
+          "general": "zhangsong",
+          "identity": "lord"
+        },
+        {
+          "seat": 5,
+          "general": "jianyong",
+          "identity": "loyal"
+        },
+        {
+          "seat": 6,
+          "general": "gaoshun",
+          "identity": "rebel"
+        },
+        {
+          "seat": 7,
+          "general": "xiahou",
+          "identity": "loyal"
+        }
+      ],
+      "turns": 6,
+      "winner": "rebel",
+      "status": "finished",
+      "checkpoints": 23,
+      "questions": 59,
+      "damageEvents": 1,
+      "aiErrors": [],
+      "errors": [],
+      "living": [
+        {
+          "general": "caoren",
+          "identity": "rebel",
+          "hp": 4,
+          "hand": 7
+        },
+        {
+          "general": "zhangyi",
+          "identity": "spy",
+          "hp": 4,
+          "hand": 6
+        },
+        {
+          "general": "sunshangxiang",
+          "identity": "rebel",
+          "hp": 3,
+          "hand": 4
+        },
+        {
+          "general": "xushu",
+          "identity": "rebel",
+          "hp": 3,
+          "hand": 4
+        },
+        {
+          "general": "jianyong",
+          "identity": "loyal",
+          "hp": 3,
+          "hand": 2
+        },
+        {
+          "general": "gaoshun",
+          "identity": "rebel",
+          "hp": 4,
+          "hand": 4
+        },
+        {
+          "general": "xiahou",
+          "identity": "loyal",
+          "hp": 4,
+          "hand": 2
+        }
+      ]
+    },
+    {
+      "seed": 615150,
+      "roster": [
+        {
+          "seat": 0,
+          "general": "huaxiong",
+          "identity": "rebel"
+        },
+        {
+          "seat": 1,
+          "general": "guanyu",
+          "identity": "spy"
+        },
+        {
+          "seat": 2,
+          "general": "guyong",
+          "identity": "lord"
+        },
+        {
+          "seat": 3,
+          "general": "yuji",
+          "identity": "loyal"
+        },
+        {
+          "seat": 4,
+          "general": "fazheng",
+          "identity": "rebel"
+        },
+        {
+          "seat": 5,
+          "general": "xunyou",
+          "identity": "rebel"
+        },
+        {
+          "seat": 6,
+          "general": "yuanshao",
+          "identity": "rebel"
+        },
+        {
+          "seat": 7,
+          "general": "zhangsong",
+          "identity": "loyal"
+        }
+      ],
+      "turns": 8,
+      "winner": "rebel",
+      "status": "finished",
+      "checkpoints": 30,
+      "questions": 56,
+      "damageEvents": 5,
+      "aiErrors": [],
+      "errors": [],
+      "living": [
+        {
+          "general": "huaxiong",
+          "identity": "rebel",
+          "hp": 6,
+          "hand": 3
+        },
+        {
+          "general": "guanyu",
+          "identity": "spy",
+          "hp": 4,
+          "hand": 4
+        },
+        {
+          "general": "yuji",
+          "identity": "loyal",
+          "hp": 2,
+          "hand": 0
+        },
+        {
+          "general": "fazheng",
+          "identity": "rebel",
+          "hp": 3,
+          "hand": 3
+        },
+        {
+          "general": "xunyou",
+          "identity": "rebel",
+          "hp": 3,
+          "hand": 2
+        },
+        {
+          "general": "yuanshao",
+          "identity": "rebel",
+          "hp": 4,
+          "hand": 3
+        }
+      ]
+    },
+    {
+      "seed": 615151,
+      "roster": [
+        {
+          "seat": 0,
+          "general": "zhuhuan",
+          "identity": "loyal"
+        },
+        {
+          "seat": 1,
+          "general": "guotufengji",
+          "identity": "rebel"
+        },
+        {
+          "seat": 2,
+          "general": "guohuai",
+          "identity": "lord"
+        },
+        {
+          "seat": 3,
+          "general": "yujin",
+          "identity": "rebel"
+        },
+        {
+          "seat": 4,
+          "general": "zhangchunhua",
+          "identity": "rebel"
+        },
+        {
+          "seat": 5,
+          "general": "wuyi",
+          "identity": "loyal"
+        },
+        {
+          "seat": 6,
+          "general": "panzhangmazhong",
+          "identity": "spy"
+        },
+        {
+          "seat": 7,
+          "general": "gaoshun",
+          "identity": "rebel"
+        }
+      ],
+      "turns": 39,
+      "winner": "rebel",
+      "status": "finished",
+      "checkpoints": 96,
+      "questions": 175,
+      "damageEvents": 15,
+      "aiErrors": [],
+      "errors": [],
+      "living": [
+        {
+          "general": "guotufengji",
+          "identity": "rebel",
+          "hp": 3,
+          "hand": 1
+        },
+        {
+          "general": "yujin",
+          "identity": "rebel",
+          "hp": 2,
+          "hand": 3
+        },
+        {
+          "general": "zhangchunhua",
+          "identity": "rebel",
+          "hp": 3,
+          "hand": 3
+        },
+        {
+          "general": "wuyi",
+          "identity": "loyal",
+          "hp": 4,
+          "hand": 2
+        },
+        {
+          "general": "panzhangmazhong",
+          "identity": "spy",
+          "hp": 4,
+          "hand": 4
+        },
+        {
+          "general": "gaoshun",
+          "identity": "rebel",
+          "hp": 3,
+          "hand": 3
+        }
+      ]
+    },
+    {
+      "seed": 615152,
+      "roster": [
+        {
+          "seat": 0,
+          "general": "jiaxu",
+          "identity": "rebel"
+        },
+        {
+          "seat": 1,
+          "general": "caozhi",
+          "identity": "rebel"
+        },
+        {
+          "seat": 2,
+          "general": "fazheng",
+          "identity": "lord"
+        },
+        {
+          "seat": 3,
+          "general": "handang",
+          "identity": "spy"
+        },
+        {
+          "seat": 4,
+          "general": "liaohua",
+          "identity": "loyal"
+        },
+        {
+          "seat": 5,
+          "general": "lvmeng",
+          "identity": "loyal"
+        },
+        {
+          "seat": 6,
+          "general": "bulianshi",
+          "identity": "rebel"
+        },
+        {
+          "seat": 7,
+          "general": "luxun",
+          "identity": "rebel"
+        }
+      ],
+      "turns": 41,
+      "winner": "rebel",
+      "status": "finished",
+      "checkpoints": 107,
+      "questions": 184,
+      "damageEvents": 17,
+      "aiErrors": [],
+      "errors": [],
+      "living": [
+        {
+          "general": "jiaxu",
+          "identity": "rebel",
+          "hp": 3,
+          "hand": 3
+        },
+        {
+          "general": "caozhi",
+          "identity": "rebel",
+          "hp": 2,
+          "hand": 5
+        },
+        {
+          "general": "handang",
+          "identity": "spy",
+          "hp": 1,
+          "hand": 1
+        },
+        {
+          "general": "liaohua",
+          "identity": "loyal",
+          "hp": 4,
+          "hand": 3
+        },
+        {
+          "general": "lvmeng",
+          "identity": "loyal",
+          "hp": 4,
+          "hand": 4
+        },
+        {
+          "general": "bulianshi",
+          "identity": "rebel",
+          "hp": 3,
+          "hand": 1
+        }
+      ]
+    },
+    {
+      "seed": 615153,
+      "roster": [
+        {
+          "seat": 0,
+          "general": "xiahouyuan",
+          "identity": "rebel"
+        },
+        {
+          "seat": 1,
+          "general": "guyong",
+          "identity": "rebel"
+        },
+        {
+          "seat": 2,
+          "general": "jiangwei",
+          "identity": "rebel"
+        },
+        {
+          "seat": 3,
+          "general": "guanyu",
+          "identity": "rebel"
+        },
+        {
+          "seat": 4,
+          "general": "huaxiong",
+          "identity": "loyal"
+        },
+        {
+          "seat": 5,
+          "general": "liufeng",
+          "identity": "loyal"
+        },
+        {
+          "seat": 6,
+          "general": "caocao",
+          "identity": "lord"
+        },
+        {
+          "seat": 7,
+          "general": "manchong",
+          "identity": "spy"
+        }
+      ],
+      "turns": 10,
+      "winner": "rebel",
+      "status": "finished",
+      "checkpoints": 34,
+      "questions": 82,
+      "damageEvents": 11,
+      "aiErrors": [],
+      "errors": [],
+      "living": [
+        {
+          "general": "xiahouyuan",
+          "identity": "rebel",
+          "hp": 4,
+          "hand": 3
+        },
+        {
+          "general": "guyong",
+          "identity": "rebel",
+          "hp": 2,
+          "hand": 1
+        },
+        {
+          "general": "jiangwei",
+          "identity": "rebel",
+          "hp": 3,
+          "hand": 2
+        },
+        {
+          "general": "guanyu",
+          "identity": "rebel",
+          "hp": 2,
+          "hand": 4
+        },
+        {
+          "general": "huaxiong",
+          "identity": "loyal",
+          "hp": 5,
+          "hand": 5
+        },
+        {
+          "general": "liufeng",
+          "identity": "loyal",
+          "hp": 3,
+          "hand": 2
+        },
+        {
+          "general": "manchong",
+          "identity": "spy",
+          "hp": 2,
+          "hand": 2
+        }
+      ]
+    },
+    {
+      "seed": 615154,
+      "roster": [
+        {
+          "seat": 0,
+          "general": "caifuren",
+          "identity": "loyal"
+        },
+        {
+          "seat": 1,
+          "general": "xunyu",
+          "identity": "loyal"
+        },
+        {
+          "seat": 2,
+          "general": "simayi",
+          "identity": "rebel"
+        },
+        {
+          "seat": 3,
+          "general": "xuhuang",
+          "identity": "rebel"
+        },
+        {
+          "seat": 4,
+          "general": "dengai",
+          "identity": "rebel"
+        },
+        {
+          "seat": 5,
+          "general": "huangyueying",
+          "identity": "spy"
+        },
+        {
+          "seat": 6,
+          "general": "caorui",
+          "identity": "lord"
+        },
+        {
+          "seat": 7,
+          "general": "guohuai",
+          "identity": "rebel"
+        }
+      ],
+      "turns": 52,
+      "winner": "rebel",
+      "status": "finished",
+      "checkpoints": 143,
+      "questions": 329,
+      "damageEvents": 32,
+      "aiErrors": [],
+      "errors": [],
+      "living": [
+        {
+          "general": "xunyu",
+          "identity": "loyal",
+          "hp": 3,
+          "hand": 3
+        },
+        {
+          "general": "xuhuang",
+          "identity": "rebel",
+          "hp": 4,
+          "hand": 2
+        },
+        {
+          "general": "dengai",
+          "identity": "rebel",
+          "hp": 2,
+          "hand": 4
+        },
+        {
+          "general": "huangyueying",
+          "identity": "spy",
+          "hp": 3,
+          "hand": 2
+        },
+        {
+          "general": "guohuai",
+          "identity": "rebel",
+          "hp": 4,
+          "hand": 3
+        }
+      ]
+    },
+    {
+      "seed": 615155,
+      "roster": [
+        {
+          "seat": 0,
+          "general": "caocao",
+          "identity": "loyal"
+        },
+        {
+          "seat": 1,
+          "general": "luxun",
+          "identity": "rebel"
+        },
+        {
+          "seat": 2,
+          "general": "xiahouyuan",
+          "identity": "rebel"
+        },
+        {
+          "seat": 3,
+          "general": "chengpu",
+          "identity": "spy"
+        },
+        {
+          "seat": 4,
+          "general": "zhaoyun",
+          "identity": "rebel"
+        },
+        {
+          "seat": 5,
+          "general": "daqiao",
+          "identity": "lord"
+        },
+        {
+          "seat": 6,
+          "general": "wolong",
+          "identity": "loyal"
+        },
+        {
+          "seat": 7,
+          "general": "guanping",
+          "identity": "rebel"
+        }
+      ],
+      "turns": 68,
+      "winner": "rebel",
+      "status": "finished",
+      "checkpoints": 145,
+      "questions": 281,
+      "damageEvents": 32,
+      "aiErrors": [],
+      "errors": [],
+      "living": [
+        {
+          "general": "caocao",
+          "identity": "loyal",
+          "hp": 4,
+          "hand": 4
+        },
+        {
+          "general": "luxun",
+          "identity": "rebel",
+          "hp": 1,
+          "hand": 3
+        },
+        {
+          "general": "zhaoyun",
+          "identity": "rebel",
+          "hp": 2,
+          "hand": 2
+        }
+      ]
+    },
+    {
+      "seed": 615156,
+      "roster": [
+        {
+          "seat": 0,
+          "general": "taishici",
+          "identity": "lord"
+        },
+        {
+          "seat": 1,
+          "general": "handang",
+          "identity": "rebel"
+        },
+        {
+          "seat": 2,
+          "general": "xiahouyuan",
+          "identity": "loyal"
+        },
+        {
+          "seat": 3,
+          "general": "machao",
+          "identity": "loyal"
+        },
+        {
+          "seat": 4,
+          "general": "huangzhong",
+          "identity": "rebel"
+        },
+        {
+          "seat": 5,
+          "general": "chengong",
+          "identity": "spy"
+        },
+        {
+          "seat": 6,
+          "general": "zhoucang",
+          "identity": "rebel"
+        },
+        {
+          "seat": 7,
+          "general": "xushu",
+          "identity": "rebel"
+        }
+      ],
+      "turns": 17,
+      "winner": "rebel",
+      "status": "finished",
+      "checkpoints": 40,
+      "questions": 66,
+      "damageEvents": 4,
+      "aiErrors": [],
+      "errors": [],
+      "living": [
+        {
+          "general": "handang",
+          "identity": "rebel",
+          "hp": 4,
+          "hand": 3
+        },
+        {
+          "general": "xiahouyuan",
+          "identity": "loyal",
+          "hp": 4,
+          "hand": 2
+        },
+        {
+          "general": "machao",
+          "identity": "loyal",
+          "hp": 4,
+          "hand": 3
+        },
+        {
+          "general": "huangzhong",
+          "identity": "rebel",
+          "hp": 4,
+          "hand": 4
+        },
+        {
+          "general": "chengong",
+          "identity": "spy",
+          "hp": 3,
+          "hand": 3
+        },
+        {
+          "general": "zhoucang",
+          "identity": "rebel",
+          "hp": 4,
+          "hand": 2
+        },
+        {
+          "general": "xushu",
+          "identity": "rebel",
+          "hp": 3,
+          "hand": 3
+        }
+      ]
+    },
+    {
+      "seed": 615157,
+      "roster": [
+        {
+          "seat": 0,
+          "general": "zhuhuan",
+          "identity": "rebel"
+        },
+        {
+          "seat": 1,
+          "general": "caiwenji",
+          "identity": "spy"
+        },
+        {
+          "seat": 2,
+          "general": "madai",
+          "identity": "rebel"
+        },
+        {
+          "seat": 3,
+          "general": "zhouyu",
+          "identity": "rebel"
+        },
+        {
+          "seat": 4,
+          "general": "chengpu",
+          "identity": "loyal"
+        },
+        {
+          "seat": 5,
+          "general": "machao",
+          "identity": "rebel"
+        },
+        {
+          "seat": 6,
+          "general": "caozhen",
+          "identity": "loyal"
+        },
+        {
+          "seat": 7,
+          "general": "taishici",
+          "identity": "lord"
+        }
+      ],
+      "turns": 23,
+      "winner": "rebel",
+      "status": "finished",
+      "checkpoints": 57,
+      "questions": 130,
+      "damageEvents": 17,
+      "aiErrors": [],
+      "errors": [],
+      "living": [
+        {
+          "general": "zhuhuan",
+          "identity": "rebel",
+          "hp": 3,
+          "hand": 3
+        },
+        {
+          "general": "caiwenji",
+          "identity": "spy",
+          "hp": 1,
+          "hand": 1
+        },
+        {
+          "general": "zhouyu",
+          "identity": "rebel",
+          "hp": 3,
+          "hand": 3
+        },
+        {
+          "general": "chengpu",
+          "identity": "loyal",
+          "hp": 3,
+          "hand": 3
+        },
+        {
+          "general": "machao",
+          "identity": "rebel",
+          "hp": 2,
+          "hand": 0
+        },
+        {
+          "general": "caozhen",
+          "identity": "loyal",
+          "hp": 3,
+          "hand": 2
+        }
+      ]
+    },
+    {
+      "seed": 615158,
+      "roster": [
+        {
+          "seat": 0,
+          "general": "weiyan",
+          "identity": "rebel"
+        },
+        {
+          "seat": 1,
+          "general": "zhenji",
+          "identity": "loyal"
+        },
+        {
+          "seat": 2,
+          "general": "liaohua",
+          "identity": "rebel"
+        },
+        {
+          "seat": 3,
+          "general": "handang",
+          "identity": "spy"
+        },
+        {
+          "seat": 4,
+          "general": "xiaoqiao",
+          "identity": "loyal"
+        },
+        {
+          "seat": 5,
+          "general": "yujin",
+          "identity": "rebel"
+        },
+        {
+          "seat": 6,
+          "general": "caoren",
+          "identity": "lord"
+        },
+        {
+          "seat": 7,
+          "general": "zhaoyun",
+          "identity": "rebel"
+        }
+      ],
+      "turns": 25,
+      "winner": "rebel",
+      "status": "finished",
+      "checkpoints": 62,
+      "questions": 110,
+      "damageEvents": 15,
+      "aiErrors": [],
+      "errors": [],
+      "living": [
+        {
+          "general": "weiyan",
+          "identity": "rebel",
+          "hp": 1,
+          "hand": 0
+        },
+        {
+          "general": "zhenji",
+          "identity": "loyal",
+          "hp": 2,
+          "hand": 1
+        },
+        {
+          "general": "liaohua",
+          "identity": "rebel",
+          "hp": 3,
+          "hand": 3
+        },
+        {
+          "general": "handang",
+          "identity": "spy",
+          "hp": 2,
+          "hand": 2
+        },
+        {
+          "general": "xiaoqiao",
+          "identity": "loyal",
+          "hp": 2,
+          "hand": 0
+        },
+        {
+          "general": "yujin",
+          "identity": "rebel",
+          "hp": 4,
+          "hand": 2
+        },
+        {
+          "general": "zhaoyun",
+          "identity": "rebel",
+          "hp": 4,
+          "hand": 3
+        }
+      ]
+    },
+    {
+      "seed": 615159,
+      "roster": [
+        {
+          "seat": 0,
+          "general": "yuanshao",
+          "identity": "spy"
+        },
+        {
+          "seat": 1,
+          "general": "xunyou",
+          "identity": "rebel"
+        },
+        {
+          "seat": 2,
+          "general": "zhanghe",
+          "identity": "lord"
+        },
+        {
+          "seat": 3,
+          "general": "jiaxu",
+          "identity": "rebel"
+        },
+        {
+          "seat": 4,
+          "general": "pangtong",
+          "identity": "loyal"
+        },
+        {
+          "seat": 5,
+          "general": "wuguotai",
+          "identity": "rebel"
+        },
+        {
+          "seat": 6,
+          "general": "zuoci",
+          "identity": "loyal"
+        },
+        {
+          "seat": 7,
+          "general": "zhangyi",
+          "identity": "rebel"
+        }
+      ],
+      "turns": 32,
+      "winner": "rebel",
+      "status": "finished",
+      "checkpoints": 91,
+      "questions": 158,
+      "damageEvents": 15,
+      "aiErrors": [],
+      "errors": [],
+      "living": [
+        {
+          "general": "yuanshao",
+          "identity": "spy",
+          "hp": 4,
+          "hand": 4
+        },
+        {
+          "general": "xunyou",
+          "identity": "rebel",
+          "hp": 3,
+          "hand": 3
+        },
+        {
+          "general": "jiaxu",
+          "identity": "rebel",
+          "hp": 1,
+          "hand": 1
+        },
+        {
+          "general": "pangtong",
+          "identity": "loyal",
+          "hp": 2,
+          "hand": 2
+        },
+        {
+          "general": "wuguotai",
+          "identity": "rebel",
+          "hp": 3,
+          "hand": 3
+        },
+        {
+          "general": "zuoci",
+          "identity": "loyal",
+          "hp": 3,
+          "hand": 3
+        },
+        {
+          "general": "zhangyi",
+          "identity": "rebel",
+          "hp": 3,
+          "hand": 3
+        }
+      ]
+    },
+    {
+      "seed": 615160,
+      "roster": [
+        {
+          "seat": 0,
+          "general": "caiwenji",
+          "identity": "loyal"
+        },
+        {
+          "seat": 1,
+          "general": "taishici",
+          "identity": "rebel"
+        },
+        {
+          "seat": 2,
+          "general": "sunshangxiang",
+          "identity": "rebel"
+        },
+        {
+          "seat": 3,
+          "general": "pangtong",
+          "identity": "lord"
+        },
+        {
+          "seat": 4,
+          "general": "zhongyao",
+          "identity": "rebel"
+        },
+        {
+          "seat": 5,
+          "general": "caozhen",
+          "identity": "spy"
+        },
+        {
+          "seat": 6,
+          "general": "guojia",
+          "identity": "loyal"
+        },
+        {
+          "seat": 7,
+          "general": "yufan",
+          "identity": "rebel"
+        }
+      ],
+      "turns": 63,
+      "winner": "rebel",
+      "status": "finished",
+      "checkpoints": 150,
+      "questions": 328,
+      "damageEvents": 34,
+      "aiErrors": [],
+      "errors": [],
+      "living": [
+        {
+          "general": "sunshangxiang",
+          "identity": "rebel",
+          "hp": 3,
+          "hand": 4
+        },
+        {
+          "general": "zhongyao",
+          "identity": "rebel",
+          "hp": 2,
+          "hand": 2
+        },
+        {
+          "general": "caozhen",
+          "identity": "spy",
+          "hp": 2,
+          "hand": 2
+        },
+        {
+          "general": "guojia",
+          "identity": "loyal",
+          "hp": 3,
+          "hand": 1
+        },
+        {
+          "general": "yufan",
+          "identity": "rebel",
+          "hp": 3,
+          "hand": 4
+        }
+      ]
+    },
+    {
+      "seed": 615161,
+      "roster": [
+        {
+          "seat": 0,
+          "general": "zhuzhi",
+          "identity": "rebel"
+        },
+        {
+          "seat": 1,
+          "general": "huaxiong",
+          "identity": "rebel"
+        },
+        {
+          "seat": 2,
+          "general": "wuguotai",
+          "identity": "loyal"
+        },
+        {
+          "seat": 3,
+          "general": "gaoshun",
+          "identity": "rebel"
+        },
+        {
+          "seat": 4,
+          "general": "caocao",
+          "identity": "loyal"
+        },
+        {
+          "seat": 5,
+          "general": "zhangchunhua",
+          "identity": "rebel"
+        },
+        {
+          "seat": 6,
+          "general": "zhongyao",
+          "identity": "spy"
+        },
+        {
+          "seat": 7,
+          "general": "xunyou",
+          "identity": "lord"
+        }
+      ],
+      "turns": 19,
+      "winner": "rebel",
+      "status": "finished",
+      "checkpoints": 65,
+      "questions": 134,
+      "damageEvents": 9,
+      "aiErrors": [],
+      "errors": [],
+      "living": [
+        {
+          "general": "zhuzhi",
+          "identity": "rebel",
+          "hp": 4,
+          "hand": 3
+        },
+        {
+          "general": "huaxiong",
+          "identity": "rebel",
+          "hp": 6,
+          "hand": 3
+        },
+        {
+          "general": "wuguotai",
+          "identity": "loyal",
+          "hp": 3,
+          "hand": 1
+        },
+        {
+          "general": "gaoshun",
+          "identity": "rebel",
+          "hp": 4,
+          "hand": 3
+        },
+        {
+          "general": "caocao",
+          "identity": "loyal",
+          "hp": 4,
+          "hand": 3
+        },
+        {
+          "general": "zhangchunhua",
+          "identity": "rebel",
+          "hp": 3,
+          "hand": 0
+        },
+        {
+          "general": "zhongyao",
+          "identity": "spy",
+          "hp": 2,
+          "hand": 1
+        }
+      ]
+    },
+    {
+      "seed": 615162,
+      "roster": [
+        {
+          "seat": 0,
+          "general": "pangtong",
+          "identity": "rebel"
+        },
+        {
+          "seat": 1,
+          "general": "zhangliao",
+          "identity": "rebel"
+        },
+        {
+          "seat": 2,
+          "general": "hanhaoshihuan",
+          "identity": "rebel"
+        },
+        {
+          "seat": 3,
+          "general": "sunce",
+          "identity": "rebel"
+        },
+        {
+          "seat": 4,
+          "general": "panzhangmazhong",
+          "identity": "lord"
+        },
+        {
+          "seat": 5,
+          "general": "zhangchunhua",
+          "identity": "loyal"
+        },
+        {
+          "seat": 6,
+          "general": "wuyi",
+          "identity": "loyal"
+        },
+        {
+          "seat": 7,
+          "general": "lvmeng",
+          "identity": "spy"
+        }
+      ],
+      "turns": 501,
+      "winner": "timeout",
+      "status": "timeout",
+      "checkpoints": 4040,
+      "questions": 14282,
+      "damageEvents": 35,
+      "aiErrors": [],
+      "errors": [],
+      "living": [
+        {
+          "general": "pangtong",
+          "identity": "rebel",
+          "hp": 3,
+          "hand": 2
+        },
+        {
+          "general": "hanhaoshihuan",
+          "identity": "rebel",
+          "hp": 1,
+          "hand": 1
+        },
+        {
+          "general": "panzhangmazhong",
+          "identity": "lord",
+          "hp": 5,
+          "hand": 5
+        },
+        {
+          "general": "zhangchunhua",
+          "identity": "loyal",
+          "hp": 3,
+          "hand": 1
+        },
+        {
+          "general": "wuyi",
+          "identity": "loyal",
+          "hp": 3,
+          "hand": 3
+        },
+        {
+          "general": "lvmeng",
+          "identity": "spy",
+          "hp": 4,
+          "hand": 96
+        }
+      ]
+    },
+    {
+      "seed": 615163,
+      "roster": [
+        {
+          "seat": 0,
+          "general": "sunquan",
+          "identity": "loyal"
+        },
+        {
+          "seat": 1,
+          "general": "zhouyu",
+          "identity": "rebel"
+        },
+        {
+          "seat": 2,
+          "general": "xiahoushi",
+          "identity": "rebel"
+        },
+        {
+          "seat": 3,
+          "general": "weiyan",
+          "identity": "loyal"
+        },
+        {
+          "seat": 4,
+          "general": "fuhuanghou",
+          "identity": "lord"
+        },
+        {
+          "seat": 5,
+          "general": "zhangjiao",
+          "identity": "rebel"
+        },
+        {
+          "seat": 6,
+          "general": "zhonghui",
+          "identity": "spy"
+        },
+        {
+          "seat": 7,
+          "general": "xiaoqiao",
+          "identity": "rebel"
+        }
+      ],
+      "turns": 19,
+      "winner": "rebel",
+      "status": "finished",
+      "checkpoints": 62,
+      "questions": 126,
+      "damageEvents": 16,
+      "aiErrors": [],
+      "errors": [],
+      "living": [
+        {
+          "general": "sunquan",
+          "identity": "loyal",
+          "hp": 3,
+          "hand": 3
+        },
+        {
+          "general": "zhouyu",
+          "identity": "rebel",
+          "hp": 1,
+          "hand": 3
+        },
+        {
+          "general": "xiahoushi",
+          "identity": "rebel",
+          "hp": 3,
+          "hand": 3
+        },
+        {
+          "general": "weiyan",
+          "identity": "loyal",
+          "hp": 4,
+          "hand": 1
+        },
+        {
+          "general": "zhonghui",
+          "identity": "spy",
+          "hp": 3,
+          "hand": 4
+        },
+        {
+          "general": "xiaoqiao",
+          "identity": "rebel",
+          "hp": 1,
+          "hand": 1
+        }
+      ]
+    },
+    {
+      "seed": 615164,
+      "roster": [
+        {
+          "seat": 0,
+          "general": "lusu",
+          "identity": "loyal"
+        },
+        {
+          "seat": 1,
+          "general": "zhuran",
+          "identity": "rebel"
+        },
+        {
+          "seat": 2,
+          "general": "caozhen",
+          "identity": "rebel"
+        },
+        {
+          "seat": 3,
+          "general": "wuyi",
+          "identity": "loyal"
+        },
+        {
+          "seat": 4,
+          "general": "masu",
+          "identity": "rebel"
+        },
+        {
+          "seat": 5,
+          "general": "zhangliao",
+          "identity": "spy"
+        },
+        {
+          "seat": 6,
+          "general": "zhongyao",
+          "identity": "rebel"
+        },
+        {
+          "seat": 7,
+          "general": "zhangjiao",
+          "identity": "lord"
+        }
+      ],
+      "turns": 37,
+      "winner": "rebel",
+      "status": "finished",
+      "checkpoints": 134,
+      "questions": 235,
+      "damageEvents": 26,
+      "aiErrors": [],
+      "errors": [],
+      "living": [
+        {
+          "general": "caozhen",
+          "identity": "rebel",
+          "hp": 2,
+          "hand": 1
+        },
+        {
+          "general": "wuyi",
+          "identity": "loyal",
+          "hp": 2,
+          "hand": 1
+        },
+        {
+          "general": "zhangliao",
+          "identity": "spy",
+          "hp": 3,
+          "hand": 0
+        }
+      ]
+    },
+    {
+      "seed": 615165,
+      "roster": [
+        {
+          "seat": 0,
+          "general": "pangde",
+          "identity": "rebel"
+        },
+        {
+          "seat": 1,
+          "general": "wuguotai",
+          "identity": "rebel"
+        },
+        {
+          "seat": 2,
+          "general": "sunxiu",
+          "identity": "loyal"
+        },
+        {
+          "seat": 3,
+          "general": "guohuai",
+          "identity": "rebel"
+        },
+        {
+          "seat": 4,
+          "general": "zhonghui",
+          "identity": "loyal"
+        },
+        {
+          "seat": 5,
+          "general": "zhoucang",
+          "identity": "rebel"
+        },
+        {
+          "seat": 6,
+          "general": "yuji",
+          "identity": "lord"
+        },
+        {
+          "seat": 7,
+          "general": "xiahoushi",
+          "identity": "spy"
+        }
+      ],
+      "turns": 20,
+      "winner": "rebel",
+      "status": "finished",
+      "checkpoints": 66,
+      "questions": 115,
+      "damageEvents": 17,
+      "aiErrors": [],
+      "errors": [],
+      "living": [
+        {
+          "general": "pangde",
+          "identity": "rebel",
+          "hp": 2,
+          "hand": 2
+        },
+        {
+          "general": "wuguotai",
+          "identity": "rebel",
+          "hp": 3,
+          "hand": 5
+        },
+        {
+          "general": "sunxiu",
+          "identity": "loyal",
+          "hp": 3,
+          "hand": 2
+        },
+        {
+          "general": "guohuai",
+          "identity": "rebel",
+          "hp": 4,
+          "hand": 3
+        },
+        {
+          "general": "zhonghui",
+          "identity": "loyal",
+          "hp": 1,
+          "hand": 5
+        },
+        {
+          "general": "zhoucang",
+          "identity": "rebel",
+          "hp": 3,
+          "hand": 2
+        },
+        {
+          "general": "xiahoushi",
+          "identity": "spy",
+          "hp": 3,
+          "hand": 2
+        }
+      ]
+    },
+    {
+      "seed": 615166,
+      "roster": [
+        {
+          "seat": 0,
+          "general": "sunxiu",
+          "identity": "loyal"
+        },
+        {
+          "seat": 1,
+          "general": "zhangchunhua",
+          "identity": "rebel"
+        },
+        {
+          "seat": 2,
+          "general": "menghuo",
+          "identity": "rebel"
+        },
+        {
+          "seat": 3,
+          "general": "xiahouyuan",
+          "identity": "spy"
+        },
+        {
+          "seat": 4,
+          "general": "simayi",
+          "identity": "rebel"
+        },
+        {
+          "seat": 5,
+          "general": "dongzhuo",
+          "identity": "rebel"
+        },
+        {
+          "seat": 6,
+          "general": "hanhaoshihuan",
+          "identity": "loyal"
+        },
+        {
+          "seat": 7,
+          "general": "liuchen",
+          "identity": "lord"
+        }
+      ],
+      "turns": 18,
+      "winner": "rebel",
+      "status": "finished",
+      "checkpoints": 55,
+      "questions": 91,
+      "damageEvents": 15,
+      "aiErrors": [],
+      "errors": [],
+      "living": [
+        {
+          "general": "zhangchunhua",
+          "identity": "rebel",
+          "hp": 3,
+          "hand": 3
+        },
+        {
+          "general": "menghuo",
+          "identity": "rebel",
+          "hp": 3,
+          "hand": 3
+        },
+        {
+          "general": "xiahouyuan",
+          "identity": "spy",
+          "hp": 4,
+          "hand": 1
+        },
+        {
+          "general": "simayi",
+          "identity": "rebel",
+          "hp": 2,
+          "hand": 1
+        },
+        {
+          "general": "dongzhuo",
+          "identity": "rebel",
+          "hp": 5,
+          "hand": 6
+        },
+        {
+          "general": "hanhaoshihuan",
+          "identity": "loyal",
+          "hp": 3,
+          "hand": 3
+        }
+      ]
+    },
+    {
+      "seed": 615167,
+      "roster": [
+        {
+          "seat": 0,
+          "general": "sunjian",
+          "identity": "rebel"
+        },
+        {
+          "seat": 1,
+          "general": "chengong",
+          "identity": "rebel"
+        },
+        {
+          "seat": 2,
+          "general": "wuguotai",
+          "identity": "spy"
+        },
+        {
+          "seat": 3,
+          "general": "guanyu",
+          "identity": "rebel"
+        },
+        {
+          "seat": 4,
+          "general": "liru",
+          "identity": "loyal"
+        },
+        {
+          "seat": 5,
+          "general": "yuanshao",
+          "identity": "rebel"
+        },
+        {
+          "seat": 6,
+          "general": "zhangfei",
+          "identity": "loyal"
+        },
+        {
+          "seat": 7,
+          "general": "luxun",
+          "identity": "lord"
+        }
+      ],
+      "turns": 26,
+      "winner": "rebel",
+      "status": "finished",
+      "checkpoints": 68,
+      "questions": 121,
+      "damageEvents": 17,
+      "aiErrors": [],
+      "errors": [],
+      "living": [
+        {
+          "general": "sunjian",
+          "identity": "rebel",
+          "hp": 1,
+          "hand": 1
+        },
+        {
+          "general": "chengong",
+          "identity": "rebel",
+          "hp": 2,
+          "hand": 3
+        },
+        {
+          "general": "wuguotai",
+          "identity": "spy",
+          "hp": 3,
+          "hand": 2
+        },
+        {
+          "general": "guanyu",
+          "identity": "rebel",
+          "hp": 4,
+          "hand": 3
+        },
+        {
+          "general": "liru",
+          "identity": "loyal",
+          "hp": 3,
+          "hand": 6
+        },
+        {
+          "general": "zhangfei",
+          "identity": "loyal",
+          "hp": 4,
+          "hand": 2
+        }
+      ]
+    },
+    {
+      "seed": 615168,
+      "roster": [
+        {
+          "seat": 0,
+          "general": "zhangliao",
+          "identity": "rebel"
+        },
+        {
+          "seat": 1,
+          "general": "guotufengji",
+          "identity": "rebel"
+        },
+        {
+          "seat": 2,
+          "general": "xunyou",
+          "identity": "loyal"
+        },
+        {
+          "seat": 3,
+          "general": "caoxiu",
+          "identity": "loyal"
+        },
+        {
+          "seat": 4,
+          "general": "sunxiu",
+          "identity": "spy"
+        },
+        {
+          "seat": 5,
+          "general": "zhangyi",
+          "identity": "rebel"
+        },
+        {
+          "seat": 6,
+          "general": "guanping",
+          "identity": "rebel"
+        },
+        {
+          "seat": 7,
+          "general": "guanyu",
+          "identity": "lord"
+        }
+      ],
+      "turns": 18,
+      "winner": "rebel",
+      "status": "finished",
+      "checkpoints": 52,
+      "questions": 110,
+      "damageEvents": 10,
+      "aiErrors": [],
+      "errors": [],
+      "living": [
+        {
+          "general": "zhangliao",
+          "identity": "rebel",
+          "hp": 3,
+          "hand": 2
+        },
+        {
+          "general": "guotufengji",
+          "identity": "rebel",
+          "hp": 3,
+          "hand": 0
+        },
+        {
+          "general": "xunyou",
+          "identity": "loyal",
+          "hp": 3,
+          "hand": 0
+        },
+        {
+          "general": "caoxiu",
+          "identity": "loyal",
+          "hp": 3,
+          "hand": 1
+        },
+        {
+          "general": "sunxiu",
+          "identity": "spy",
+          "hp": 3,
+          "hand": 3
+        },
+        {
+          "general": "zhangyi",
+          "identity": "rebel",
+          "hp": 4,
+          "hand": 4
+        },
+        {
+          "general": "guanping",
+          "identity": "rebel",
+          "hp": 3,
+          "hand": 0
+        }
+      ]
+    },
+    {
+      "seed": 615169,
+      "roster": [
+        {
+          "seat": 0,
+          "general": "chengpu",
+          "identity": "loyal"
+        },
+        {
+          "seat": 1,
+          "general": "liuchen",
+          "identity": "lord"
+        },
+        {
+          "seat": 2,
+          "general": "masu",
+          "identity": "loyal"
+        },
+        {
+          "seat": 3,
+          "general": "lusu",
+          "identity": "rebel"
+        },
+        {
+          "seat": 4,
+          "general": "dengai",
+          "identity": "spy"
+        },
+        {
+          "seat": 5,
+          "general": "zhuzhi",
+          "identity": "rebel"
+        },
+        {
+          "seat": 6,
+          "general": "jiaxu",
+          "identity": "rebel"
+        },
+        {
+          "seat": 7,
+          "general": "zhurong",
+          "identity": "rebel"
+        }
+      ],
+      "turns": 79,
+      "winner": "rebel",
+      "status": "finished",
+      "checkpoints": 228,
+      "questions": 365,
+      "damageEvents": 35,
+      "aiErrors": [],
+      "errors": [],
+      "living": [
+        {
+          "general": "zhuzhi",
+          "identity": "rebel",
+          "hp": 3,
+          "hand": 3
+        },
+        {
+          "general": "jiaxu",
+          "identity": "rebel",
+          "hp": 3,
+          "hand": 4
+        }
+      ]
+    },
+    {
+      "seed": 615170,
+      "roster": [
+        {
+          "seat": 0,
+          "general": "wolong",
+          "identity": "rebel"
+        },
+        {
+          "seat": 1,
+          "general": "huaxiong",
+          "identity": "spy"
+        },
+        {
+          "seat": 2,
+          "general": "gaoshun",
+          "identity": "rebel"
+        },
+        {
+          "seat": 3,
+          "general": "xusheng",
+          "identity": "rebel"
+        },
+        {
+          "seat": 4,
+          "general": "zhonghui",
+          "identity": "rebel"
+        },
+        {
+          "seat": 5,
+          "general": "lingtong",
+          "identity": "loyal"
+        },
+        {
+          "seat": 6,
+          "general": "chengpu",
+          "identity": "loyal"
+        },
+        {
+          "seat": 7,
+          "general": "yuanshao",
+          "identity": "lord"
+        }
+      ],
+      "turns": 102,
+      "winner": "rebel",
+      "status": "finished",
+      "checkpoints": 217,
+      "questions": 405,
+      "damageEvents": 38,
+      "aiErrors": [],
+      "errors": [],
+      "living": [
+        {
+          "general": "huaxiong",
+          "identity": "spy",
+          "hp": 6,
+          "hand": 4
+        },
+        {
+          "general": "gaoshun",
+          "identity": "rebel",
+          "hp": 1,
+          "hand": 1
+        },
+        {
+          "general": "xusheng",
+          "identity": "rebel",
+          "hp": 3,
+          "hand": 2
+        }
+      ]
+    },
+    {
+      "seed": 615171,
+      "roster": [
+        {
+          "seat": 0,
+          "general": "liushan",
+          "identity": "rebel"
+        },
+        {
+          "seat": 1,
+          "general": "sunce",
+          "identity": "loyal"
+        },
+        {
+          "seat": 2,
+          "general": "chengong",
+          "identity": "loyal"
+        },
+        {
+          "seat": 3,
+          "general": "sunjian",
+          "identity": "rebel"
+        },
+        {
+          "seat": 4,
+          "general": "guanxingzhangbao",
+          "identity": "lord"
+        },
+        {
+          "seat": 5,
+          "general": "caocao",
+          "identity": "rebel"
+        },
+        {
+          "seat": 6,
+          "general": "huanggai",
+          "identity": "rebel"
+        },
+        {
+          "seat": 7,
+          "general": "xiahouyuan",
+          "identity": "spy"
+        }
+      ],
+      "turns": 16,
+      "winner": "rebel",
+      "status": "finished",
+      "checkpoints": 39,
+      "questions": 88,
+      "damageEvents": 11,
+      "aiErrors": [],
+      "errors": [],
+      "living": [
+        {
+          "general": "liushan",
+          "identity": "rebel",
+          "hp": 3,
+          "hand": 3
+        },
+        {
+          "general": "sunce",
+          "identity": "loyal",
+          "hp": 3,
+          "hand": 3
+        },
+        {
+          "general": "chengong",
+          "identity": "loyal",
+          "hp": 2,
+          "hand": 2
+        },
+        {
+          "general": "sunjian",
+          "identity": "rebel",
+          "hp": 2,
+          "hand": 1
+        },
+        {
+          "general": "caocao",
+          "identity": "rebel",
+          "hp": 2,
+          "hand": 3
+        },
+        {
+          "general": "huanggai",
+          "identity": "rebel",
+          "hp": 4,
+          "hand": 3
+        },
+        {
+          "general": "xiahouyuan",
+          "identity": "spy",
+          "hp": 4,
+          "hand": 2
+        }
+      ]
+    },
+    {
+      "seed": 615172,
+      "roster": [
+        {
+          "seat": 0,
+          "general": "zhoucang",
+          "identity": "rebel"
+        },
+        {
+          "seat": 1,
+          "general": "zhuzhi",
+          "identity": "lord"
+        },
+        {
+          "seat": 2,
+          "general": "dongzhuo",
+          "identity": "loyal"
+        },
+        {
+          "seat": 3,
+          "general": "caozhang",
+          "identity": "rebel"
+        },
+        {
+          "seat": 4,
+          "general": "jushou",
+          "identity": "spy"
+        },
+        {
+          "seat": 5,
+          "general": "zhanghe",
+          "identity": "rebel"
+        },
+        {
+          "seat": 6,
+          "general": "huanggai",
+          "identity": "rebel"
+        },
+        {
+          "seat": 7,
+          "general": "caiwenji",
+          "identity": "loyal"
+        }
+      ],
+      "turns": 76,
+      "winner": "lord",
+      "status": "finished",
+      "checkpoints": 196,
+      "questions": 368,
+      "damageEvents": 41,
+      "aiErrors": [],
+      "errors": [],
+      "living": [
+        {
+          "general": "zhuzhi",
+          "identity": "lord",
+          "hp": 2,
+          "hand": 5
+        },
+        {
+          "general": "caiwenji",
+          "identity": "loyal",
+          "hp": 3,
+          "hand": 1
+        }
+      ]
+    },
+    {
+      "seed": 615173,
+      "roster": [
+        {
+          "seat": 0,
+          "general": "guanxingzhangbao",
+          "identity": "rebel"
+        },
+        {
+          "seat": 1,
+          "general": "pangde",
+          "identity": "rebel"
+        },
+        {
+          "seat": 2,
+          "general": "zhangsong",
+          "identity": "rebel"
+        },
+        {
+          "seat": 3,
+          "general": "manchong",
+          "identity": "loyal"
+        },
+        {
+          "seat": 4,
+          "general": "xunyou",
+          "identity": "loyal"
+        },
+        {
+          "seat": 5,
+          "general": "huatuo",
+          "identity": "rebel"
+        },
+        {
+          "seat": 6,
+          "general": "masu",
+          "identity": "spy"
+        },
+        {
+          "seat": 7,
+          "general": "xusheng",
+          "identity": "lord"
+        }
+      ],
+      "turns": 10,
+      "winner": "rebel",
+      "status": "finished",
+      "checkpoints": 76,
+      "questions": 110,
+      "damageEvents": 4,
+      "aiErrors": [],
+      "errors": [],
+      "living": [
+        {
+          "general": "guanxingzhangbao",
+          "identity": "rebel",
+          "hp": 4,
+          "hand": 0
+        },
+        {
+          "general": "pangde",
+          "identity": "rebel",
+          "hp": 4,
+          "hand": 4
+        },
+        {
+          "general": "manchong",
+          "identity": "loyal",
+          "hp": 3,
+          "hand": 0
+        },
+        {
+          "general": "xunyou",
+          "identity": "loyal",
+          "hp": 3,
+          "hand": 1
+        },
+        {
+          "general": "huatuo",
+          "identity": "rebel",
+          "hp": 3,
+          "hand": 3
+        },
+        {
+          "general": "masu",
+          "identity": "spy",
+          "hp": 3,
+          "hand": 3
+        }
+      ]
+    },
+    {
+      "seed": 615174,
+      "roster": [
+        {
+          "seat": 0,
+          "general": "guanyu",
+          "identity": "loyal"
+        },
+        {
+          "seat": 1,
+          "general": "caozhen",
+          "identity": "rebel"
+        },
+        {
+          "seat": 2,
+          "general": "caorui",
+          "identity": "lord"
+        },
+        {
+          "seat": 3,
+          "general": "chenqun",
+          "identity": "loyal"
+        },
+        {
+          "seat": 4,
+          "general": "taishici",
+          "identity": "rebel"
+        },
+        {
+          "seat": 5,
+          "general": "guotufengji",
+          "identity": "rebel"
+        },
+        {
+          "seat": 6,
+          "general": "huaxiong",
+          "identity": "rebel"
+        },
+        {
+          "seat": 7,
+          "general": "caiwenji",
+          "identity": "spy"
+        }
+      ],
+      "turns": 42,
+      "winner": "rebel",
+      "status": "finished",
+      "checkpoints": 116,
+      "questions": 271,
+      "damageEvents": 24,
+      "aiErrors": [],
+      "errors": [],
+      "living": [
+        {
+          "general": "guanyu",
+          "identity": "loyal",
+          "hp": 4,
+          "hand": 4
+        },
+        {
+          "general": "chenqun",
+          "identity": "loyal",
+          "hp": 3,
+          "hand": 1
+        },
+        {
+          "general": "taishici",
+          "identity": "rebel",
+          "hp": 3,
+          "hand": 4
+        },
+        {
+          "general": "huaxiong",
+          "identity": "rebel",
+          "hp": 3,
+          "hand": 9
+        },
+        {
+          "general": "caiwenji",
+          "identity": "spy",
+          "hp": 2,
+          "hand": 1
+        }
+      ]
+    },
+    {
+      "seed": 615175,
+      "roster": [
+        {
+          "seat": 0,
+          "general": "fazheng",
+          "identity": "spy"
+        },
+        {
+          "seat": 1,
+          "general": "machao",
+          "identity": "lord"
+        },
+        {
+          "seat": 2,
+          "general": "caozhi",
+          "identity": "rebel"
+        },
+        {
+          "seat": 3,
+          "general": "caoren",
+          "identity": "rebel"
+        },
+        {
+          "seat": 4,
+          "general": "huanggai",
+          "identity": "loyal"
+        },
+        {
+          "seat": 5,
+          "general": "zhonghui",
+          "identity": "rebel"
+        },
+        {
+          "seat": 6,
+          "general": "pangtong",
+          "identity": "loyal"
+        },
+        {
+          "seat": 7,
+          "general": "menghuo",
+          "identity": "rebel"
+        }
+      ],
+      "turns": 39,
+      "winner": "rebel",
+      "status": "finished",
+      "checkpoints": 102,
+      "questions": 208,
+      "damageEvents": 17,
+      "aiErrors": [],
+      "errors": [],
+      "living": [
+        {
+          "general": "fazheng",
+          "identity": "spy",
+          "hp": 3,
+          "hand": 3
+        },
+        {
+          "general": "caozhi",
+          "identity": "rebel",
+          "hp": 3,
+          "hand": 2
+        },
+        {
+          "general": "caoren",
+          "identity": "rebel",
+          "hp": 3,
+          "hand": 5
+        },
+        {
+          "general": "huanggai",
+          "identity": "loyal",
+          "hp": 4,
+          "hand": 3
+        },
+        {
+          "general": "zhonghui",
+          "identity": "rebel",
+          "hp": 3,
+          "hand": 4
+        },
+        {
+          "general": "pangtong",
+          "identity": "loyal",
+          "hp": 1,
+          "hand": 1
+        },
+        {
+          "general": "menghuo",
+          "identity": "rebel",
+          "hp": 3,
+          "hand": 1
+        }
+      ]
+    },
+    {
+      "seed": 615176,
+      "roster": [
+        {
+          "seat": 0,
+          "general": "taishici",
+          "identity": "rebel"
+        },
+        {
+          "seat": 1,
+          "general": "caoxiu",
+          "identity": "spy"
+        },
+        {
+          "seat": 2,
+          "general": "panzhangmazhong",
+          "identity": "rebel"
+        },
+        {
+          "seat": 3,
+          "general": "yujin",
+          "identity": "loyal"
+        },
+        {
+          "seat": 4,
+          "general": "liuchen",
+          "identity": "loyal"
+        },
+        {
+          "seat": 5,
+          "general": "guyong",
+          "identity": "rebel"
+        },
+        {
+          "seat": 6,
+          "general": "zhugeliang",
+          "identity": "rebel"
+        },
+        {
+          "seat": 7,
+          "general": "caochong",
+          "identity": "lord"
+        }
+      ],
+      "turns": 58,
+      "winner": "rebel",
+      "status": "finished",
+      "checkpoints": 142,
+      "questions": 288,
+      "damageEvents": 13,
+      "aiErrors": [],
+      "errors": [],
+      "living": [
+        {
+          "general": "taishici",
+          "identity": "rebel",
+          "hp": 3,
+          "hand": 4
+        },
+        {
+          "general": "caoxiu",
+          "identity": "spy",
+          "hp": 3,
+          "hand": 2
+        },
+        {
+          "general": "panzhangmazhong",
+          "identity": "rebel",
+          "hp": 3,
+          "hand": 4
+        },
+        {
+          "general": "yujin",
+          "identity": "loyal",
+          "hp": 3,
+          "hand": 3
+        },
+        {
+          "general": "guyong",
+          "identity": "rebel",
+          "hp": 2,
+          "hand": 3
+        },
+        {
+          "general": "zhugeliang",
+          "identity": "rebel",
+          "hp": 1,
+          "hand": 0
+        }
+      ]
+    },
+    {
+      "seed": 615177,
+      "roster": [
+        {
+          "seat": 0,
+          "general": "zhangliao",
+          "identity": "rebel"
+        },
+        {
+          "seat": 1,
+          "general": "zuoci",
+          "identity": "rebel"
+        },
+        {
+          "seat": 2,
+          "general": "yufan",
+          "identity": "rebel"
+        },
+        {
+          "seat": 3,
+          "general": "jiangwei",
+          "identity": "rebel"
+        },
+        {
+          "seat": 4,
+          "general": "zhugeliang",
+          "identity": "lord"
+        },
+        {
+          "seat": 5,
+          "general": "sunquan",
+          "identity": "spy"
+        },
+        {
+          "seat": 6,
+          "general": "xiaoqiao",
+          "identity": "loyal"
+        },
+        {
+          "seat": 7,
+          "general": "caochong",
+          "identity": "loyal"
+        }
+      ],
+      "turns": 155,
+      "winner": "lord",
+      "status": "finished",
+      "checkpoints": 284,
+      "questions": 715,
+      "damageEvents": 26,
+      "aiErrors": [],
+      "errors": [],
+      "living": [
+        {
+          "general": "zhugeliang",
+          "identity": "lord",
+          "hp": 4,
+          "hand": 2
+        },
+        {
+          "general": "xiaoqiao",
+          "identity": "loyal",
+          "hp": 3,
+          "hand": 3
+        },
+        {
+          "general": "caochong",
+          "identity": "loyal",
+          "hp": 3,
+          "hand": 2
+        }
+      ]
+    },
+    {
+      "seed": 615178,
+      "roster": [
+        {
+          "seat": 0,
+          "general": "xiahoushi",
+          "identity": "loyal"
+        },
+        {
+          "seat": 1,
+          "general": "lusu",
+          "identity": "loyal"
+        },
+        {
+          "seat": 2,
+          "general": "caiwenji",
+          "identity": "lord"
+        },
+        {
+          "seat": 3,
+          "general": "xuhuang",
+          "identity": "rebel"
+        },
+        {
+          "seat": 4,
+          "general": "luxun",
+          "identity": "rebel"
+        },
+        {
+          "seat": 5,
+          "general": "wuguotai",
+          "identity": "rebel"
+        },
+        {
+          "seat": 6,
+          "general": "guohuai",
+          "identity": "rebel"
+        },
+        {
+          "seat": 7,
+          "general": "dongzhuo",
+          "identity": "spy"
+        }
+      ],
+      "turns": 40,
+      "winner": "rebel",
+      "status": "finished",
+      "checkpoints": 123,
+      "questions": 225,
+      "damageEvents": 24,
+      "aiErrors": [],
+      "errors": [],
+      "living": [
+        {
+          "general": "xiahoushi",
+          "identity": "loyal",
+          "hp": 3,
+          "hand": 2
+        },
+        {
+          "general": "lusu",
+          "identity": "loyal",
+          "hp": 2,
+          "hand": 2
+        },
+        {
+          "general": "xuhuang",
+          "identity": "rebel",
+          "hp": 3,
+          "hand": 1
+        },
+        {
+          "general": "wuguotai",
+          "identity": "rebel",
+          "hp": 2,
+          "hand": 0
+        },
+        {
+          "general": "guohuai",
+          "identity": "rebel",
+          "hp": 2,
+          "hand": 3
+        },
+        {
+          "general": "dongzhuo",
+          "identity": "spy",
+          "hp": 2,
+          "hand": 2
+        }
+      ]
+    },
+    {
+      "seed": 615179,
+      "roster": [
+        {
+          "seat": 0,
+          "general": "yuanshao",
+          "identity": "lord"
+        },
+        {
+          "seat": 1,
+          "general": "zhongyao",
+          "identity": "loyal"
+        },
+        {
+          "seat": 2,
+          "general": "liushan",
+          "identity": "rebel"
+        },
+        {
+          "seat": 3,
+          "general": "xushu",
+          "identity": "rebel"
+        },
+        {
+          "seat": 4,
+          "general": "sunshangxiang",
+          "identity": "loyal"
+        },
+        {
+          "seat": 5,
+          "general": "simayi",
+          "identity": "rebel"
+        },
+        {
+          "seat": 6,
+          "general": "liru",
+          "identity": "spy"
+        },
+        {
+          "seat": 7,
+          "general": "caorui",
+          "identity": "rebel"
+        }
+      ],
+      "turns": 62,
+      "winner": "rebel",
+      "status": "finished",
+      "checkpoints": 150,
+      "questions": 311,
+      "damageEvents": 26,
+      "aiErrors": [],
+      "errors": [],
+      "living": [
+        {
+          "general": "xushu",
+          "identity": "rebel",
+          "hp": 3,
+          "hand": 3
+        },
+        {
+          "general": "liru",
+          "identity": "spy",
+          "hp": 3,
+          "hand": 4
+        }
+      ]
+    },
+    {
+      "seed": 615180,
+      "roster": [
+        {
+          "seat": 0,
+          "general": "zhangchunhua",
+          "identity": "lord"
+        },
+        {
+          "seat": 1,
+          "general": "sunxiu",
+          "identity": "loyal"
+        },
+        {
+          "seat": 2,
+          "general": "yanliang",
+          "identity": "spy"
+        },
+        {
+          "seat": 3,
+          "general": "gongsunshan",
+          "identity": "rebel"
+        },
+        {
+          "seat": 4,
+          "general": "lvmeng",
+          "identity": "rebel"
+        },
+        {
+          "seat": 5,
+          "general": "zhoucang",
+          "identity": "rebel"
+        },
+        {
+          "seat": 6,
+          "general": "jushou",
+          "identity": "loyal"
+        },
+        {
+          "seat": 7,
+          "general": "dongzhuo",
+          "identity": "rebel"
+        }
+      ],
+      "turns": 83,
+      "winner": "rebel",
+      "status": "finished",
+      "checkpoints": 191,
+      "questions": 438,
+      "damageEvents": 28,
+      "aiErrors": [],
+      "errors": [],
+      "living": [
+        {
+          "general": "sunxiu",
+          "identity": "loyal",
+          "hp": 2,
+          "hand": 0
+        },
+        {
+          "general": "yanliang",
+          "identity": "spy",
+          "hp": 3,
+          "hand": 1
+        },
+        {
+          "general": "gongsunshan",
+          "identity": "rebel",
+          "hp": 3,
+          "hand": 2
+        },
+        {
+          "general": "lvmeng",
+          "identity": "rebel",
+          "hp": 1,
+          "hand": 0
+        }
+      ]
+    },
+    {
+      "seed": 615181,
+      "roster": [
+        {
+          "seat": 0,
+          "general": "xiahouyuan",
+          "identity": "loyal"
+        },
+        {
+          "seat": 1,
+          "general": "wangyi",
+          "identity": "rebel"
+        },
+        {
+          "seat": 2,
+          "general": "caozhen",
+          "identity": "rebel"
+        },
+        {
+          "seat": 3,
+          "general": "liushan",
+          "identity": "lord"
+        },
+        {
+          "seat": 4,
+          "general": "daqiao",
+          "identity": "spy"
+        },
+        {
+          "seat": 5,
+          "general": "huangzhong",
+          "identity": "rebel"
+        },
+        {
+          "seat": 6,
+          "general": "gongsunshan",
+          "identity": "rebel"
+        },
+        {
+          "seat": 7,
+          "general": "guanyu",
+          "identity": "loyal"
+        }
+      ],
+      "turns": 23,
+      "winner": "rebel",
+      "status": "finished",
+      "checkpoints": 65,
+      "questions": 149,
+      "damageEvents": 18,
+      "aiErrors": [],
+      "errors": [],
+      "living": [
+        {
+          "general": "xiahouyuan",
+          "identity": "loyal",
+          "hp": 3,
+          "hand": 0
+        },
+        {
+          "general": "wangyi",
+          "identity": "rebel",
+          "hp": 2,
+          "hand": 1
+        },
+        {
+          "general": "daqiao",
+          "identity": "spy",
+          "hp": 3,
+          "hand": 3
+        },
+        {
+          "general": "guanyu",
+          "identity": "loyal",
+          "hp": 2,
+          "hand": 2
+        }
+      ]
+    },
+    {
+      "seed": 615182,
+      "roster": [
+        {
+          "seat": 0,
+          "general": "zhuran",
+          "identity": "spy"
+        },
+        {
+          "seat": 1,
+          "general": "caopi",
+          "identity": "rebel"
+        },
+        {
+          "seat": 2,
+          "general": "xiaoqiao",
+          "identity": "loyal"
+        },
+        {
+          "seat": 3,
+          "general": "jushou",
+          "identity": "lord"
+        },
+        {
+          "seat": 4,
+          "general": "zhangliao",
+          "identity": "rebel"
+        },
+        {
+          "seat": 5,
+          "general": "xuchu",
+          "identity": "rebel"
+        },
+        {
+          "seat": 6,
+          "general": "yuji",
+          "identity": "loyal"
+        },
+        {
+          "seat": 7,
+          "general": "simayi",
+          "identity": "rebel"
+        }
+      ],
+      "turns": 337,
+      "winner": "rebel",
+      "status": "finished",
+      "checkpoints": 724,
+      "questions": 1166,
+      "damageEvents": 118,
+      "aiErrors": [],
+      "errors": [],
+      "living": [
+        {
+          "general": "caopi",
+          "identity": "rebel",
+          "hp": 3,
+          "hand": 5
+        },
+        {
+          "general": "xiaoqiao",
+          "identity": "loyal",
+          "hp": 2,
+          "hand": 1
+        },
+        {
+          "general": "zhangliao",
+          "identity": "rebel",
+          "hp": 3,
+          "hand": 3
+        }
+      ]
+    },
+    {
+      "seed": 615183,
+      "roster": [
+        {
+          "seat": 0,
+          "general": "dongzhuo",
+          "identity": "spy"
+        },
+        {
+          "seat": 1,
+          "general": "liubei",
+          "identity": "rebel"
+        },
+        {
+          "seat": 2,
+          "general": "zhangliao",
+          "identity": "rebel"
+        },
+        {
+          "seat": 3,
+          "general": "chenqun",
+          "identity": "loyal"
+        },
+        {
+          "seat": 4,
+          "general": "caozhi",
+          "identity": "loyal"
+        },
+        {
+          "seat": 5,
+          "general": "xushu",
+          "identity": "rebel"
+        },
+        {
+          "seat": 6,
+          "general": "huangyueying",
+          "identity": "rebel"
+        },
+        {
+          "seat": 7,
+          "general": "masu",
+          "identity": "lord"
+        }
+      ],
+      "turns": 24,
+      "winner": "rebel",
+      "status": "finished",
+      "checkpoints": 63,
+      "questions": 113,
+      "damageEvents": 14,
+      "aiErrors": [],
+      "errors": [],
+      "living": [
+        {
+          "general": "dongzhuo",
+          "identity": "spy",
+          "hp": 1,
+          "hand": 2
+        },
+        {
+          "general": "liubei",
+          "identity": "rebel",
+          "hp": 1,
+          "hand": 1
+        },
+        {
+          "general": "zhangliao",
+          "identity": "rebel",
+          "hp": 3,
+          "hand": 3
+        },
+        {
+          "general": "chenqun",
+          "identity": "loyal",
+          "hp": 1,
+          "hand": 0
+        },
+        {
+          "general": "caozhi",
+          "identity": "loyal",
+          "hp": 3,
+          "hand": 4
+        },
+        {
+          "general": "xushu",
+          "identity": "rebel",
+          "hp": 3,
+          "hand": 3
+        },
+        {
+          "general": "huangyueying",
+          "identity": "rebel",
+          "hp": 2,
+          "hand": 0
+        }
+      ]
+    },
+    {
+      "seed": 615184,
+      "roster": [
+        {
+          "seat": 0,
+          "general": "guyong",
+          "identity": "rebel"
+        },
+        {
+          "seat": 1,
+          "general": "daqiao",
+          "identity": "loyal"
+        },
+        {
+          "seat": 2,
+          "general": "huangzhong",
+          "identity": "spy"
+        },
+        {
+          "seat": 3,
+          "general": "caoren",
+          "identity": "rebel"
+        },
+        {
+          "seat": 4,
+          "general": "chengpu",
+          "identity": "rebel"
+        },
+        {
+          "seat": 5,
+          "general": "xuhuang",
+          "identity": "rebel"
+        },
+        {
+          "seat": 6,
+          "general": "xiahouyuan",
+          "identity": "loyal"
+        },
+        {
+          "seat": 7,
+          "general": "sunshangxiang",
+          "identity": "lord"
+        }
+      ],
+      "turns": 61,
+      "winner": "lord",
+      "status": "finished",
+      "checkpoints": 127,
+      "questions": 245,
+      "damageEvents": 29,
+      "aiErrors": [],
+      "errors": [],
+      "living": [
+        {
+          "general": "sunshangxiang",
+          "identity": "lord",
+          "hp": 3,
+          "hand": 6
+        }
+      ]
+    },
+    {
+      "seed": 615185,
+      "roster": [
+        {
+          "seat": 0,
+          "general": "quanchong",
+          "identity": "spy"
+        },
+        {
+          "seat": 1,
+          "general": "zhenji",
+          "identity": "rebel"
+        },
+        {
+          "seat": 2,
+          "general": "wangyi",
+          "identity": "loyal"
+        },
+        {
+          "seat": 3,
+          "general": "caozhen",
+          "identity": "rebel"
+        },
+        {
+          "seat": 4,
+          "general": "zhurong",
+          "identity": "rebel"
+        },
+        {
+          "seat": 5,
+          "general": "caopi",
+          "identity": "rebel"
+        },
+        {
+          "seat": 6,
+          "general": "zuoci",
+          "identity": "lord"
+        },
+        {
+          "seat": 7,
+          "general": "zhangsong",
+          "identity": "loyal"
+        }
+      ],
+      "turns": 8,
+      "winner": "rebel",
+      "status": "finished",
+      "checkpoints": 37,
+      "questions": 69,
+      "damageEvents": 4,
+      "aiErrors": [],
+      "errors": [],
+      "living": [
+        {
+          "general": "quanchong",
+          "identity": "spy",
+          "hp": 4,
+          "hand": 3
+        },
+        {
+          "general": "zhenji",
+          "identity": "rebel",
+          "hp": 3,
+          "hand": 1
+        },
+        {
+          "general": "wangyi",
+          "identity": "loyal",
+          "hp": 3,
+          "hand": 3
+        },
+        {
+          "general": "caozhen",
+          "identity": "rebel",
+          "hp": 4,
+          "hand": 4
+        },
+        {
+          "general": "zhurong",
+          "identity": "rebel",
+          "hp": 4,
+          "hand": 3
+        },
+        {
+          "general": "caopi",
+          "identity": "rebel",
+          "hp": 3,
+          "hand": 10
+        }
+      ]
+    },
+    {
+      "seed": 615186,
+      "roster": [
+        {
+          "seat": 0,
+          "general": "caopi",
+          "identity": "rebel"
+        },
+        {
+          "seat": 1,
+          "general": "sunquan",
+          "identity": "spy"
+        },
+        {
+          "seat": 2,
+          "general": "liuchen",
+          "identity": "rebel"
+        },
+        {
+          "seat": 3,
+          "general": "dongzhuo",
+          "identity": "rebel"
+        },
+        {
+          "seat": 4,
+          "general": "jianyong",
+          "identity": "loyal"
+        },
+        {
+          "seat": 5,
+          "general": "yuji",
+          "identity": "lord"
+        },
+        {
+          "seat": 6,
+          "general": "wuyi",
+          "identity": "rebel"
+        },
+        {
+          "seat": 7,
+          "general": "huaxiong",
+          "identity": "loyal"
+        }
+      ],
+      "turns": 41,
+      "winner": "rebel",
+      "status": "finished",
+      "checkpoints": 109,
+      "questions": 246,
+      "damageEvents": 19,
+      "aiErrors": [],
+      "errors": [],
+      "living": [
+        {
+          "general": "sunquan",
+          "identity": "spy",
+          "hp": 4,
+          "hand": 3
+        },
+        {
+          "general": "liuchen",
+          "identity": "rebel",
+          "hp": 4,
+          "hand": 4
+        },
+        {
+          "general": "dongzhuo",
+          "identity": "rebel",
+          "hp": 1,
+          "hand": 2
+        },
+        {
+          "general": "jianyong",
+          "identity": "loyal",
+          "hp": 3,
+          "hand": 2
+        },
+        {
+          "general": "wuyi",
+          "identity": "rebel",
+          "hp": 2,
+          "hand": 2
+        },
+        {
+          "general": "huaxiong",
+          "identity": "loyal",
+          "hp": 6,
+          "hand": 1
+        }
+      ]
+    },
+    {
+      "seed": 615187,
+      "roster": [
+        {
+          "seat": 0,
+          "general": "liubei",
+          "identity": "rebel"
+        },
+        {
+          "seat": 1,
+          "general": "zhenji",
+          "identity": "rebel"
+        },
+        {
+          "seat": 2,
+          "general": "chengpu",
+          "identity": "lord"
+        },
+        {
+          "seat": 3,
+          "general": "guojia",
+          "identity": "loyal"
+        },
+        {
+          "seat": 4,
+          "general": "dongzhuo",
+          "identity": "rebel"
+        },
+        {
+          "seat": 5,
+          "general": "xunyou",
+          "identity": "spy"
+        },
+        {
+          "seat": 6,
+          "general": "zhangsong",
+          "identity": "loyal"
+        },
+        {
+          "seat": 7,
+          "general": "caorui",
+          "identity": "rebel"
+        }
+      ],
+      "turns": 13,
+      "winner": "rebel",
+      "status": "finished",
+      "checkpoints": 44,
+      "questions": 137,
+      "damageEvents": 13,
+      "aiErrors": [],
+      "errors": [],
+      "living": [
+        {
+          "general": "liubei",
+          "identity": "rebel",
+          "hp": 3,
+          "hand": 3
+        },
+        {
+          "general": "zhenji",
+          "identity": "rebel",
+          "hp": 3,
+          "hand": 1
+        },
+        {
+          "general": "guojia",
+          "identity": "loyal",
+          "hp": 3,
+          "hand": 3
+        },
+        {
+          "general": "dongzhuo",
+          "identity": "rebel",
+          "hp": 6,
+          "hand": 4
+        },
+        {
+          "general": "caorui",
+          "identity": "rebel",
+          "hp": 1,
+          "hand": 1
+        }
+      ]
+    },
+    {
+      "seed": 615188,
+      "roster": [
+        {
+          "seat": 0,
+          "general": "zhangjiao",
+          "identity": "lord"
+        },
+        {
+          "seat": 1,
+          "general": "zhonghui",
+          "identity": "loyal"
+        },
+        {
+          "seat": 2,
+          "general": "caochong",
+          "identity": "spy"
+        },
+        {
+          "seat": 3,
+          "general": "zhuran",
+          "identity": "rebel"
+        },
+        {
+          "seat": 4,
+          "general": "caopi",
+          "identity": "loyal"
+        },
+        {
+          "seat": 5,
+          "general": "caiwenji",
+          "identity": "rebel"
+        },
+        {
+          "seat": 6,
+          "general": "taishici",
+          "identity": "rebel"
+        },
+        {
+          "seat": 7,
+          "general": "xiahoushi",
+          "identity": "rebel"
+        }
+      ],
+      "turns": 82,
+      "winner": "rebel",
+      "status": "finished",
+      "checkpoints": 223,
+      "questions": 513,
+      "damageEvents": 31,
+      "aiErrors": [],
+      "errors": [],
+      "living": [
+        {
+          "general": "zhonghui",
+          "identity": "loyal",
+          "hp": 2,
+          "hand": 2
+        },
+        {
+          "general": "zhuran",
+          "identity": "rebel",
+          "hp": 1,
+          "hand": 4
+        }
+      ]
+    },
+    {
+      "seed": 615189,
+      "roster": [
+        {
+          "seat": 0,
+          "general": "caoxiu",
+          "identity": "loyal"
+        },
+        {
+          "seat": 1,
+          "general": "liuchen",
+          "identity": "rebel"
+        },
+        {
+          "seat": 2,
+          "general": "guyong",
+          "identity": "rebel"
+        },
+        {
+          "seat": 3,
+          "general": "guotufengji",
+          "identity": "loyal"
+        },
+        {
+          "seat": 4,
+          "general": "xunyou",
+          "identity": "rebel"
+        },
+        {
+          "seat": 5,
+          "general": "yuanshao",
+          "identity": "spy"
+        },
+        {
+          "seat": 6,
+          "general": "guanxingzhangbao",
+          "identity": "rebel"
+        },
+        {
+          "seat": 7,
+          "general": "jiaxu",
+          "identity": "lord"
+        }
+      ],
+      "turns": 28,
+      "winner": "rebel",
+      "status": "finished",
+      "checkpoints": 80,
+      "questions": 145,
+      "damageEvents": 18,
+      "aiErrors": [],
+      "errors": [],
+      "living": [
+        {
+          "general": "caoxiu",
+          "identity": "loyal",
+          "hp": 1,
+          "hand": 2
+        },
+        {
+          "general": "liuchen",
+          "identity": "rebel",
+          "hp": 4,
+          "hand": 1
+        },
+        {
+          "general": "guotufengji",
+          "identity": "loyal",
+          "hp": 3,
+          "hand": 1
+        },
+        {
+          "general": "yuanshao",
+          "identity": "spy",
+          "hp": 3,
+          "hand": 4
+        }
+      ]
+    },
+    {
+      "seed": 615190,
+      "roster": [
+        {
+          "seat": 0,
+          "general": "huangyueying",
+          "identity": "rebel"
+        },
+        {
+          "seat": 1,
+          "general": "fazheng",
+          "identity": "rebel"
+        },
+        {
+          "seat": 2,
+          "general": "huangzhong",
+          "identity": "lord"
+        },
+        {
+          "seat": 3,
+          "general": "zhoutai",
+          "identity": "loyal"
+        },
+        {
+          "seat": 4,
+          "general": "zhouyu",
+          "identity": "spy"
+        },
+        {
+          "seat": 5,
+          "general": "sunquan",
+          "identity": "rebel"
+        },
+        {
+          "seat": 6,
+          "general": "liufeng",
+          "identity": "loyal"
+        },
+        {
+          "seat": 7,
+          "general": "pangtong",
+          "identity": "rebel"
+        }
+      ],
+      "turns": 42,
+      "winner": "rebel",
+      "status": "finished",
+      "checkpoints": 112,
+      "questions": 202,
+      "damageEvents": 23,
+      "aiErrors": [],
+      "errors": [],
+      "living": [
+        {
+          "general": "zhoutai",
+          "identity": "loyal",
+          "hp": 4,
+          "hand": 4
+        },
+        {
+          "general": "zhouyu",
+          "identity": "spy",
+          "hp": 3,
+          "hand": 3
+        },
+        {
+          "general": "sunquan",
+          "identity": "rebel",
+          "hp": 3,
+          "hand": 2
+        },
+        {
+          "general": "pangtong",
+          "identity": "rebel",
+          "hp": 3,
+          "hand": 1
+        }
+      ]
+    },
+    {
+      "seed": 615191,
+      "roster": [
+        {
+          "seat": 0,
+          "general": "caozhen",
+          "identity": "rebel"
+        },
+        {
+          "seat": 1,
+          "general": "guanping",
+          "identity": "loyal"
+        },
+        {
+          "seat": 2,
+          "general": "pangde",
+          "identity": "rebel"
+        },
+        {
+          "seat": 3,
+          "general": "xusheng",
+          "identity": "rebel"
+        },
+        {
+          "seat": 4,
+          "general": "yanliang",
+          "identity": "rebel"
+        },
+        {
+          "seat": 5,
+          "general": "caopi",
+          "identity": "spy"
+        },
+        {
+          "seat": 6,
+          "general": "manchong",
+          "identity": "lord"
+        },
+        {
+          "seat": 7,
+          "general": "zhangjiao",
+          "identity": "loyal"
+        }
+      ],
+      "turns": 60,
+      "winner": "rebel",
+      "status": "finished",
+      "checkpoints": 140,
+      "questions": 284,
+      "damageEvents": 26,
+      "aiErrors": [],
+      "errors": [],
+      "living": [
+        {
+          "general": "caopi",
+          "identity": "spy",
+          "hp": 3,
+          "hand": 5
+        },
+        {
+          "general": "zhangjiao",
+          "identity": "loyal",
+          "hp": 3,
+          "hand": 3
+        }
+      ]
+    },
+    {
+      "seed": 615192,
+      "roster": [
+        {
+          "seat": 0,
+          "general": "zhurong",
+          "identity": "rebel"
+        },
+        {
+          "seat": 1,
+          "general": "huangzhong",
+          "identity": "loyal"
+        },
+        {
+          "seat": 2,
+          "general": "yuji",
+          "identity": "rebel"
+        },
+        {
+          "seat": 3,
+          "general": "yanliang",
+          "identity": "rebel"
+        },
+        {
+          "seat": 4,
+          "general": "pangtong",
+          "identity": "rebel"
+        },
+        {
+          "seat": 5,
+          "general": "zhuhuan",
+          "identity": "spy"
+        },
+        {
+          "seat": 6,
+          "general": "xunyou",
+          "identity": "lord"
+        },
+        {
+          "seat": 7,
+          "general": "menghuo",
+          "identity": "loyal"
+        }
+      ],
+      "turns": 13,
+      "winner": "rebel",
+      "status": "finished",
+      "checkpoints": 43,
+      "questions": 73,
+      "damageEvents": 8,
+      "aiErrors": [],
+      "errors": [],
+      "living": [
+        {
+          "general": "zhurong",
+          "identity": "rebel",
+          "hp": 3,
+          "hand": 3
+        },
+        {
+          "general": "huangzhong",
+          "identity": "loyal",
+          "hp": 3,
+          "hand": 1
+        },
+        {
+          "general": "yuji",
+          "identity": "rebel",
+          "hp": 3,
+          "hand": 3
+        },
+        {
+          "general": "yanliang",
+          "identity": "rebel",
+          "hp": 3,
+          "hand": 2
+        },
+        {
+          "general": "pangtong",
+          "identity": "rebel",
+          "hp": 3,
+          "hand": 2
+        },
+        {
+          "general": "zhuhuan",
+          "identity": "spy",
+          "hp": 4,
+          "hand": 2
+        },
+        {
+          "general": "menghuo",
+          "identity": "loyal",
+          "hp": 3,
+          "hand": 1
+        }
+      ]
+    },
+    {
+      "seed": 615193,
+      "roster": [
+        {
+          "seat": 0,
+          "general": "luxun",
+          "identity": "rebel"
+        },
+        {
+          "seat": 1,
+          "general": "xiaoqiao",
+          "identity": "rebel"
+        },
+        {
+          "seat": 2,
+          "general": "lvbu",
+          "identity": "loyal"
+        },
+        {
+          "seat": 3,
+          "general": "dongzhuo",
+          "identity": "rebel"
+        },
+        {
+          "seat": 4,
+          "general": "caorui",
+          "identity": "lord"
+        },
+        {
+          "seat": 5,
+          "general": "masu",
+          "identity": "rebel"
+        },
+        {
+          "seat": 6,
+          "general": "guanyu",
+          "identity": "spy"
+        },
+        {
+          "seat": 7,
+          "general": "chengpu",
+          "identity": "loyal"
+        }
+      ],
+      "turns": 14,
+      "winner": "rebel",
+      "status": "finished",
+      "checkpoints": 44,
+      "questions": 82,
+      "damageEvents": 15,
+      "aiErrors": [],
+      "errors": [],
+      "living": [
+        {
+          "general": "luxun",
+          "identity": "rebel",
+          "hp": 3,
+          "hand": 3
+        },
+        {
+          "general": "xiaoqiao",
+          "identity": "rebel",
+          "hp": 2,
+          "hand": 2
+        },
+        {
+          "general": "lvbu",
+          "identity": "loyal",
+          "hp": 2,
+          "hand": 2
+        },
+        {
+          "general": "dongzhuo",
+          "identity": "rebel",
+          "hp": 6,
+          "hand": 4
+        },
+        {
+          "general": "masu",
+          "identity": "rebel",
+          "hp": 1,
+          "hand": 2
+        },
+        {
+          "general": "guanyu",
+          "identity": "spy",
+          "hp": 4,
+          "hand": 4
+        },
+        {
+          "general": "chengpu",
+          "identity": "loyal",
+          "hp": 2,
+          "hand": 0
+        }
+      ]
+    },
+    {
+      "seed": 615194,
+      "roster": [
+        {
+          "seat": 0,
+          "general": "sunquan",
+          "identity": "rebel"
+        },
+        {
+          "seat": 1,
+          "general": "guyong",
+          "identity": "loyal"
+        },
+        {
+          "seat": 2,
+          "general": "lvmeng",
+          "identity": "spy"
+        },
+        {
+          "seat": 3,
+          "general": "caocao",
+          "identity": "rebel"
+        },
+        {
+          "seat": 4,
+          "general": "sunjian",
+          "identity": "rebel"
+        },
+        {
+          "seat": 5,
+          "general": "liushan",
+          "identity": "rebel"
+        },
+        {
+          "seat": 6,
+          "general": "zhaoyun",
+          "identity": "loyal"
+        },
+        {
+          "seat": 7,
+          "general": "sunluban",
+          "identity": "lord"
+        }
+      ],
+      "turns": 22,
+      "winner": "rebel",
+      "status": "finished",
+      "checkpoints": 67,
+      "questions": 133,
+      "damageEvents": 15,
+      "aiErrors": [],
+      "errors": [],
+      "living": [
+        {
+          "general": "sunquan",
+          "identity": "rebel",
+          "hp": 3,
+          "hand": 2
+        },
+        {
+          "general": "guyong",
+          "identity": "loyal",
+          "hp": 1,
+          "hand": 0
+        },
+        {
+          "general": "lvmeng",
+          "identity": "spy",
+          "hp": 4,
+          "hand": 6
+        },
+        {
+          "general": "caocao",
+          "identity": "rebel",
+          "hp": 3,
+          "hand": 3
+        },
+        {
+          "general": "sunjian",
+          "identity": "rebel",
+          "hp": 3,
+          "hand": 1
+        },
+        {
+          "general": "zhaoyun",
+          "identity": "loyal",
+          "hp": 3,
+          "hand": 1
+        }
+      ]
+    },
+    {
+      "seed": 615195,
+      "roster": [
+        {
+          "seat": 0,
+          "general": "sunshangxiang",
+          "identity": "loyal"
+        },
+        {
+          "seat": 1,
+          "general": "lvbu",
+          "identity": "rebel"
+        },
+        {
+          "seat": 2,
+          "general": "caocao",
+          "identity": "lord"
+        },
+        {
+          "seat": 3,
+          "general": "jushou",
+          "identity": "rebel"
+        },
+        {
+          "seat": 4,
+          "general": "xunyu",
+          "identity": "loyal"
+        },
+        {
+          "seat": 5,
+          "general": "guanping",
+          "identity": "spy"
+        },
+        {
+          "seat": 6,
+          "general": "zhongyao",
+          "identity": "rebel"
+        },
+        {
+          "seat": 7,
+          "general": "yuanshao",
+          "identity": "rebel"
+        }
+      ],
+      "turns": 8,
+      "winner": "rebel",
+      "status": "finished",
+      "checkpoints": 39,
+      "questions": 95,
+      "damageEvents": 9,
+      "aiErrors": [],
+      "errors": [],
+      "living": [
+        {
+          "general": "sunshangxiang",
+          "identity": "loyal",
+          "hp": 3,
+          "hand": 3
+        },
+        {
+          "general": "lvbu",
+          "identity": "rebel",
+          "hp": 4,
+          "hand": 4
+        },
+        {
+          "general": "jushou",
+          "identity": "rebel",
+          "hp": 3,
+          "hand": 3
+        },
+        {
+          "general": "xunyu",
+          "identity": "loyal",
+          "hp": 3,
+          "hand": 3
+        },
+        {
+          "general": "guanping",
+          "identity": "spy",
+          "hp": 4,
+          "hand": 1
+        },
+        {
+          "general": "zhongyao",
+          "identity": "rebel",
+          "hp": 3,
+          "hand": 1
+        }
+      ]
+    },
+    {
+      "seed": 615196,
+      "roster": [
+        {
+          "seat": 0,
+          "general": "xuhuang",
+          "identity": "loyal"
+        },
+        {
+          "seat": 1,
+          "general": "huangzhong",
+          "identity": "rebel"
+        },
+        {
+          "seat": 2,
+          "general": "caorui",
+          "identity": "spy"
+        },
+        {
+          "seat": 3,
+          "general": "lvbu",
+          "identity": "rebel"
+        },
+        {
+          "seat": 4,
+          "general": "xiaoqiao",
+          "identity": "lord"
+        },
+        {
+          "seat": 5,
+          "general": "gaoshun",
+          "identity": "rebel"
+        },
+        {
+          "seat": 6,
+          "general": "xunyu",
+          "identity": "rebel"
+        },
+        {
+          "seat": 7,
+          "general": "xusheng",
+          "identity": "loyal"
+        }
+      ],
+      "turns": 24,
+      "winner": "rebel",
+      "status": "finished",
+      "checkpoints": 68,
+      "questions": 102,
+      "damageEvents": 12,
+      "aiErrors": [],
+      "errors": [],
+      "living": [
+        {
+          "general": "xuhuang",
+          "identity": "loyal",
+          "hp": 4,
+          "hand": 3
+        },
+        {
+          "general": "huangzhong",
+          "identity": "rebel",
+          "hp": 4,
+          "hand": 4
+        },
+        {
+          "general": "lvbu",
+          "identity": "rebel",
+          "hp": 3,
+          "hand": 2
+        },
+        {
+          "general": "gaoshun",
+          "identity": "rebel",
+          "hp": 2,
+          "hand": 1
+        },
+        {
+          "general": "xunyu",
+          "identity": "rebel",
+          "hp": 3,
+          "hand": 3
+        },
+        {
+          "general": "xusheng",
+          "identity": "loyal",
+          "hp": 4,
+          "hand": 3
+        }
+      ]
+    },
+    {
+      "seed": 615197,
+      "roster": [
+        {
+          "seat": 0,
+          "general": "guanxingzhangbao",
+          "identity": "loyal"
+        },
+        {
+          "seat": 1,
+          "general": "luxun",
+          "identity": "rebel"
+        },
+        {
+          "seat": 2,
+          "general": "daqiao",
+          "identity": "lord"
+        },
+        {
+          "seat": 3,
+          "general": "liuchen",
+          "identity": "rebel"
+        },
+        {
+          "seat": 4,
+          "general": "caifuren",
+          "identity": "spy"
+        },
+        {
+          "seat": 5,
+          "general": "zhangchunhua",
+          "identity": "rebel"
+        },
+        {
+          "seat": 6,
+          "general": "manchong",
+          "identity": "loyal"
+        },
+        {
+          "seat": 7,
+          "general": "caiwenji",
+          "identity": "rebel"
+        }
+      ],
+      "turns": 15,
+      "winner": "rebel",
+      "status": "finished",
+      "checkpoints": 49,
+      "questions": 87,
+      "damageEvents": 7,
+      "aiErrors": [],
+      "errors": [],
+      "living": [
+        {
+          "general": "guanxingzhangbao",
+          "identity": "loyal",
+          "hp": 4,
+          "hand": 0
+        },
+        {
+          "general": "luxun",
+          "identity": "rebel",
+          "hp": 3,
+          "hand": 2
+        },
+        {
+          "general": "liuchen",
+          "identity": "rebel",
+          "hp": 2,
+          "hand": 1
+        },
+        {
+          "general": "caifuren",
+          "identity": "spy",
+          "hp": 3,
+          "hand": 3
+        },
+        {
+          "general": "zhangchunhua",
+          "identity": "rebel",
+          "hp": 3,
+          "hand": 3
+        },
+        {
+          "general": "caiwenji",
+          "identity": "rebel",
+          "hp": 1,
+          "hand": 0
+        }
+      ]
+    },
+    {
+      "seed": 615198,
+      "roster": [
+        {
+          "seat": 0,
+          "general": "caoxiu",
+          "identity": "rebel"
+        },
+        {
+          "seat": 1,
+          "general": "xiaoqiao",
+          "identity": "lord"
+        },
+        {
+          "seat": 2,
+          "general": "liaohua",
+          "identity": "rebel"
+        },
+        {
+          "seat": 3,
+          "general": "zhonghui",
+          "identity": "spy"
+        },
+        {
+          "seat": 4,
+          "general": "sunluban",
+          "identity": "rebel"
+        },
+        {
+          "seat": 5,
+          "general": "zhangjiao",
+          "identity": "rebel"
+        },
+        {
+          "seat": 6,
+          "general": "guanyu",
+          "identity": "loyal"
+        },
+        {
+          "seat": 7,
+          "general": "wangyi",
+          "identity": "loyal"
+        }
+      ],
+      "turns": 8,
+      "winner": "rebel",
+      "status": "finished",
+      "checkpoints": 34,
+      "questions": 60,
+      "damageEvents": 9,
+      "aiErrors": [],
+      "errors": [],
+      "living": [
+        {
+          "general": "caoxiu",
+          "identity": "rebel",
+          "hp": 4,
+          "hand": 2
+        },
+        {
+          "general": "liaohua",
+          "identity": "rebel",
+          "hp": 2,
+          "hand": 2
+        },
+        {
+          "general": "zhonghui",
+          "identity": "spy",
+          "hp": 4,
+          "hand": 3
+        },
+        {
+          "general": "sunluban",
+          "identity": "rebel",
+          "hp": 3,
+          "hand": 2
+        },
+        {
+          "general": "zhangjiao",
+          "identity": "rebel",
+          "hp": 2,
+          "hand": 3
+        },
+        {
+          "general": "guanyu",
+          "identity": "loyal",
+          "hp": 4,
+          "hand": 1
+        },
+        {
+          "general": "wangyi",
+          "identity": "loyal",
+          "hp": 2,
+          "hand": 2
+        }
+      ]
+    },
+    {
+      "seed": 615199,
+      "roster": [
+        {
+          "seat": 0,
+          "general": "yufan",
+          "identity": "lord"
+        },
+        {
+          "seat": 1,
+          "general": "sunce",
+          "identity": "rebel"
+        },
+        {
+          "seat": 2,
+          "general": "simayi",
+          "identity": "loyal"
+        },
+        {
+          "seat": 3,
+          "general": "liushan",
+          "identity": "rebel"
+        },
+        {
+          "seat": 4,
+          "general": "lusu",
+          "identity": "rebel"
+        },
+        {
+          "seat": 5,
+          "general": "guanyu",
+          "identity": "loyal"
+        },
+        {
+          "seat": 6,
+          "general": "xuchu",
+          "identity": "rebel"
+        },
+        {
+          "seat": 7,
+          "general": "sunluban",
+          "identity": "spy"
+        }
+      ],
+      "turns": 109,
+      "winner": "lord",
+      "status": "finished",
+      "checkpoints": 254,
+      "questions": 576,
+      "damageEvents": 28,
+      "aiErrors": [],
+      "errors": [],
+      "living": [
+        {
+          "general": "yufan",
+          "identity": "lord",
+          "hp": 3,
+          "hand": 0
+        },
+        {
+          "general": "guanyu",
+          "identity": "loyal",
+          "hp": 3,
+          "hand": 2
+        }
+      ]
+    }
+  ],
+  "checkpoints": 16807,
+  "questions": 38739,
+  "damageEvents": 2111,
+  "generalAppearances": {
+    "wolong": 4,
+    "huangyueying": 8,
+    "liubiao": 4,
+    "wangyi": 6,
+    "yanliang": 5,
+    "zhaoyun": 7,
+    "chengpu": 10,
+    "caorui": 12,
+    "guojia": 6,
+    "zhuran": 9,
+    "xiahouyuan": 11,
+    "fazheng": 10,
+    "liushan": 13,
+    "caozhen": 11,
+    "jushou": 10,
+    "chenqun": 5,
+    "yujin": 8,
+    "sunjian": 7,
+    "liufeng": 9,
+    "hanhaoshihuan": 9,
+    "panzhangmazhong": 5,
+    "sunxiu": 8,
+    "gongsunshan": 3,
+    "chengong": 8,
+    "caoxiu": 7,
+    "huaxiong": 8,
+    "guohuai": 8,
+    "zhongyao": 9,
+    "yuji": 8,
+    "dengai": 7,
+    "xiahoushi": 10,
+    "lusu": 8,
+    "taishici": 8,
+    "liaohua": 8,
+    "handang": 7,
+    "xuchu": 3,
+    "zhangsong": 9,
+    "guanxingzhangbao": 9,
+    "gaoshun": 9,
+    "daqiao": 9,
+    "jianyong": 10,
+    "yuanshao": 12,
+    "sunluban": 6,
+    "sunquan": 9,
+    "zhonghui": 10,
+    "guyong": 9,
+    "xuhuang": 8,
+    "lvmeng": 7,
+    "liru": 7,
+    "caozhang": 10,
+    "zhoutai": 3,
+    "caopi": 11,
+    "zuoci": 5,
+    "zhangyi": 5,
+    "lingtong": 9,
+    "wuyi": 5,
+    "zhangliao": 12,
+    "fuhuanghou": 7,
+    "luxun": 7,
+    "zhuzhi": 6,
+    "caoren": 6,
+    "huanggai": 6,
+    "xiaoqiao": 11,
+    "xunyu": 6,
+    "zhoucang": 8,
+    "xiahou": 5,
+    "sunce": 7,
+    "lvbu": 7,
+    "caozhi": 4,
+    "manchong": 6,
+    "caiwenji": 10,
+    "menghuo": 6,
+    "zhangjiao": 9,
+    "ganning": 4,
+    "huatuo": 4,
+    "masu": 10,
+    "liuchen": 8,
+    "caifuren": 4,
+    "zhouyu": 7,
+    "guanyu": 15,
+    "zhenji": 6,
+    "bulianshi": 3,
+    "sunshangxiang": 7,
+    "caochong": 8,
+    "zhanghe": 4,
+    "quanchong": 4,
+    "madai": 4,
+    "yufan": 6,
+    "xunyou": 9,
+    "guanping": 6,
+    "zhurong": 8,
+    "huangzhong": 8,
+    "weiyan": 6,
+    "xushu": 7,
+    "zhangchunhua": 8,
+    "zhugeliang": 6,
+    "pangtong": 9,
+    "simayi": 9,
+    "wuguotai": 6,
+    "guotufengji": 7,
+    "xusheng": 6,
+    "liubei": 3,
+    "zhangzhao": 2,
+    "dianwei": 2,
+    "jiangwei": 4,
+    "machao": 4,
+    "dongzhuo": 10,
+    "jiaxu": 5,
+    "diaochan": 1,
+    "zhangfei": 2,
+    "pangde": 4,
+    "caocao": 7,
+    "zhuhuan": 3
+  },
+  "winners": {
+    "rebel": 83,
+    "lord": 15,
+    "spy": 1,
+    "timeout": 1
+  },
+  "errors": [],
+  "timeouts": [
+    615162
+  ],
+  "summary": {
+    "games": 100,
+    "finished": 99,
+    "timeouts": 1,
+    "errors": 0,
+    "aiErrors": 0,
+    "distinctGenerals": 113,
+    "totalTurns": 5235,
+    "meanTurns": 52.35,
+    "medianTurns": 34,
+    "minTurns": 6,
+    "maxTurns": 501,
+    "finishedMeanTurns": 47.81818181818182,
+    "finishedMaxTurns": 388
+  }
+}

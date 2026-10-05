@@ -45,18 +45,24 @@ test('濒死求桃：按座次依次询问', async () => {
 });
 
 // 2. 有人用桃：hp+1 恢复
-test.skip('有人用桃：hp+1 恢复', async () => {
+test('有人用桃：两点濒死两桃救回 hp=1', async () => {
   const s = setup({ idents: ['rebel', 'rebel', 'rebel', 'rebel', 'spy', 'loyal', 'rebel'] });
   const dying = s.players[1];
   dying.hp = 1;
-  const rescuer = s.players[0]; // 让主公用桃救（主公 isHuman=true）
+  dying.hand = [];
+  const rescuer = s.players[0];
+  applyGeneral(s, rescuer, 'zhangfei'); // 必须有武将才有体力（hp=0 会被当作濒死者跳过）
+  rescuer.isHuman = true; // 全 AI 里 AI 主公不会救反贼，须人类救
   rescuer.hand = [grab(s, 'tao'), grab(s, 'tao')];
+  s.players.forEach((p) => { if (p !== rescuer && p !== dying) p.hand = []; });
   const ctx = createCtx(s, {
     log() {}, onState() {}, wait: async () => {}, isAborted() {},
     askHuman: async (q) => (q.kind === 'respond' && q.need === 'tao' ? q.options[0] : null)
   });
   try { await dealDamage(ctx, rescuer, dying, 2, {}); } catch (e) { if (e !== AUDIT_GAME_OVER && e !== AUDIT_ABORT) throw e; }
-  assert.fail('历史占位测试尚未实现结果验证，禁止计为通过');
+  assert.ok(dying.alive, '被救活');
+  assert.equal(dying.hp, 1, '1 - 2 + 1 + 1 = 1（两桃）');
+  assert.equal(rescuer.hand.length, 0, '两张桃都被消耗');
 });
 
 // 3. 死亡奖惩：主公杀忠臣弃全部牌
@@ -131,18 +137,22 @@ test('死亡时不留手牌：全部进弃牌堆', async () => {
   assert.ok(s.discardPile.length >= 4, '全部进入弃牌堆');
 });
 
-// 8. 濒死中救援者先用桃，再用酒（酒对濒死自救）
-test.skip('濒死自救：用酒回血', async () => {
+// 8. 濒死自救：酒回 1 点（伤害 1 → 体力 0 → 酒 → 1）
+test('濒死自救：用酒回血', async () => {
   const s = setup({ idents: ['rebel', 'rebel', 'rebel', 'rebel', 'spy', 'loyal', 'rebel'] });
   const dying = s.players[1];
+  dying.isHuman = true;
   dying.hp = 1;
   dying.hand = [grab(s, 'jiu')]; // 吕布濒死：酒自救
+  s.players.forEach((p) => { if (p !== dying) p.hand = []; }); // 无人能桃
   const ctx = createCtx(s, {
     log() {}, onState() {}, wait: async () => {}, isAborted() {},
-    askHuman: async (q) => (q.kind === 'respond' && q.need === 'tao' ? q.options.find((o) => o.as === '酒') : null)
+    askHuman: async (q) => (q.kind === 'respond' && q.need === 'tao' ? q.options.find((o) => o.as === '酒' || o.via === '酒') : null)
   });
-  try { await dealDamage(ctx, s.players[0], dying, 2, {}); } catch (e) { if (e !== AUDIT_GAME_OVER && e !== AUDIT_ABORT) throw e; }
-  assert.fail('历史占位测试尚未实现结果验证，禁止计为通过');
+  try { await dealDamage(ctx, s.players[0], dying, 1, {}); } catch (e) { if (e !== AUDIT_GAME_OVER && e !== AUDIT_ABORT) throw e; }
+  assert.ok(dying.alive, '酒自救活命');
+  assert.equal(dying.hp, 1, '1 - 1 + 1 = 1');
+  assert.equal(dying.hand.length, 0, '酒被消耗');
 });
 
 // 9. 濒死多次受伤（一次性多点伤害）依次判定

@@ -83,7 +83,8 @@ function baseCardUseInfo(ctx, player, card, asName = null) {
     // 方天画戟：手牌仅剩 1 张（即这张杀）时至多 3 个目标
     const fangtian = player.equips.weapon?.sub === 'fangtian' && player.hand.length === 1;
     const xz = player.turnFlags.xianzhen; // 陷阵赢：对该角色无视距离、次数无限
-    const rangeFree = player.turnFlags.tianyiWin || player.turnFlags.gongqiFree; // 天义/弓骑：攻击范围无限
+    const rangeFree = player.turnFlags.tianyiWin || player.turnFlags.gongqiFree
+      || (card?.type === 'equip' && hasSkill(player, 'gongqi')); // 天义/弓骑：攻击范围无限（弓骑装备当杀本身即无距离）
     const targets = candidates.filter((t) => {
       if (targetFilter(ctx, player, '杀', t)) return false;
       return rangeFree || (xz != null && t.seat === xz) || inAttackRange(state, player.seat, t.seat);

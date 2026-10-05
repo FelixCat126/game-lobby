@@ -88,23 +88,37 @@ test('天妒：判定后获得判定牌', async () => {
 
 // ===== 摸牌 =====
 
-test.skip('观星：准备阶段重排牌堆顶', async () => {
+test('观星：准备阶段重排牌堆顶', async () => {
   const { s, me } = setup('zhugeliang', { idents: ['rebel', 'rebel', 'rebel', 'rebel', 'spy', 'loyal', 'rebel'] });
-  const { logs, ctx } = await myTurn(s, [
-    (q) => (q.kind === 'guanxing' ? { top: q.cards.map((c) => c.id), bottom: [] } : undefined),
-    (q) => (q.kind === 'play' ? { type: 'end' } : undefined)
+  let picked = null;
+  const { logs } = await myTurn(s, [
+    (q) => {
+      if (q.kind === 'guanxing') {
+        picked = q.cards[q.cards.length - 1]; // 选定一张放到最顶
+        return { top: [picked.id], bottom: q.cards.filter((c) => c.id !== picked.id).map((c) => c.id) };
+      }
+      if (q.kind === 'play') return { type: 'end' };
+      return undefined;
+    }
   ]);
-  assert.fail('历史占位测试尚未实现结果验证，禁止计为通过');
+  assert.ok(me.hand.some((c) => c.id === picked.id), '观星排顶的牌被第一个摸到（drawPile 末尾为顶）');
+  assert.ok(logs.some((l) => l.includes('观星')), '观星日志');
 });
 
-test.skip('洛神：准备阶段判定黑色则获得', async () => {
+test('洛神：准备阶段判定黑色则获得', async () => {
   const { s, me } = setup('zhenji', { idents: ['rebel', 'rebel', 'rebel', 'rebel', 'spy', 'loyal', 'rebel'] });
-  s.drawPile.push({ ...grab(s, 'sha'), suit: '♠', rank: 3 });
+  const black = { ...grab(s, 'sha'), suit: '♠', rank: 3 };
+  s.drawPile.push(black);
+  let luoshenAsks = 0;
   const { logs } = await myTurn(s, [
-    (q) => (q.kind === 'choice' && q.tag === 'luoshen' ? 'yes' : undefined),
-    (q) => (q.kind === 'play' ? { type: 'end' } : undefined)
+    (q) => {
+      if (q.kind === 'choice' && q.tag === 'luoshen') { luoshenAsks++; return luoshenAsks === 1 ? 'yes' : 'no'; }
+      if (q.kind === 'play') return { type: 'end' };
+      return undefined;
+    }
   ]);
-  assert.fail('历史占位测试尚未实现结果验证，禁止计为通过');
+  assert.ok(me.hand.some((c) => c.id === black.id), '洛神判黑获得判定牌');
+  assert.ok(logs.some((l) => l.includes('洛神')), '洛神日志');
 });
 
 test('精策：未使用足够牌，不在出牌阶段开始摸牌或封锁',async()=>{
@@ -113,21 +127,28 @@ test('精策：未使用足够牌，不在出牌阶段开始摸牌或封锁',asy
  assert.equal(me.turnFlags.jingce,undefined);assert.ok(!logs.some(l=>l.includes('精策')));
 });
 
-test.skip('双雄：摸牌阶段结束时判定本回合转决斗', async () => {
+test('双雄：摸牌阶段改判定，反色手牌当决斗', async () => {
   const { s, me } = setup('yanliang', { idents: ['rebel', 'rebel', 'rebel', 'rebel', 'spy', 'loyal', 'rebel'] });
-  fixDraw(s);
-  me.hand = [{ ...grab(s, 'shan'), suit: '♦', rank: 6 }];
-  s.drawPile.push({ ...grab(s, 'sha'), suit: '♥', rank: 3 }); // 双雄判定红
+  const blackCard = { ...grab(s, 'shan'), suit: '♠', rank: 6 };
+  me.hand = [blackCard];
+  const judgeCard = { ...grab(s, 'sha'), suit: '♥', rank: 3 }; // 双雄判定红 → 本回合黑牌可当决斗
+  s.drawPile.push(judgeCard);
+  const target = s.players[1];
+  target.hand = [];
+  const hp = target.hp;
   let plays = 0;
-  const { logs, ctx } = await myTurn(s, [
+  const { logs } = await myTurn(s, [
     (q) => {
+      if (q.kind === 'choice' && q.tag === 'official:shuangxiong') return 'yes';
       if (q.kind !== 'play') return undefined;
       plays += 1;
-      if (plays === 1) return { type: 'skill', skill: 'shuangxiong', cardIds: [me.hand[0].id], targets: [1] };
+      if (plays === 1) return { type: 'skill', skill: 'shuangxiong', cardIds: [blackCard.id], targets: [1] };
       return { type: 'end' };
     }
   ]);
-  assert.fail('历史占位测试尚未实现结果验证，禁止计为通过');
+  assert.equal(me.turnFlags.shuangxiong, 'red', '双雄判定红：本回合黑牌可当决斗');
+  assert.ok(logs.some((l) => l.includes('双雄')), '双雄日志');
+  assert.equal(target.hp, hp - 1, '黑色手牌当决斗命中');
 });
 
 test('屯田：回合外弃牌可判定置田', async () => {
@@ -163,23 +184,28 @@ test('强袭：出 1 体力或弃武器伤害 1 点', async () => {
   assert.ok(s.players[1].hp <= 3, '强袭造成伤害');
 });
 
-test.skip('缔盟：弃差交换两名角色手牌', async () => {
+test('缔盟：弃差交换两名角色手牌', async () => {
   const { s, me } = setup('lusu', { idents: ['rebel', 'rebel', 'rebel', 'rebel', 'spy', 'loyal', 'rebel'] });
   fixDraw(s);
   me.hand = [grab(s, 'tao'), grab(s, 'tao'), grab(s, 'tao')];
-  s.players[1].hand = [grab(s, 'sha')];
-  s.players[2].hand = [grab(s, 'shan')];
+  const a = s.players[1];
+  const b = s.players[2];
+  const aCard = grab(s, 'sha');
+  a.hand = [aCard]; // 1 张
+  b.hand = [grab(s, 'shan'), grab(s, 'shan'), grab(s, 'shan')]; // 3 张 → 差 2
   let plays = 0;
-  const { state: st } = await myTurn(s, [
+  const { logs } = await myTurn(s, [
     (q) => {
-      if (q.kind === 'cards') return [me.hand[0].id, me.hand[1].id, me.hand[2].id];
+      if (q.kind === 'cards') return me.hand.slice(0, q.count).map((c) => c.id);
       if (q.kind !== 'play') return undefined;
       plays += 1;
-      if (plays === 1) return { type: 'skill', skill: 'dimeng', targets: [1, 2] };
+      if (plays === 1) return { type: 'skill', skill: 'dimeng', cardIds: [me.hand[0].id], targets: [1, 2] };
       return { type: 'end' };
     }
   ]);
-  assert.fail('历史占位测试尚未实现结果验证，禁止计为通过');
+  assert.equal(a.hand.length, 3, '甲换到 3 张');
+  assert.equal(b.hand.length, 1, '乙换到 1 张');
+  assert.ok(b.hand.some((c) => c.id === aCard.id), '乙拿到甲的牌');
 });
 
 test('仁德：给出 2+ 张自回复 1 点', async () => {
@@ -208,21 +234,35 @@ test('兼姬：手牌上限+1', async () => {
   assert.ok(s.players[0].hand.length <= 7, '兼姬上限生效');
 });
 
-test.skip('宗室：手牌上限+势力数', async () => {
+test('宗室：手牌上限+势力数', async () => {
   const { s, me } = setup('liubiao', { idents: ['rebel', 'rebel', 'rebel', 'rebel', 'spy', 'loyal', 'rebel'], meHp: 4 });
   fixDraw(s);
-  me.hand = [grab(s, 'tao'), grab(s, 'tao'), grab(s, 'tao'), grab(s, 'tao'), grab(s, 'tao')];
-  const { state: st } = await myTurn(s, [(q) => (q.kind === 'play' ? { type: 'end' } : undefined)]);
-  assert.fail('历史占位测试尚未实现结果验证，禁止计为通过');
+  me.hand = [grab(s, 'tao'), grab(s, 'tao'), grab(s, 'tao'), grab(s, 'tao'), grab(s, 'tao'), grab(s, 'sha'), grab(s, 'sha')]; // 7 张
+  // 场上势力：群(吕布/貂蝉/刘表) 蜀(张飞/关羽) 魏(曹操/郭嘉) 吴(甘宁) = 4 → 上限 4+4=8
+  const { logs } = await myTurn(s, [
+    (q) => {
+      if (q.kind === 'cards') return me.hand.slice(0, q.count).map((c) => c.id);
+      if (q.kind === 'play') return { type: 'end' };
+      return undefined;
+    }
+  ]);
+  assert.equal(me.hand.length, 8, '摸 2 后 9 张弃至上限 8（4体力+4势力）');
 });
 
-test.skip('权计：手牌上限+权数', async () => {
+test('权计：手牌上限+权数', async () => {
   const { s, me } = setup('zhonghui', { idents: ['rebel', 'rebel', 'rebel', 'rebel', 'spy', 'loyal', 'rebel'], meHp: 4 });
   me.quan = [grab(s, 'tao'), grab(s, 'shan')];
   fixDraw(s);
-  me.hand = [grab(s, 'tao'), grab(s, 'tao'), grab(s, 'tao'), grab(s, 'tao'), grab(s, 'tao'), grab(s, 'tao')]; // 6>4+2=6 不弃
-  const { state: st } = await myTurn(s, [(q) => (q.kind === 'play' ? { type: 'end' } : undefined)]);
-  assert.fail('历史占位测试尚未实现结果验证，禁止计为通过');
+  me.hand = [grab(s, 'tao'), grab(s, 'tao'), grab(s, 'tao'), grab(s, 'tao'), grab(s, 'tao'), grab(s, 'tao')]; // 6 张
+  const { logs } = await myTurn(s, [
+    (q) => {
+      if (q.kind === 'cards') return me.hand.slice(0, q.count).map((c) => c.id);
+      if (q.kind === 'play') return { type: 'end' };
+      return undefined;
+    }
+  ]);
+  // 摸 2 → 8，上限 4+2权=6，弃 2
+  assert.equal(me.hand.length, 6, '上限 4+2权=6（摸2后弃2）');
 });
 
 test('伤逝：手牌数小于已损失体力值时立即补至', async () => {
@@ -235,25 +275,38 @@ test('伤逝：手牌数小于已损失体力值时立即补至', async () => {
 
 // ===== 跨阶段 =====
 
-test.skip('乐不思蜀判定红桃：正常出牌', async () => {
+test('乐不思蜀判定红桃：正常出牌', async () => {
   const { s, me } = setup('zhangfei', { idents: ['rebel', 'rebel', 'rebel', 'rebel', 'spy', 'loyal', 'rebel'] });
   me.judgement = [grab(s, 'lebusishu')];
   s.drawPile.push({ ...grab(s, 'tao'), suit: '♥', rank: 5 }); // 判定红桃
-  const { logs } = await myTurn(s, [(q) => (q.kind === 'play' ? { type: 'end' } : undefined)]);
-  assert.fail('历史占位测试尚未实现结果验证，禁止计为通过');
+  let plays = 0;
+  const { logs } = await myTurn(s, [
+    (q) => {
+      if (q.kind === 'play') { plays++; return { type: 'end' }; }
+      return undefined;
+    }
+  ]);
+  assert.ok(plays >= 1, '红桃判定：正常出牌');
+  assert.ok(logs.some((l) => l.includes('判定生效')), '判定生效日志');
 });
 
-test.skip('闪电判定黑桃 2-9：3 点雷伤害', async () => {
+test('闪电判定黑桃 2-9：3 点雷伤害', async () => {
   const { s, me } = setup('zhangfei', { idents: ['rebel', 'rebel', 'rebel', 'rebel', 'spy', 'loyal', 'rebel'] });
   me.judgement = [{ id: 'sd1', name: '闪电', sub: 'shandian', type: 'delay', suit: '♠', rank: 3 }];
+  const i = s.drawPile.findIndex((c) => c.suit === '♠' && c.rank >= 2 && c.rank <= 9);
+  const [jc] = s.drawPile.splice(i, 1);
+  s.drawPile.push(jc); // 判定必为黑桃 2-9
+  const hp = me.hp;
   const { logs } = await myTurn(s, [(q) => (q.kind === 'play' ? { type: 'end' } : undefined)]);
-  assert.fail('历史占位测试尚未实现结果验证，禁止计为通过');
+  assert.equal(me.hp, hp - 3, '闪电命中 3 点雷伤');
 });
 
-test.skip('兵粮寸断判定黑桃：跳过摸牌', async () => {
+test('兵粮寸断判定黑桃：跳过摸牌', async () => {
   const { s, me } = setup('zhangfei', { idents: ['rebel', 'rebel', 'rebel', 'rebel', 'spy', 'loyal', 'rebel'] });
+  me.hand = [];
   me.judgement = [grab(s, 'bingliang')];
   s.drawPile.push({ ...grab(s, 'sha'), suit: '♠', rank: 5 }); // 判定黑桃
   const { logs } = await myTurn(s, [(q) => (q.kind === 'play' ? { type: 'end' } : undefined)]);
-  assert.fail('历史占位测试尚未实现结果验证，禁止计为通过');
+  assert.equal(me.hand.length, 0, '兵粮寸断生效：没摸到牌');
+  assert.ok(logs.some((l) => l.includes('被兵粮寸断')), '兵粮寸断生效日志');
 });

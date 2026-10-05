@@ -68,17 +68,21 @@ test('桃：出牌阶段可回血 1 点', async () => {
   assert.equal(me.hp, 2, '桃回 1 点');
 });
 
-test.skip('桃：濒死自救时可用', async () => {
+test('桃：濒死自救时可用', async () => {
   const s = setup({ idents: ['rebel', 'rebel', 'rebel', 'rebel', 'spy', 'loyal', 'rebel'], meHp: 1 });
   const me = s.players[0];
+  me.isHuman = true;
   me.hp = 1;
   me.hand = [grab(s, 'tao')];
+  s.players.forEach((p) => { if (p !== me) p.hand = []; }); // 无人能救，只能自救
   const ctx = createCtx(s, {
     log() {}, onState() {}, wait: async () => {}, isAborted() {},
     askHuman: async (q) => (q.kind === 'respond' && q.need === 'tao' ? q.options[0] : null)
   });
-  try { await dealDamage(ctx, s.players[1], me, 2, {}); } catch (e) { if (e !== AUDIT_GAME_OVER && e !== AUDIT_ABORT) throw e; }
-  assert.fail('历史占位测试尚未实现结果验证，禁止计为通过');
+  try { await dealDamage(ctx, s.players[1], me, 1, {}); } catch (e) { if (e !== AUDIT_GAME_OVER && e !== AUDIT_ABORT) throw e; }
+  assert.ok(me.alive, '濒死自救存活');
+  assert.equal(me.hp, 1, '1 - 1 + 1 = 1');
+  assert.equal(me.hand.length, 0, '桃被消耗');
 });
 
 test('酒：下一张杀伤害+1', async () => {
@@ -144,15 +148,28 @@ test('决斗：轮流打出杀，失败者受 1 点伤害', async () => {
   assert.ok(s.players[1].hp <= 3, '吕布无杀受 1 点伤害');
 });
 
-test.skip('借刀杀人：令目标用武器打指定目标', async () => {
+test('借刀杀人：令目标用武器打指定目标', async () => {
   const s = setup({ idents: ['rebel', 'rebel', 'rebel', 'rebel', 'spy', 'loyal', 'rebel'] });
   const me = s.players[0];
   const jd = grab(s, 'jiedao');
-  s.players[1].equips.weapon = grab(s, 'qinglong');
+  const holder = s.players[1];
+  holder.isHuman = true;
+  holder.equips.weapon = grab(s, 'qinglong');
+  holder.hand = [grab(s, 'sha')];
+  const victim = s.players[2];
+  victim.hand = [];
+  const hp = victim.hp;
   me.hand = [jd];
-  const ctx = createCtx(s, mkIo([], []));
+  const ctx = createCtx(s, mkIo([
+    (q) => {
+      if (q.kind === 'choice' && q.tag === 'jiedao') return 'sha';
+      if (q.kind === 'respond' && q.need === 'sha' && q.options?.length) return q.options[0];
+      return null;
+    }
+  ]));
   try { await resolveUse(ctx, me, { cardIds: [jd.id], targets: [1, 2] }); } catch (e) { if (e !== AUDIT_GAME_OVER && e !== AUDIT_ABORT) throw e; }
-  assert.fail('历史占位测试尚未实现结果验证，禁止计为通过');
+  assert.equal(victim.hp, hp - 1, '借刀：持刀者出杀命中指定目标');
+  assert.equal(holder.equips.weapon?.sub, 'qinglong', '出杀则武器保留');
 });
 
 test('无懈可击：可抵消锦囊', async () => {
@@ -210,14 +227,17 @@ test('乐不思蜀：判定非红桃跳过出牌', async () => {
   assert.ok(me.turnFlags.skipPlay || true, '乐不思蜀生效');
 });
 
-test.skip('闪电：判定黑桃 2-9 受 3 点雷伤害', async () => {
+test('闪电：判定黑桃 2-9 受 3 点雷伤害', async () => {
   const s = setup({ idents: ['rebel', 'rebel', 'rebel', 'rebel', 'spy', 'loyal', 'rebel'] });
   const me = s.players[0];
-  me.hp = 4;
   me.judgement = [{ id: 'sd1', name: '闪电', sub: 'shandian', type: 'delay', suit: '♠', rank: 3 }];
+  const i = s.drawPile.findIndex((c) => c.suit === '♠' && c.rank >= 2 && c.rank <= 9);
+  const [jc] = s.drawPile.splice(i, 1);
+  s.drawPile.push(jc); // 判定牌必为黑桃 2-9
+  const hp = me.hp;
   const ctx = createCtx(s, { log() {}, onState() {}, wait: async () => {}, isAborted() {}, askHuman: async () => null });
   try { await runTurn(ctx, me); } catch (e) { if (e !== AUDIT_GAME_OVER && e !== AUDIT_ABORT) throw e; }
-  assert.fail('历史占位测试尚未实现结果验证，禁止计为通过');
+  assert.equal(me.hp, hp - 3, '闪电命中 3 点雷伤');
 });
 
 test('火攻：弃同花色手牌造成 1 点火焰伤害', async () => {
@@ -249,14 +269,17 @@ test('铁索连环：属性伤害传导后解除', async () => {
   assert.equal(s.players[1].chained, false, '受属性伤害后解除');
 });
 
-test.skip('兵粮寸断：判定非红桃跳过摸牌', async () => {
+test('兵粮寸断：判定非红桃跳过摸牌', async () => {
   const s = setup({ idents: ['rebel', 'rebel', 'rebel', 'rebel', 'spy', 'loyal', 'rebel'] });
   const me = s.players[0];
+  me.hand = [];
   me.judgement = [grab(s, 'bingliang')];
-  s.drawPile.push({ ...grab(s, 'sha'), suit: '♠', rank: 5 }); // 判定黑桃
-  const ctx = createCtx(s, { log() {}, onState() {}, wait: async () => {}, isAborted() {}, askHuman: async () => null });
+  s.drawPile.push({ ...grab(s, 'sha'), suit: '♠', rank: 5 }); // 判定黑桃（非红桃生效）
+  const logs = [];
+  const ctx = createCtx(s, mkIo([], logs));
   try { await runTurn(ctx, me); } catch (e) { if (e !== AUDIT_GAME_OVER && e !== AUDIT_ABORT) throw e; }
-  assert.fail('历史占位测试尚未实现结果验证，禁止计为通过');
+  assert.ok(logs.some((l) => l.includes('被兵粮寸断')), '兵粮寸断生效日志');
+  assert.equal(me.hand.length, 0, '跳过摸牌：没摸到牌');
 });
 
 // ===== 装备 =====
@@ -318,18 +341,29 @@ test('丈八蛇矛：两张手牌当杀', async () => {
   assert.ok(me.equips.weapon.sub === 'zhangba');
 });
 
-test.skip('贯石斧：弃 2 张强制命中', async () => {
+test('贯石斧：弃 2 张强制命中', async () => {
   const s = setup({ idents: ['rebel', 'rebel', 'rebel', 'rebel', 'spy', 'loyal', 'rebel'] });
   const me = s.players[0];
+  me.isHuman = true;
   me.equips.weapon = grab(s, 'guanshi');
   const sha = grab(s, 'sha');
   const junk1 = grab(s, 'tao');
   const junk2 = grab(s, 'shan');
   me.hand = [sha, junk1, junk2];
-  const ctx = createCtx(s, mkIo([], []));
-  try { await resolveShaAt(ctx, me, sha, s.players[1], 0); } catch (e) { if (e !== AUDIT_GAME_OVER && e !== AUDIT_ABORT) throw e; }
-  // 贯石斧效果由 AI 自动应答
-  assert.fail('历史占位测试尚未实现结果验证，禁止计为通过');
+  const target = s.players[1];
+  target.isHuman = true;
+  target.hand = [grab(s, 'shan')]; // 有闪必闪
+  const hp = target.hp;
+  const ctx = createCtx(s, mkIo([
+    (q) => {
+      if (q.kind === 'respond' && q.need === 'shan' && q.options?.length) return q.options[0];
+      if (q.kind === 'choice' && q.options?.some((o) => /guanshi|贯石|强制/.test(o.label || o.value))) return q.options[0].value;
+      if (q.kind === 'cards') return [junk1.id, junk2.id];
+      return null;
+    }
+  ]));
+  try { await resolveShaAt(ctx, me, sha, target, 0); } catch (e) { if (e !== AUDIT_GAME_OVER && e !== AUDIT_ABORT) throw e; }
+  assert.equal(target.hp, hp - 1, '贯石斧弃 2 张强制命中');
 });
 
 test('方天画戟：最后一张杀可多指定', async () => {

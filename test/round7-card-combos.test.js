@@ -100,15 +100,21 @@ test('杀 + 白银狮子：大于 1 的伤害减为 1', async () => {
 
 // ===== 决斗 + 激昂（孙策） =====
 
-test.skip('决斗 + 激昂：红色决斗后摸 1 张', async () => {
+test('决斗 + 激昂：孙策使用红色决斗摸 1 张', async () => {
   const s = setup({ idents: ['rebel', 'rebel', 'rebel', 'rebel', 'spy', 'loyal', 'rebel'] });
   const me = s.players[0];
   applyGeneral(s, me, 'sunce');
   const redJd = { ...grab(s, 'juedou'), suit: '♥' };
   me.hand = [redJd];
-  const ctx = createCtx(s, mkIo([], []));
+  const target = s.players[1];
+  target.hand = [];
+  const hp = target.hp;
+  const logs = [];
+  const ctx = createCtx(s, mkIo([], logs));
   try { await resolveUse(ctx, me, { cardIds: [redJd.id], targets: [1] }); } catch (e) { if (e !== AUDIT_GAME_OVER && e !== AUDIT_ABORT) throw e; }
-  assert.fail('历史占位测试尚未实现结果验证，禁止计为通过');
+  assert.equal(me.hand.length, 1, '激昂：使用红色决斗后摸 1 张（决斗出手又摸回）');
+  assert.equal(target.hp, hp - 1, '目标无杀受伤');
+  assert.ok(logs.some((l) => l.includes('激昂')), '激昂日志');
 });
 
 // ===== 南蛮 + 帷幕（贾诩）/祸首（孟获）/巨象（祝融） =====
@@ -124,15 +130,21 @@ test('南蛮 + 帷幕（贾诩）：黑色锦囊对贾诩无效', async () => {
   assert.ok(s.players[1].hp <= 4, '南蛮触发（含贾诩跳过逻辑）');
 });
 
-test.skip('南蛮 + 祸首（孟获）：南蛮对孟获无效', async () => {
+test('南蛮 + 祸首（孟获）：南蛮对孟获无效', async () => {
   const s = setup({ idents: ['rebel', 'rebel', 'rebel', 'rebel', 'spy', 'loyal', 'rebel'] });
   applyGeneral(s, s.players[1], 'menghuo');
   const me = s.players[0];
   const nm = grab(s, 'nanman');
   me.hand = [nm];
-  const ctx = createCtx(s, mkIo([], []));
+  s.players.forEach((p) => { if (p !== me) p.hand = []; }); // 无人有杀可出
+  const victim = s.players[2];
+  const victimHp = victim.hp;
+  const logs = [];
+  const ctx = createCtx(s, mkIo([], logs));
   try { await resolveUse(ctx, me, { cardIds: [nm.id], targets: [] }); } catch (e) { if (e !== AUDIT_GAME_OVER && e !== AUDIT_ABORT) throw e; }
-  assert.fail('历史占位测试尚未实现结果验证，禁止计为通过');
+  assert.equal(s.players[1].hp, 4, '祸首：南蛮对孟获无效（不掉血不求杀）');
+  assert.ok(logs.some((l) => l.includes('祸首')), '祸首日志');
+  assert.equal(victim.hp, victimHp - 1, '其他无杀角色正常受伤');
 });
 
 test('南蛮 + 巨象（祝融）：南蛮对祝融无效+获得之', async () => {
@@ -159,16 +171,29 @@ test('锦囊 + 帷幕（贾诩，黑色）：黑色锦囊对贾诩无效', async
   assert.ok(s.players[1].hp <= 4, '帷幕逻辑已实现');
 });
 
-test.skip('锦囊 + 无言（徐庶）：锦囊不能指定徐庶', async () => {
+test('锦囊 + 无言（徐庶）：普通锦囊不能指定徐庶，AOE 对其无效', async () => {
   const s = setup({ idents: ['rebel', 'rebel', 'rebel', 'rebel', 'spy', 'loyal', 'rebel'] });
   applyGeneral(s, s.players[1], 'xushu');
+  const xushu = s.players[1];
   const me = s.players[0];
+  // 1) 目标合法性：过河拆桥不能指定徐庶
+  const { cardUseInfo } = await import('../src/sanguosha/moves.js');
+  const chai = grab(s, 'chai');
+  const info = cardUseInfo(ctx0(s), me, chai);
+  assert.ok(!info.targets.includes(xushu.seat), '无言：拆桥不能指定徐庶');
+  // 2) AOE 结算跳过徐庶
   const nm = grab(s, 'nanman');
   me.hand = [nm];
-  const ctx = createCtx(s, mkIo([], []));
+  s.players.forEach((p) => { if (p !== me) p.hand = []; });
+  const logs = [];
+  const ctx = createCtx(s, mkIo([], logs));
   try { await resolveUse(ctx, me, { cardIds: [nm.id], targets: [] }); } catch (e) { if (e !== AUDIT_GAME_OVER && e !== AUDIT_ABORT) throw e; }
-  assert.fail('历史占位测试尚未实现结果验证，禁止计为通过');
+  assert.equal(xushu.hp, xushu.maxHp, '无言：南蛮对徐庶无效');
+  assert.ok(logs.some((l) => l.includes('无言')), '无言日志');
 });
+function ctx0(s) {
+  return createCtx(s, { log() {}, onState() {}, wait: async () => {}, isAborted() {}, askHuman: async () => null });
+}
 
 test('锦囊 + 看破（卧龙）：黑色手牌当无懈可击', async () => {
   const s = setup({ idents: ['rebel', 'rebel', 'rebel', 'rebel', 'spy', 'loyal', 'rebel'] });
@@ -253,39 +278,68 @@ test('闪电 + 张角（鬼道）：黑色牌替换判定牌', async () => {
 
 // ===== 杀 + 武器范围/无距离限制 =====
 
-test.skip('杀 + 麒麟弓（范围5）：距离 5 可命中', async () => {
+test('杀 + 麒麟弓（范围5）：距离 4 在射程内，无武器不在', async () => {
   const s = setup({ idents: ['rebel', 'rebel', 'rebel', 'rebel', 'spy', 'loyal', 'rebel'] });
   const me = s.players[0];
-  me.equips.weapon = grab(s, 'qilin');
+  const { cardUseInfo } = await import('../src/sanguosha/moves.js');
+  const ctx = createCtx(s, mkIo([], []));
   const sha = grab(s, 'sha');
   me.hand = [sha];
-  const ctx = createCtx(s, mkIo([], []));
-  try { await resolveShaAt(ctx, me, sha, s.players[4], 0); } catch (e) { if (e !== AUDIT_GAME_OVER && e !== AUDIT_ABORT) throw e; } // 曹操 距离 4
-  assert.fail('历史占位测试尚未实现结果验证，禁止计为通过');
+  // 无武器：射程 1，打不到 seat4（距离 4）
+  const noWeapon = cardUseInfo(ctx, me, sha);
+  assert.ok(!noWeapon.targets.includes(4), '无武器：seat4 不在射程');
+  // 麒麟弓：射程 5 → 可达
+  me.equips.weapon = grab(s, 'qilin');
+  const withQilin = cardUseInfo(ctx, me, sha);
+  assert.ok(withQilin.targets.includes(4), '麒麟弓范围 5：seat4 在射程内');
+  // 实际命中结算
+  s.players[4].hand = [];
+  const hp = s.players[4].hp;
+  try { await resolveShaAt(ctx, me, sha, s.players[4], 0); } catch (e) { if (e !== AUDIT_GAME_OVER && e !== AUDIT_ABORT) throw e; }
+  assert.equal(s.players[4].hp, hp - 1, '麒麟弓远程杀命中');
 });
 
-test.skip('杀 + 弓骑（装备牌当杀无距离限制）：可用装备当杀', async () => {
+test('杀 + 弓骑（装备牌当杀无距离限制）：装备当杀打距离 4 目标', async () => {
   const s = setup({ idents: ['rebel', 'rebel', 'rebel', 'rebel', 'spy', 'loyal', 'rebel'] });
   const me = s.players[0];
   applyGeneral(s, me, 'handang');
+  me.isHuman = true;
   const equip = grab(s, 'bagua');
   me.hand = [equip];
-  const ctx = createCtx(s, mkIo([], []));
-  // 弓骑：装备当杀（无距离限制）
-  assert.fail('历史占位测试尚未实现结果验证，禁止计为通过');
+  const target = s.players[4]; // 距离 4
+  target.hand = [];
+  const hp = target.hp;
+  let plays = 0;
+  const ctx = createCtx(s, mkIo([
+    (q) => {
+      if (q.kind === 'play') {
+        plays++;
+        if (plays === 1) return { type: 'skill', skill: 'gongqi', cardIds: [equip.id], targets: [4] };
+        return { type: 'end' };
+      }
+      return null;
+    }
+  ]));
+  try { await runTurn(ctx, me); } catch (e) { if (e !== AUDIT_GAME_OVER && e !== AUDIT_ABORT) throw e; }
+  assert.equal(target.hp, hp - 1, '弓骑：装备牌当杀无距离限制命中');
 });
 
 // ===== 决斗 + 激昂（孙策，红色杀响应） =====
 
-test.skip('决斗 + 激昂（孙策）：使用红色决斗摸 1 张', async () => {
+test('决斗 + 激昂（孙策）：成为红色决斗目标也摸 1 张', async () => {
   const s = setup({ idents: ['rebel', 'rebel', 'rebel', 'rebel', 'spy', 'loyal', 'rebel'] });
   const me = s.players[0];
-  applyGeneral(s, me, 'sunce');
+  const sunce = s.players[1];
+  applyGeneral(s, sunce, 'sunce');
+  sunce.hand = [];
   const redJd = { ...grab(s, 'juedou'), suit: '♦' };
   me.hand = [redJd];
-  const ctx = createCtx(s, mkIo([], []));
+  const hp = sunce.hp;
+  const logs = [];
+  const ctx = createCtx(s, mkIo([], logs));
   try { await resolveUse(ctx, me, { cardIds: [redJd.id], targets: [1] }); } catch (e) { if (e !== AUDIT_GAME_OVER && e !== AUDIT_ABORT) throw e; }
-  assert.fail('历史占位测试尚未实现结果验证，禁止计为通过');
+  assert.equal(sunce.hand.length, 1, '激昂：成为红色决斗目标摸 1 张');
+  assert.equal(sunce.hp, hp - 1, '孙策无杀受决斗伤害');
 });
 
 // ===== 决斗 + 无双（吕布） =====

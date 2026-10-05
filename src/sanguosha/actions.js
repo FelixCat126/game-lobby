@@ -1770,6 +1770,8 @@ export async function resolveUse(ctx, user, use) {
       case 'taoyuan':
         for (const p of aliveFromSeat(state, user.seat)) {
           if (state.phase === 'gameOver') break;
+          // 无言：徐庶的普通锦囊不能指定他人，他人的普通锦囊也不能指定徐庶
+          if (p !== user && (hasSkill(p, 'wuyan') || hasSkill(user, 'wuyan'))) continue;
           if (await ctx.askWuxie(cards[0], p, user)) continue;
           if (p.hp < p.maxHp) ctx.heal(p, 1);
         }
@@ -2108,10 +2110,7 @@ async function resolveJuedou(ctx, user, target, juedouCard) {
     ctx.log(`${ctx.playerName(target)} 发动【激昂】摸 1 张牌`, 'skill');
     ctx.draw(target, 1, { silent: true });
   }
-  if (juedouCard && isRed(juedouCard) && hasSkill(user, 'jiangang') && user.alive) {
-    ctx.log(`${ctx.playerName(user)} 发动【激昂】摸 1 张牌`, 'skill');
-    ctx.draw(user, 1, { silent: true });
-  }
+  // 注：使用者侧激昂由 resolveUse 统一结算（任何决斗），这里不再重复摸牌
   let current = target;
   let other = user;
   const doubleForTarget = hasSkill(user, 'wushuang');
@@ -2260,6 +2259,11 @@ async function resolveAoe(ctx, user, card) {
     }
     if (card.sub === 'nanman' && hasSkill(p, 'juxiang')) {
       ctx.log(`【巨象】：【南蛮入侵】对 ${ctx.playerName(p)} 无效`, 'skill');
+      continue;
+    }
+    // 无言：普通锦囊不能指定徐庶——南蛮/万箭全场指定，对其无效
+    if (hasSkill(p, 'wuyan')) {
+      ctx.log(`【无言】：【${card.name}】对 ${ctx.playerName(p)} 无效`, 'skill');
       continue;
     }
     if (await ctx.askWuxie(card, p, user)) continue;

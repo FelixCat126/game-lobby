@@ -158,6 +158,39 @@ test('南蛮 + 巨象（祝融）：南蛮对祝融无效+获得之', async () =
   assert.ok(s.players[1].hp === 4 || s.players[1].hand.some((c) => c.sub === 'nanman'), '祝融免疫+获得南蛮');
 });
 
+test('祸首②：孟获代替成为南蛮入侵的伤害来源', async () => {
+  const s = setup({ idents: ['loyal', 'rebel', 'rebel', 'rebel', 'spy', 'loyal', 'rebel'] });
+  const me = s.players[0];
+  // 换主公到 seat7，me 变反贼（南蛮要能打到主公看记账）
+  s.players[7].identity = 'lord';
+  me.identity = 'rebel';
+  const menghuo = s.players[3];
+  applyGeneral(s, menghuo, 'menghuo');
+  menghuo.hand = [grab(s, 'sha')]; // 非桃：避免反馈来的牌救到反贼
+  // 1) 反馈对象：司马懿受害 → 应拿孟获的牌
+  const simayi = s.players[1];
+  applyGeneral(s, simayi, 'simayi');
+  simayi.hand = [];
+  // 2) 击杀奖惩：1 血反贼被南蛮收 → 孟获摸 3（不是我）
+  const rebel = s.players[2];
+  rebel.identity = 'rebel';
+  rebel.hp = 1;
+  rebel.hand = [];
+  const nm = grab(s, 'nanman');
+  me.hand = [nm];
+  const lord = s.players[7];
+  lord.hand = [];
+  const logs = [];
+  const ctx = createCtx(s, mkIo([], logs));
+  try { await resolveUse(ctx, me, { cardIds: [nm.id], targets: [] }); } catch (e) { if (e !== AUDIT_GAME_OVER && e !== AUDIT_ABORT) throw e; }
+  assert.ok(logs.some((l) => l.includes('祸首') && l.includes('伤害来源')), '祸首替代来源日志');
+  assert.equal(simayi.hand.length, 1, '反馈拿到伤害来源一张牌');
+  assert.equal(menghuo.hand.length, 1 - 1 + 3, '孟获被反馈拿 1 张、收反贼人头摸 3 → 净 3');
+  assert.equal(rebel.alive, false, '1 血反贼死于南蛮');
+  const lordHit = s.behavior.filter((b) => b.type === 'damage' && b.dst === lord.seat).at(-1);
+  assert.ok(lordHit && lordHit.src === menghuo.seat, '对主公的伤害记为孟获（不是我）');
+});
+
 // ===== 锦囊 + 帷幕/无言/看破 =====
 
 test('锦囊 + 帷幕（贾诩，黑色）：黑色锦囊对贾诩无效', async () => {

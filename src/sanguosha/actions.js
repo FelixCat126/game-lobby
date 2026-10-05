@@ -2241,6 +2241,12 @@ async function resolveJiedao(ctx, user, holder, victim, card) {
 // 南蛮 / 万箭
 async function resolveAoe(ctx, user, card) {
   const { state } = ctx;
+  // 祸首②：其他角色使用【南蛮入侵】时，孟获代替成为此牌伤害的来源
+  // （反馈/刚烈/恩怨的对象、击杀奖惩、身份推断记账都落在孟获头上）
+  const huoshouHolder = card.sub === 'nanman' && !hasSkill(user, 'huoshou')
+    ? alivePlayers(state).find((p) => p.alive && hasSkill(p, 'huoshou'))
+    : null;
+  if (huoshouHolder) ctx.log(`【祸首】：${ctx.playerName(huoshouHolder)} 代替成为【南蛮入侵】的伤害来源`, 'skill');
   for (const p of othersFromSeat(state, user.seat)) {
     if (state.phase === 'gameOver') return;
     if (!p.alive) continue;
@@ -2272,7 +2278,7 @@ async function resolveAoe(ctx, user, card) {
       prompt: `【${card.name}】请打出一张${need === 'sha' ? '杀' : '闪'}`
     });
     if (!r) {
-      await ctx.dealDamage(user, p, 1, { card });
+      await ctx.dealDamage(huoshouHolder || user, p, 1, { card });
     }
   }
 }

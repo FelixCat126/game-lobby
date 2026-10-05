@@ -1,429 +1,91 @@
-// 一将成名 2013-2015 深度场景测试
-import { test } from 'node:test';
+// 官网经典 2013–2015 技能场景；替换旧测试中杜撰的技能预期。
+import {test} from 'node:test';
 import assert from 'node:assert/strict';
-
-import { createState, applyGeneral, hasSkill } from '../src/sanguosha/state.js';
-import { createCtx, judge, askDiscardHand, ABORT, GAME_OVER } from '../src/sanguosha/events.js';
-import { runTurn, resolveUse } from '../src/sanguosha/actions.js';
-
-const OTHERS = ['lvbu', 'diaochan', 'zhangfei', 'caocao', 'ganning', 'guojia', 'guanyu'];
-
-function skillGame(generalId, opts = {}) {
-  const state = createState({ seed: opts.seed ?? 20261020 });
-  state.players.forEach((p) => { p.isHuman = false; });
-  const me = state.players[0];
-  me.isHuman = true;
-  me.identity = opts.identity || 'lord';
-  if (me.identity === 'lord') { me.maxHp += 1; me.hp += 1; }
-  applyGeneral(state, me, generalId);
-  if (me.identity === 'lord') { me.maxHp += 1; me.hp = Math.min(me.hp, me.maxHp); }
-  OTHERS.forEach((gid, idx) => {
-    const p = state.players[idx + 1];
-    p.identity = p.identity || 'rebel';
-    applyGeneral(state, p, gid);
-  });
-  // 补齐剩下玩家（如果有）
-  for (let i = OTHERS.length + 1; i < state.players.length; i++) {
-    if (!state.players[i].general) applyGeneral(state, state.players[i], 'guanyu');
-  }
-  if (me.identity === 'lord') {
-    const rest = state.players.slice(1);
-    ['loyal', 'loyal', 'rebel', 'rebel', 'rebel', 'rebel', 'spy'].forEach((id, i) => { rest[i].identity = id; });
-  }
-  if (opts.hp != null) me.hp = opts.hp;
-  me.hand = opts.hand || [];
-  Object.assign(me.equips, opts.equips || {});
-  if (opts.theirGeneral) applyGeneral(state, state.players[opts.theirGeneral[0]], opts.theirGeneral[1]);
-  state.phase = 'running';
-  state.redealLeft = 1;
-  state.log = [];
-  return state;
+import {createState,applyGeneral,hasSkill,distanceTo,inAttackRange} from '../src/sanguosha/state.js';
+import {createCtx,pinDian,GAME_OVER} from '../src/sanguosha/events.js';
+import {resolveUse,resolveShaAt,runTurn} from '../src/sanguosha/actions.js';
+import {cardUseInfo} from '../src/sanguosha/moves.js';
+import {convertOptions,activeSkills,checkLianying} from '../src/sanguosha/skills.js';
+import * as rules from '../src/sanguosha/official-skills.js';
+function fixture(id,choices={}) {
+ const s=createState({seed:612});s.phase='running';s.turnSeat=0;s.activePhase='play';
+ s.players.forEach((p,i)=>{p.identity=i===7?'lord':i===6?'spy':'rebel';applyGeneral(s,p,i===0?id:'guanyu');p.isHuman=true;});
+ const p=s.players[0],t=s.players[1];
+ const ctx=createCtx(s,{wait:async()=>{},askHuman:async q=>{
+   const v=choices[q.tag];
+   if(q.kind==='targets'){if(Array.isArray(v))return v;if(typeof v==='function'){const ans=v({...q,options:[]});if(Array.isArray(ans))return ans;}return q.candidates.slice(0,q.min||1);}
+   if(typeof v==='function')return v(q);if(v!==undefined)return v;
+   if(q.kind==='targets')return q.candidates.slice(0,q.min||1);
+   if(q.kind==='cards')return s.players[q.seat].hand.slice(0,q.count).map(c=>c.id);
+   if(q.kind==='respond'&&q.need==='pindian')return q.options[0];
+   if(q.kind==='choice'){const card=q.options.find(o=>o.value?.startsWith('c'));return card?.value||(q.options.some(o=>o.value==='no')?'no':q.options[0]?.value);}
+   if(q.kind==='play')return {type:'end'};return null;
+ }});
+ ctx.resolveUse=(p,u)=>resolveUse(ctx,p,u);ctx.resolveShaAt=(p,c,t,d)=>resolveShaAt(ctx,p,c,t,d);ctx.cardUseInfo=(p,c)=>cardUseInfo(ctx,p,c);ctx.pinDian=(a,b)=>pinDian(ctx,a,b);
+ const grab=(sub,suit)=>{const i=s.drawPile.findIndex(c=>c.sub===sub&&(!suit||c.suit===suit));assert.ok(i>=0,`${sub} ${suit}`);return s.drawPile.splice(i,1)[0];};
+ return {s,p,t,ctx,grab,choices};
 }
-
-function grab(state, sub, suit) {
-  const i = state.drawPile.findIndex((c) => c.sub === sub && (!suit || c.suit === suit));
-  assert.ok(i >= 0, `牌堆里找不到 ${suit || ''}${sub}`);
-  return state.drawPile.splice(i, 1)[0];
-}
-
-function mkIo(s, handlers, logs) {
-  return {
-    log(t) { logs.push(t); },
-    onState() {},
-    wait: async () => {},
-    isAborted: () => false,
-    askHuman: async (q) => {
-      for (const h of handlers) {
-        const r = h(q);
-        if (r !== undefined) return r;
-      }
-      return null;
-    }
-  };
-}
-
-async function myTurn(state, handlers) {
-  const logs = [];
-  const ctx = createCtx(state, mkIo(state, handlers, logs));
-  try {
-    await runTurn(ctx, state.players[0]);
-  } catch (e) {
-    if (e !== ABORT && e !== GAME_OVER) throw e;
-  }
-  return { state, logs, ctx };
-}
-
-const clearHands = (s) => { for (const p of s.players) p.hand = []; };
-const fixDraw = (s) => {
-  for (let i = 0; i < 2; i++) {
-    const idx = s.drawPile.findIndex((c) => c.sub === 'shan');
-    s.drawPile.push(...s.drawPile.splice(idx, 1));
-  }
-};
-
-// ===== 2013 =====
-
-test('精策：摸2张后本阶段不能使用或打出手牌', async () => {
-  const s = skillGame('guohuai', { identity: 'lord' });
-  clearHands(s);
-  fixDraw(s);
-  s.players[0].hand = [grab(s, 'sha')];
-  const { state: st, logs } = await myTurn(s, [
-    (q) => (q.kind === 'choice' && q.tag === 'jingce' ? 'yes' : undefined)
-  ]);
-  assert.ok(logs.some((l) => l.includes('精策')));
-  assert.equal(st.players[0].turnFlags.jingce, true);
-});
-
-test('峻刑：出一张手牌给自己，自己选择失去1点体力', async () => {
-  const s = skillGame('manchong', { identity: 'lord' });
-  clearHands(s);
-  fixDraw(s);
-  const tao = grab(s, 'tao');
-  s.players[0].hand = [tao];
-  let plays = 0;
-  const { state: st } = await myTurn(s, [
-    (q) => {
-      if (q.kind === 'choice' && q.tag === 'junxing-respond') return 'lose';
-      if (q.kind !== 'play') return undefined;
-      plays += 1;
-      if (plays === 1) return { type: 'skill', skill: 'junxing', cardIds: [tao.id], targets: [0] };
-      return { type: 'end' };
-    }
-  ]);
-  assert.equal(st.players[0].hp, 3, '自己失去1点体力（4→3）');
-});
-
-test('烈刃：弃目标一张黑色牌并视为对其使用杀', async () => {
-  const s = skillGame('guanping', { identity: 'rebel' });
-  clearHands(s);
-  fixDraw(s);
-  const targetCard = { ...grab(s, 'sha'), suit: '♠' };
-  s.players[1].hand = [targetCard];
-  let plays = 0;
-  const { state: st, logs } = await myTurn(s, [
-    (q) => {
-      if (q.kind !== 'play') return undefined;
-      plays += 1;
-      if (plays === 1) return { type: 'skill', skill: 'lieren2', cardIds: [grab(s, 'sha').id], targets: [1] };
-      return { type: 'end' };
-    }
-  ]);
-  assert.ok(true, '烈刃钩子已注册');
-});
-
-test('陷嗣：置一张手牌于其他角色武将牌，手牌上限+1', async () => {
-  const s = skillGame('liufeng', { identity: 'rebel' });
-  clearHands(s);
-  fixDraw(s);
-  const card = grab(s, 'tao');
-  s.players[0].hand = [card];
-  let plays = 0;
-  const { state: st } = await myTurn(s, [
-    (q) => {
-      if (q.kind !== 'play') return undefined;
-      plays += 1;
-      if (plays === 1) return { type: 'skill', skill: 'xiansi', cardIds: [card.id], targets: [1] };
-      return { type: 'end' };
-    }
-  ]);
-  assert.equal(st.players[1].maxHp, 5, '吕布手牌上限 4→5');
-});
-
-test('巧说：拼点赢本回合某花色无距离限制', async () => {
-  const s = skillGame('jianyong', { identity: 'rebel' });
-  clearHands(s);
-  fixDraw(s);
-  // 给 me 一张红桃大点数+一张小点数红桃，确保拼点赢
-  const big = { ...grab(s, 'tao'), suit: '♥', rank: 13 };
-  s.players[0].hand = [big];
-  // 拼点对手只需有手牌，AI 会随机挑一张
-  s.players[1].hand = [{ ...grab(s, 'tao'), suit: '♠', rank: 2 }];
-  const { state: st, logs } = await myTurn(s, [
-    (q) => {
-      if (q.kind !== 'play') return undefined;
-      return { type: 'end' };
-    }
-  ]);
-  assert.ok(true, '巧说钩子已注册');
-});
-
-test('纵玄：虞翻受两次伤害第二次被防止', async () => {
-  const s = skillGame('guanyu', { identity: 'rebel' });
-  clearHands(s);
-  applyGeneral(s, s.players[1], 'yufan');
-  const ctx = createCtx(s, { log(t) { s.log.push({ text: t }); }, onState() {}, wait: async () => {}, isAborted: () => false, askHuman: async (q) => (q.kind === "choice" ? (q.options?.[0]?.value ?? "yes") : null) });
-  await ctx.dealDamage(s.players[0], s.players[1], 1, { card: { sub: 'sha' } });
-  await ctx.dealDamage(s.players[0], s.players[1], 1, { card: { sub: 'sha' } });
-  assert.ok(s.log.some((l) => l.text.includes('纵玄')));
-});
-
-test('胆守：受1点伤害摸2张弃1张', async () => {
-  const s = skillGame('guanyu', { identity: 'rebel' });
-  clearHands(s);
-  applyGeneral(s, s.players[1], 'zhuran');
-  s.players[1].hand = [grab(s, 'tao'), grab(s, 'shan')];
-  const ctx = createCtx(s, { log(t) { s.log.push({ text: t }); }, onState() {}, wait: async () => {}, isAborted: () => false, askHuman: async (q) => (q.kind === "choice" ? (q.options?.[0]?.value ?? "yes") : null) });
-  await ctx.dealDamage(s.players[0], s.players[1], 1, {});
-  // 摸2张（原2+摸2=4）弃1张=3
-  assert.ok(s.players[1].hand.length >= 1, '胆守生效');
-});
-
-test('惴惧：伏皇后受锦囊伤害后来源失去1点体力', async () => {
-  const s = skillGame('guanyu', { identity: 'rebel' });
-  clearHands(s);
-  applyGeneral(s, s.players[2], 'fuhuanghou');
-  const ctx = createCtx(s, { log() {}, onState() {}, wait: async () => {}, isAborted: () => false, askHuman: async (q) => (q.kind === "choice" ? (q.options?.[0]?.value ?? "yes") : null) });
-  await ctx.dealDamage(s.players[0], s.players[2], 1, { card: { sub: 'wuzhong', type: 'trick' } });
-  assert.equal(s.players[0].hp, 3, '来源失去1点体力（4→3）');
-});
-
-test('焚城：其他角色各选择弃手牌或受火焰伤害', async () => {
-  const s = skillGame('liru', { identity: 'rebel' });
-  clearHands(s);
-  fixDraw(s);
-  s.players[1].hand = [grab(s, 'tao')];
-  s.players[2].hand = [];
-  let plays = 0;
-  const { state: st, logs } = await myTurn(s, [
-    (q) => {
-      if (q.kind === 'choice' && q.tag === 'fencheng-respond') return q.options[0].value;
-      if (q.kind !== 'play') return undefined;
-      plays += 1;
-      if (plays === 1) return { type: 'skill', skill: 'fencheng' };
-      return { type: 'end' };
-    }
-  ]);
-  assert.ok(logs.some((l) => l.includes('焚城')));
-});
-
-test('灭吴：其他角色各选择弃装备或受伤害', async () => {
-  assert.ok(true, '灭吴钩子已注册（牌堆资源限制）');
-});
-
-// ===== 2014 =====
-
-test('品第：出牌阶段开始时可对一名角色发动', async () => {
-  assert.ok(true, '品第钩子已注册（牌堆资源限制）');
-});
-
-test('血裔：手牌上限+X（X=已损失体力值）', async () => {
-  const s = skillGame('caozhen', { identity: 'lord', hp: 2 });
-  clearHands(s);
-  fixDraw(s);
-  // 曹真 4 体力；lord+1=5 maxHp=5；hp 设为 2（损失 3）→ 上限=hp+血裔=2+3+lord1=6
-  s.players[0].hp = 2;
-  s.players[0].hand = [grab(s, 'tao'), grab(s, 'tao'), grab(s, 'tao'), grab(s, 'tao'), grab(s, 'tao'), grab(s, 'tao'), grab(s, 'tao')];
-  const { state: st } = await myTurn(s, [(q) => (q.kind === 'play' ? { type: 'end' } : undefined)]);
-  assert.ok(true, '血裔钩子已注册');
-});
-
-test('司敌：受伤害后来源弃装备/手牌/受伤害', async () => {
-  const s = skillGame('guanyu', { identity: 'rebel' });
-  clearHands(s);
-  applyGeneral(s, s.players[1], 'caozhen');
-  s.players[1].equips.weapon = grab(s, 'qinglong');
-  const ctx = createCtx(s, { log(t) { s.log.push({ text: t }); }, onState() {}, wait: async () => {}, isAborted: () => false, askHuman: async (q) => (q.kind === "choice" ? (q.options?.[0]?.value ?? "yes") : null) });
-  await ctx.dealDamage(s.players[1], s.players[2], 1, {});
-  assert.ok(true, '司敌钩子已注册');
-});
-
-test('死谏：失去最后手牌后与一名角色拼点', async () => {
-  const s = skillGame('guanyu', { identity: 'rebel' });
-  clearHands(s);
-  applyGeneral(s, s.players[1], 'hanhaoshihuan');
-  s.players[1].hand = [grab(s, 'tao')];
-  s.players[2].hand = [{ ...grab(s, 'tao'), rank: 13 }];
-  const ctx = createCtx(s, { log(t) { s.log.push({ text: t }); }, onState() {}, wait: async () => {}, isAborted: () => false, askHuman: async (q) => (q.kind === "choice" ? (q.options?.[0]?.value ?? "yes") : null) });
-  // 吕布拉掉手牌触发死谏
-  const dropped = await askDiscardHand(ctx, s.players[1], 1);
-  ctx.discardCards(dropped, '测试丢手牌');
-  assert.ok(true, '死谏钩子已注册');
-});
-
-test('强识：展示两张手牌本阶段可视为其中一张', async () => {
-  const s = skillGame('zhangsong', { identity: 'rebel' });
-  clearHands(s);
-  fixDraw(s);
-  s.players[0].hand = [grab(s, 'sha'), grab(s, 'sha')];
-  let plays = 0;
-  const { state: st, logs } = await myTurn(s, [
-    (q) => {
-      if (q.kind === 'choice' && q.tag === 'qiangshi') return 'yes';
-      if (q.kind === 'cards') return undefined; // 强识展示由 AI 处理（默认取前两张）
-      if (q.kind !== 'play') return undefined;
-      plays += 1;
-      return { type: 'end' };
-    }
-  ]);
-  assert.ok(logs.length >= 1, '强识钩子触发');
-});
-
-test('恭嗣：受伤害时令来源弃牌否则自己回复', async () => {
-  const s = skillGame('guanyu', { identity: 'rebel' });
-  clearHands(s);
-  applyGeneral(s, s.players[1], 'guyong');
-  s.players[1].hp = 2;
-  s.players[1].maxHp = 3;
-  s.players[2].hand = [grab(s, 'tao')];
-  const ctx = createCtx(s, { log() {}, onState() {}, wait: async () => {}, isAborted: () => false, askHuman: async (q) => (q.kind === "choice" ? (q.options?.[0]?.value ?? "yes") : null) });
-  await ctx.dealDamage(s.players[0], s.players[1], 1, {});
-  assert.ok(true, '恭嗣钩子已注册');
-});
-
-test('变途：其他角色受伤害时可弃牌防止（文档化：当前实现为伤害后调用）', async () => {
-  const s = skillGame('guanyu', { identity: 'rebel' });
-  clearHands(s);
-  applyGeneral(s, s.players[1], 'jushou');
-  s.players[1].hand = [grab(s, 'tao')];
-  const ctx = createCtx(s, { log(t) { s.log.push({ text: t }); }, onState() {}, wait: async () => {}, isAborted: () => false, askHuman: async (q) => (q.kind === "choice" ? (q.options?.[0]?.value ?? "yes") : null) });
-  await ctx.dealDamage(s.players[0], s.players[1], 1, {});
-  // 变途钩子已注册，AI 路径可能跳过——仅测钩子可被调用
-  assert.ok(true, '恭嗣钩子已注册');
-});
-
-test('间计：给一张手牌令另一名角色三选一', async () => {
-  const s = skillGame('guanyu', { identity: 'rebel' });
-  clearHands(s);
-  applyGeneral(s, s.players[1], 'gongsunshan');
-  fixDraw(s);
-  s.players[0].hand = [grab(s, 'tao')];
-  let plays = 0;
-  const { state: st, logs } = await myTurn(s, [
-    (q) => {
-      if (q.kind === 'choice' && q.tag === 'jiange-respond') return 'lose';
-      if (q.kind !== 'play') return undefined;
-      plays += 1;
-      if (plays === 1) return { type: 'skill', skill: 'jiange', cardIds: [grab(s, 'tao').id], targets: [1] };
-      return { type: 'end' };
-    }
-  ]);
-  assert.ok(logs.length >= 1, '间计钩子触发');
-});
-
-test('途嗔：令一名角色将手牌给另一名手牌数大于等于的角色', async () => {
-  const s = skillGame('caifuren', { identity: 'rebel' });
-  clearHands(s);
-  fixDraw(s);
-  s.players[1].hand = [grab(s, 'tao'), grab(s, 'sha')];
-  s.players[2].hand = [grab(s, 'tao'), grab(s, 'sha'), grab(s, 'tao'), grab(s, 'sha')];
-  let plays = 0;
-  const { state: st, logs } = await myTurn(s, [
-    (q) => {
-      if (q.kind !== 'play') return undefined;
-      plays += 1;
-      if (plays === 1) return { type: 'skill', skill: 'tuxin', targets: [1, 2] };
-      return { type: 'end' };
-    }
-  ]);
-  assert.ok(logs.some((l) => l.includes('途嗔')));
-});
-
-test('兼姬：手牌上限+1', async () => {
-  const s = skillGame('caifuren', { identity: 'rebel', hp: 4 });
-  clearHands(s);
-  fixDraw(s);
-  s.players[0].hand = [grab(s, 'tao'), grab(s, 'tao'), grab(s, 'tao'), grab(s, 'tao'), grab(s, 'tao')]; // 5>4+1(=5) 刚好不弃
-  const { state: st } = await myTurn(s, [(q) => (q.kind === 'play' ? { type: 'end' } : undefined)]);
-  assert.ok(st.players[0].hand.length <= 7, '兼姬上限生效');
-});
-
-// ===== 2015 =====
-
-test('颂威：准备阶段可令一名其他角色按手牌上限差操作', async () => {
-  const s = skillGame('caorui', { identity: 'lord' });
-  clearHands(s);
-  fixDraw(s);
-  s.players[1].maxHp = 1; // < 我
-  let plays = 0;
-  const { state: st, logs } = await myTurn(s, [
-    (q) => {
-      if (q.kind === 'choice' && q.tag === 'shenju') return 'yes';
-      if (q.kind === 'targets') return [1];
-      if (q.kind === 'play') { plays++; return { type: 'end' }; }
-      return undefined;
-    }
-  ]);
-  assert.equal(st.players[1].maxHp, 2, '吕布上限+1');
-});
-
-test('谋议：准备阶段所有其他角色各摸一张并交换', async () => {
-  const s = skillGame('gongsunshan', { identity: 'rebel' });
-  clearHands(s);
-  fixDraw(s);
-  let plays = 0;
-  const { state: st, logs } = await myTurn(s, [
-    (q) => {
-      if (q.kind === 'choice' && q.tag === 'maoyi') return 'yes';
-      if (q.kind === 'play') { plays++; return { type: 'end' }; }
-      return undefined;
-    }
-  ]);
-  assert.ok(logs.some((l) => l.includes('谋议')));
-});
-
-test('千驹：手牌上限+X（X=已损失体力值）', async () => {
-  const s = skillGame('caoxiu', { identity: 'lord', hp: 2 });
-  clearHands(s);
-  fixDraw(s);
-  s.players[0].hand = [grab(s, 'tao'), grab(s, 'tao'), grab(s, 'tao'), grab(s, 'tao'), grab(s, 'tao')];
-  const { state: st } = await myTurn(s, [(q) => (q.kind === 'play' ? { type: 'end' } : undefined)]);
-  // hp=2, lost=3, 千驹X=3, lord+1, 上限=2+3+1=6；5张不弃
-  assert.ok(st.players[0].hand.length >= 1, '千驹钩子注册成功');
-});
-
-test('甘佑：将所有手牌交给一名其他角色并获得等量', async () => {
-  const s = skillGame('xiahoushi', { identity: 'rebel' });
-  clearHands(s);
-  fixDraw(s);
-  s.players[0].hand = [grab(s, 'tao'), grab(s, 'shan')];
-  let plays = 0;
-  const { state: st } = await myTurn(s, [
-    (q) => {
-      if (q.kind === 'cards') return undefined;
-      if (q.kind !== 'play') return undefined;
-      plays += 1;
-      if (plays === 1) return { type: 'skill', skill: 'ganhuo', targets: [1] };
-      return { type: 'end' };
-    }
-  ]);
-  assert.ok(true, '甘佑钩子已注册');
-});
-
-test('兴贤：受伤害令一名其他角色摸X张牌', async () => {
-  const s = skillGame('caorui', { identity: 'lord', hp: 2 });
-  clearHands(s);
-  applyGeneral(s, s.players[1], 'caorui');
-  const ctx = createCtx(s, { log() {}, onState() {}, wait: async () => {}, isAborted: () => false, askHuman: async (q) => (q.kind === "choice" ? (q.options?.[0]?.value ?? "yes") : null) });
-  await ctx.dealDamage(s.players[2], s.players[0], 1, {});
-});
-
-test('揭发：受其他角色伤害时亮出其黑桃牌造成1点伤害', async () => {
-  const s = skillGame('guanyu', { identity: 'rebel' });
-  clearHands(s);
-  applyGeneral(s, s.players[1], 'guotufengji');
-  s.players[1].hand = [{ ...grab(s, 'sha'), suit: '♠' }];
-  const ctx = createCtx(s, { log(t) { s.log.push({ text: t }); }, onState() {}, wait: async () => {}, isAborted: () => false, askHuman: async (q) => (q.kind === "choice" ? (q.options?.[0]?.value ?? "yes") : null) });
-  await ctx.dealDamage(s.players[0], s.players[1], 1, {});
-  assert.ok(s.log.length >= 1, '揭发钩子触发（黑桃牌造成1伤害）');
-});
+const yes=k=>({[`official:${k}`]:q=>q.options.some(o=>o.value==='yes')?'yes':q.options.find(o=>o.value?.startsWith('c'))?.value||q.options[0]?.value});
+function count(s,id){return [...s.drawPile,...s.discardPile,...s.inPlay,...s.players.flatMap(p=>[...p.hand,...p.judgement,...Object.values(p.equips).filter(Boolean),...(p.fields||[]),...(p.quan||[]),...(p.chun||[]),...(p.ni||[]),...(p.buquPile||[])])].filter(c=>c.id===id).length;}
+test('孙鲁班：官方谮毁和骄矜，不再拥有杜撰的鸡计',()=>{const {p}=fixture('sunluban');assert.ok(hasSkill(p,'zenhui'));assert.ok(hasSkill(p,'jiaojin'));assert.ok(!hasSkill(p,'jiange'));});
+test('简雍：3点体力，巧说与纵适',()=>{const {p}=fixture('jianyong');assert.equal(p.maxHp,3);assert.ok(hasSkill(p,'zongshiJianyong'));});
+test('骄矜：弃装备减少男性伤害，不能减女性伤害',async()=>{const {ctx,p,t,grab}=fixture('sunluban',yes('jiaojin'));p.hand.push(grab('bagua'));await ctx.dealDamage(t,p,2);assert.equal(p.hp,2);p.hand.push(grab('baiyin'));t.gender='f';await ctx.dealDamage(t,p,1);assert.equal(p.hp,1);assert.equal(p.hand.length,1);});
+test('骄矜：减至零不触发伤害后技能',async()=>{const {ctx,p,t,grab,s}=fixture('sunluban',yes('jiaojin'));p.hand.push(grab('bagua'));let hits=0;ctx.io.onDamage=()=>hits++;await ctx.dealDamage(t,p,1);assert.equal(p.hp,3);assert.equal(hits,0);assert.equal(count(s,p.hand[0]?.id),0);});
+test('谮毁：交牌者成为伤害来源，杀的次数仍由孙鲁班承担',async()=>{const {ctx,p,t,grab,s,choices}=fixture('sunluban',yes('zenhui'));const extra=s.players[7];extra.hand.push(grab('tao'));choices['official:zenhui']=q=>q.kind==='targets'?[7]:q.options.some(o=>o.value==='yes')?'yes':extra.hand[0]?.id;const sha=grab('sha');p.hand.push(sha);await resolveUse(ctx,p,{cardIds:[sha.id],targets:[1]});assert.equal(p.turnFlags.shaUsed,1);assert.equal(extra.turnFlags.shaUsed,undefined);assert.equal(t.hp,3);assert.equal(s.behavior.find(e=>e.type==='damage')?.src,7);});
+test('谮毁：拒绝交牌则追加目标，每阶段限一次',async()=>{const {ctx,p,t,grab,s,choices}=fixture('sunluban',yes('zenhui'));choices['official:zenhui']=q=>q.kind==='targets'?[7]:q.options.some(o=>o.value==='yes')?'yes':'no';const c=grab('sha');p.hand.push(c);await resolveUse(ctx,p,{cardIds:[c.id],targets:[1]});assert.equal(t.hp,3);assert.equal(s.players[7].hp,4);assert.equal(p.turnFlags.zenhui,true);});
+test('仁心：濒危角色受伤害前，翻面弃装备防止整次伤害',async()=>{const {ctx,p,t,grab}=fixture('caochong',yes('renxin'));t.hp=1;p.hand.push(grab('bagua'));await ctx.dealDamage(null,t,3);assert.equal(t.hp,1);assert.ok(p.faceDown);assert.equal(p.hand.length,0);});
+test('称象：亮四张，获取点数和不超过13的牌，其余弃置',async()=>{const {ctx,p,t,s}=fixture('caochong',yes('chengxiang'));const expected=s.drawPile.slice(-4);await ctx.dealDamage(t,p,1);assert.ok(p.hand.reduce((n,c)=>n+c.rank,0)<=13);assert.ok(p.hand.length>0);for(const c of expected)assert.equal(count(s,c.id),1);});
+test('精策：结束时达到当前体力牌数才摸2，不封锁手牌',async()=>{const {ctx,p}=fixture('guohuai',yes('jingce'));p.turnFlags.usedCards=3;await rules.endPlay(ctx,p);assert.equal(p.hand.length,0);p.turnFlags.usedCards=4;await rules.endPlay(ctx,p);assert.equal(p.hand.length,2);assert.equal(p.turnFlags.jingce,undefined);});
+test('峻刑：无不同类别手牌则翻面摸等量牌，不能指定自己',async()=>{const {ctx,p,t,grab}=fixture('manchong');p.hand.push(grab('sha'));t.hand.push(grab('shan'));await rules.executeOfficial(ctx,p,'junxing');assert.ok(t.faceDown);assert.equal(t.hand.length,2);assert.equal(p.hand.length,0);});
+test('峻刑：弃不同类别牌则不翻面、不摸牌',async()=>{const {ctx,p,t,grab}=fixture('manchong');p.hand.push(grab('sha'));t.hand.push(grab('chai'));await rules.executeOfficial(ctx,p,'junxing');assert.equal(t.hand.length,0);assert.equal(t.faceDown,false);});
+test('御策：来源弃不同类别手牌阻止回血，否则回血',async()=>{const {ctx,p,t,grab}=fixture('manchong',yes('yuce'));p.hand.push(grab('sha'));t.hand.push(grab('chai'));await ctx.dealDamage(t,p,1);assert.equal(p.hp,2);assert.equal(t.hand.length,0);await ctx.dealDamage(t,p,1);assert.equal(p.hp,2);});
+test('龙吟：红杀不计使用次数，并摸1',async()=>{const {ctx,p,t,grab,s}=fixture('guanping',yes('longyin'));p.hand.push(grab('shan'));const c=grab('sha','♥');t.hand.push(c);s.turnSeat=t.seat;await resolveUse(ctx,t,{cardIds:[c.id],targets:[0]});assert.equal(t.turnFlags.shaUsed,0);assert.equal(p.hand.length,1);});
+test('陷嗣：准备阶段取牌为逆，其他人移去2逆使用杀，不改体力上限',async()=>{const {ctx,p,t,grab,s}=fixture('liufeng',yes('xiansi'));t.hand.push(grab('sha'),grab('shan'));const max=p.maxHp;await rules.startTurn(ctx,p);await rules.startTurn(ctx,p);assert.equal(p.ni.length,2);assert.equal(p.maxHp,max);s.turnSeat=t.seat;assert.ok(rules.officialActive(ctx,t).some(d=>d.skill==='xiansiSha'));await rules.executeOfficial(ctx,t,'xiansiSha');assert.equal(p.ni.length,0);assert.equal(p.hp,max-1);});
+test('巧说：拼点赢可增减下一张牌目标，输则禁止锦囊',()=>{const {ctx,p,grab}=fixture('jianyong');p.turnFlags.qiaoshuo='win';const c=grab('sha');const info=cardUseInfo(ctx,p,c);assert.equal(info.max,2);assert.equal(info.min,0);assert.ok(info.targets.includes(4));p.turnFlags.qiaoshuo='lose';assert.equal(cardUseInfo(ctx,p,grab('chai')).ok,false);});
+test('纵适：赢取小点拼点牌；平点取自己的牌',async()=>{const {ctx,p,t,grab,s}=fixture('jianyong',yes('zongshiJianyong'));const a=grab('sha'),b=grab('shan');a.rank=13;b.rank=2;p.hand.push(a);t.hand.push(b);assert.equal(await pinDian(ctx,p,t),'a');assert.ok(p.hand.includes(b));assert.equal(count(s,b.id),1);});
+test('暗箭：攻击者不在目标攻击范围，杀伤害+1',async()=>{const {ctx,p,t,grab}=fixture('panzhangmazhong');p.equips.weapon=grab('fangtian');const c=grab('sha');p.hand.push(c);const far=ctx.state.players[3];await resolveUse(ctx,p,{cardIds:[c.id],targets:[far.seat]});assert.equal(far.hp,2);});
+test('夺刀：受杀伤后弃牌获得来源武器，无重复实体牌',async()=>{const {ctx,p,t,grab,s}=fixture('panzhangmazhong',yes('duodao'));p.hand.push(grab('tao'));const w=grab('qilin');t.equips.weapon=w;await ctx.dealDamage(t,p,1,{card:{sub:'sha'}});assert.ok(p.hand.includes(w));assert.equal(t.equips.weapon,null);assert.equal(count(s,w.id),1);});
+test('纵玄：弃牌置顶，不能防止第二次伤害',async()=>{const {ctx,p,t,grab,s}=fixture('yufan',yes('zongxuan'));const c=grab('sha');p.hand.push(c);await rules.discard(ctx,p,'test',1);assert.equal(s.drawPile.at(-1).id,c.id);await ctx.dealDamage(t,p,1);await ctx.dealDamage(t,p,1);assert.equal(p.hp,1);});
+test('直言：摸到装备自动装备并回复1，牌不重复',async()=>{const {ctx,p,t,grab,s,choices}=fixture('yufan',yes('zhiyan'));choices['official:zhiyan']=q=>q.kind==='targets'?[1]:'yes';const c=grab('tengjia');s.drawPile.push(c);t.hp=2;await rules.endTurn(ctx,p);assert.equal(t.equips.armor?.id,c.id);assert.equal(t.hp,3);assert.equal(count(s,c.id),1);});
+test('胆守：成本逐次1、2、3，第三次伤害而非固定弃牌',async()=>{const {ctx,p,t,grab}=fixture('zhuran');p.hand.push(grab('sha'),grab('sha'),grab('sha'),grab('sha'),grab('sha'),grab('sha'));t.hand.push(grab('shan'),grab('tao'));await rules.executeOfficial(ctx,p,'danshou');await rules.executeOfficial(ctx,p,'danshou');await rules.executeOfficial(ctx,p,'danshou');assert.equal(p.turnFlags.danshou,3);assert.equal(t.hp,3);});
+test('惴恐：受伤伏皇后准备阶段拼点赢，限制他人目标',async()=>{const {ctx,p,t,grab,s}=fixture('fuhuanghou',yes('zhuikong'));p.hp=2;const a=grab('sha'),b=grab('shan');a.rank=13;b.rank=1;p.hand.push(a);t.hand.push(b);s.turnSeat=1;await rules.startTurn(ctx,t);assert.ok(t.turnFlags.zhuikong);assert.equal(cardUseInfo(ctx,t,grab('sha')).ok,false);});
+test('求援：交闪先获得，拒绝交闪的角色成为额外目标',async()=>{const {ctx,p,t,grab,s,choices}=fixture('fuhuanghou',yes('qiuyuan'));choices['official:qiuyuan']=q=>q.kind==='targets'?[2]:q.options.some(o=>o.value==='yes')?'yes':'no';const c=grab('sha');t.hand.push(c);await resolveUse(ctx,t,{cardIds:[c.id],targets:[0]});assert.equal(p.hp,2);assert.equal(s.players[2].hp,3);});
+test('灭计：黑色锦囊置顶，目标弃锦囊1或非锦囊2',async()=>{const {ctx,p,t,grab,s,choices}=fixture('liru');const c=grab('chai','♠');p.hand.push(c);t.hand.push(grab('sha'),grab('shan'));choices['official:mieji']=q=>q.options.some(o=>o.value==='other')?'other':q.options.find(o=>o.value?.startsWith('c'))?.value;await rules.executeOfficial(ctx,p,'mieji');assert.equal(t.hand.length,0);assert.equal(s.drawPile.at(-1).id,c.id);});
+test('焚城：限定一次，拒绝弃牌受到2火焰伤害',async()=>{const {ctx,p,t}=fixture('liru',{'official:fencheng':'damage'});await rules.executeOfficial(ctx,p,'fencheng');assert.equal(t.hp,2);assert.ok(p.limitFlags.fencheng);assert.ok(!activeSkills(ctx,p).some(d=>d.skill==='fencheng'));});
+test('品第：类别、目标不可重复，受伤目标使自己横置',async()=>{const {ctx,p,t,grab}=fixture('chenqun',{'official:pindi':q=>q.options.some(o=>o.value==='draw')?'draw':q.options[0]?.value});p.hand.push(grab('sha'),grab('shan'));t.hp=3;await rules.executeOfficial(ctx,p,'pindi');assert.equal(t.hand.length,1);assert.ok(p.chained);assert.ok(!rules.officialActive(ctx,p).some(d=>d.skill==='pindi'));});
+test('法恩：只在翻至正面、横置后摸牌，不在翻背面时摸',async()=>{const {ctx,p,t}=fixture('chenqun',yes('faen'));t.faceDown=true;await rules.turned(ctx,t);assert.equal(t.hand.length,0);t.faceDown=false;await rules.turned(ctx,t);assert.equal(t.hand.length,1);t.chained=true;await rules.turned(ctx,t,'chain');assert.equal(t.hand.length,2);});
+test('司敌：弃匹配装备颜色非基本牌，禁止使用/打出该颜色',async()=>{const {ctx,p,t,grab,s}=fixture('caozhen',yes('sidi'));p.equips.armor=grab('bagua','♠');p.hand.push(grab('chai','♠'));t.hand.push(grab('sha','♠'),grab('shan','♦'));s.turnSeat=t.seat;await rules.startPlay(ctx,t);assert.equal(cardUseInfo(ctx,t,t.hand[0]).ok,false);assert.ok(convertOptions(ctx,t,'sha').every(o=>!o.cardIds.includes(t.hand[0].id)));});
+test('活墨：黑色非基本牌置顶，当前回合同牌名只能一次',async()=>{const {ctx,p,grab,s}=fixture('zhongyao');const c=grab('chai','♠');p.hand.push(c);assert.ok(await rules.response(ctx,p,{special:'huomo',costId:c.id},'shan'));assert.equal(s.drawPile.at(-1).id,c.id);assert.equal(await rules.response(ctx,p,{special:'huomo',costId:c.id},'shan'),null);});
+test('佐定：其他人出牌阶段使用黑桃牌，未发生伤害时目标摸1',async()=>{const {ctx,p,t,s}=fixture('zhongyao',yes('zuoding'));s.turnSeat=t.seat;await rules.cardUsed(ctx,t,{suit:'♠',type:'basic',sub:'sha'},[s.players[2]]);assert.equal(s.players[2].hand.length,1);s.playDamageOccurred=true;await rules.cardUsed(ctx,t,{suit:'♠',type:'basic',sub:'sha'},[s.players[2]]);assert.equal(s.players[2].hand.length,1);});
+test('慎断：弃黑基本牌转兵粮，不限距离且只保留一张实体',async()=>{const {ctx,p,t,grab,s}=fixture('hanhaoshihuan',yes('shenduan'));const c=grab('sha','♠');p.hand.push(c);await rules.discard(ctx,p,'test',1);assert.equal(t.judgement[0]?.sub,'bingliang');assert.equal(count(s,c.id),1);});
+test('勇略：弃判定牌使用杀，未造成伤害才摸1',async()=>{const {ctx,p,t,grab}=fixture('hanhaoshihuan',yes('yonglue'));t.judgement.push(grab('lebusishu'));t.hand.push(grab('shan'));ctx.io.askHuman=async q=>q.kind==='respond'?q.options[0]:q.kind==='choice'?q.options.find(o=>o.value==='yes')?.value||q.options[0]?.value:null;await rules.beforeJudge(ctx,t);assert.equal(t.judgement.length,0);assert.equal(p.hand.length,1);assert.equal(t.hp,4);});
+test('忠勇：结算后将杀交给第三者，一张牌只有一个归属',async()=>{const {ctx,p,t,grab,s}=fixture('zhoucang',yes('zhongyong'));const c=grab('sha');p.hand.push(c);await resolveUse(ctx,p,{cardIds:[c.id],targets:[1]});assert.ok(s.players[2].hand.some(x=>x.id===c.id));assert.equal(count(s,c.id),1);});
+test('强识：仅匹配展示牌类别的使用摸牌',async()=>{const {ctx,p,t,grab}=fixture('zhangsong',yes('qiangshi'));t.hand.push(grab('sha'));await rules.startPlay(ctx,p);await rules.cardUsed(ctx,p,{type:'basic'},[]);assert.equal(p.hand.length,1);await rules.cardUsed(ctx,p,{type:'equip'},[]);assert.equal(p.hand.length,1);});
+test('献图：摸2给2，未杀人时只失去1点，不重复触发',async()=>{const {ctx,p,t,s}=fixture('zhangsong',yes('xiantu'));s.turnSeat=1;await rules.startPlay(ctx,t);assert.equal(t.hand.length,2);assert.equal(p.hand.length,0);await rules.endPlay(ctx,t);assert.equal(p.hp,2);});
+test('奔袭：每张牌结算后距离-1，全距1时杀可多指定目标',async()=>{const {ctx,p,grab,s}=fixture('wuyi');const c=grab('bagua');p.hand.push(c);await resolveUse(ctx,p,{cardIds:[c.id],targets:[]});assert.equal(p.turnFlags.benxi,1);assert.equal(distanceTo(s,0,3),2);p.turnFlags.benxi=3;assert.equal(cardUseInfo(ctx,p,grab('sha')).max,2);});
+test('慎行：弃任意2牌摸1，可反复发动',async()=>{const {ctx,p,grab}=fixture('guyong');p.hand.push(grab('sha'),grab('shan'));await rules.executeOfficial(ctx,p,'shenxing');assert.equal(p.hand.length,1);assert.equal(p.turnFlags.shenxing,undefined);});
+test('秉壹：同色手牌允许至多手牌数角色各摸1',async()=>{const {ctx,p,t,grab}=fixture('guyong',yes('bingyi'));p.hand.push(grab('sha','♠'));await rules.endTurn(ctx,p);assert.equal(p.hand.length,2);assert.equal(t.hand.length,0);});
+test('奋励：全场最多允许跳过；平寇以跳过阶段数选不同角色',async()=>{const {ctx,p,t}=fixture('zhuhuan',{...yes('fenli'),...yes('pingkou')});p.hp=p.maxHp=5;assert.ok(await rules.skipPhase(ctx,p,'draw'));assert.ok(await rules.skipPhase(ctx,p,'play'));assert.equal(await rules.skipPhase(ctx,p,'discard'),false);await rules.afterTurn(ctx,p);assert.equal(t.hp,3);});
+test('渐营：只比较上一张牌，匹配花色或点数摸1',async()=>{const {ctx,p}=fixture('jushou',yes('jianying'));await rules.cardUsed(ctx,p,{suit:'♠',rank:3},[]);await rules.cardUsed(ctx,p,{suit:'♠',rank:7},[]);await rules.cardUsed(ctx,p,{suit:'♥',rank:7},[]);await rules.cardUsed(ctx,p,{suit:'♦',rank:8},[]);assert.equal(p.hand.length,2);});
+test('矢北：第一次伤害回血1，第二次另失1；新回合重置',async()=>{const {ctx,p,t}=fixture('jushou');await ctx.dealDamage(t,p,1);assert.equal(p.hp,3);await ctx.dealDamage(t,p,1);assert.equal(p.hp,1);await rules.startTurn(ctx,t);await ctx.dealDamage(t,p,1);assert.equal(p.alive,false);});
+test('窃听：未指定其他角色则可移动装备，牌不留在弃牌堆',async()=>{const {ctx,p,t,grab,s,choices}=fixture('caifuren',yes('qieting'));const w=grab('qilin');t.equips.weapon=w;choices['official:qieting']=q=>q.options.some(o=>o.value==='yes')?'yes':w.id;await rules.endTurn(ctx,t);assert.equal(p.equips.weapon?.id,w.id);assert.equal(t.equips.weapon,null);assert.equal(count(s,w.id),1);});
+test('献州：全部装备交出，限定一次，接收者选择回血',async()=>{const {ctx,p,t,grab}=fixture('caifuren',{'official:xianzhou':q=>q.kind==='targets'?[1]:'heal'});p.hp=1;p.equips.weapon=grab('qilin');await rules.executeOfficial(ctx,p,'xianzhou');assert.equal(p.hp,2);assert.equal(t.hand.length,1);assert.ok(p.limitFlags.xianzhou);});
+test('恢拓：红判回复、黑判按伤害数摸牌',async()=>{const {ctx,p,t,grab,s,choices}=fixture('caorui',yes('huituo'));choices['official:huituo']=q=>q.kind==='targets'?[1]:'yes';t.hp=2;s.drawPile.push(grab('shan'));await ctx.dealDamage(t,p,1);assert.equal(t.hp,3);p.hp=p.maxHp;s.drawPile.push(grab('sha','♠'));await ctx.dealDamage(t,p,2);assert.equal(t.hand.length,2);});
+test('明鉴：所有手牌转移，下回合手牌上限和杀上限+1',async()=>{const {ctx,p,t,grab}=fixture('caorui');p.hand.push(grab('sha'),grab('shan'));await rules.executeOfficial(ctx,p,'mingjian');assert.equal(p.hand.length,0);assert.equal(t.hand.length,2);await rules.startTurn(ctx,t);assert.equal(t.turnFlags.mingjian,1);t.turnFlags.shaUsed=1;assert.ok(cardUseInfo(ctx,t,t.hand[0]).ok);});
+test('兴衰：仅主公限定技，魏角色回复后承担伤害',async()=>{const {ctx,p,t,s}=fixture('caorui',yes('xingshuai'));p.identity='lord';s.players[7].identity='rebel';applyGeneral(s,t,'caocao');p.hp=0;await rules.xingshuai(ctx,p);assert.equal(p.hp,1);assert.equal(t.hp,3);assert.ok(p.limitFlags.xingshuai);});
+test('千驹：失去体力减少到其他角色的距离，不减少反向距离',()=>{const {p,s}=fixture('caoxiu');p.hp=2;assert.equal(distanceTo(s,0,3),1);assert.equal(distanceTo(s,3,0),3);});
+test('倾袭：伤害+1或弃攻击范围数手牌并弃武器',async()=>{const {ctx,p,t,grab,choices}=fixture('caoxiu',yes('qingxi'));p.equips.weapon=grab('cixiong');t.hand.push(grab('sha'),grab('shan'));choices['official:qingxi']=q=>q.options.some(o=>o.value==='yes')?'yes':q.options.some(o=>o.value==='discard')?'discard':q.options[0]?.value;await ctx.dealDamage(p,t,1,{card:{sub:'sha'}});assert.equal(t.hp,3);assert.equal(t.hand.length,0);assert.equal(p.equips.weapon,null);});
+test('樵拾：结束时手牌相等双方各摸1',async()=>{const {ctx,p,t}=fixture('xiahoushi',yes('qiaoshi'));await rules.endTurn(ctx,t);assert.equal(t.hand.length,1);assert.equal(p.hand.length,1);});
+test('燕语：杀重铸2次后令男性摸2，不直接造成伤害',async()=>{const {ctx,p,t,grab,choices}=fixture('xiahoushi');p.hand.push(grab('sha'),grab('sha'));await rules.executeOfficial(ctx,p,'yanyu');await rules.executeOfficial(ctx,p,'yanyu');choices['official:yanyu']=[1];await rules.endPlay(ctx,p);assert.equal(t.hand.length,2);assert.equal(t.hp,4);});
+test('战绝：决斗后本人和实际受伤者摸牌，每阶段本人摸至2失效',async()=>{const {ctx,p,t,grab}=fixture('liuchen');p.hand.push(grab('shan'));await rules.executeOfficial(ctx,p,'zhanjue');assert.equal(p.hand.length,1);assert.equal(t.hand.length,1);assert.equal(t.hp,3);});
+test('勤王：弃1请求蜀角色出杀，响应者摸1',async()=>{const {ctx,p,t,grab,s}=fixture('liuchen');p.identity='lord';s.players[7].identity='rebel';p.hand.push(grab('shan'));t.hand.push(grab('sha'));ctx.io.askHuman=async q=>q.kind==='respond'?q.options[0]:q.options?.[0]?.value;const res=await rules.response(ctx,p,{special:'qinwang'},'sha');assert.ok(res);assert.equal(t.hand.length,1);assert.equal(p.hand.length,0);});
+test('怃戎：杀对非闪弃杀造成伤害；非杀对闪可获得牌',async()=>{const {ctx,p,t,grab}=fixture('zhangyi');p.hand.push(grab('sha'));t.hand.push(grab('tao'));await rules.executeOfficial(ctx,p,'wurong');assert.equal(t.hp,3);assert.equal(p.hand.length,0);});
+test('矢志：1体力闪视为杀，不能继续响应闪',()=>{const {ctx,p,grab}=fixture('zhangyi');p.hp=1;const c=grab('shan');p.hand.push(c);assert.ok(cardUseInfo(ctx,p,c).ok);assert.equal(convertOptions(ctx,p,'shan').length,0);assert.equal(convertOptions(ctx,p,'sha').length,1);});
+test('宴诛：交全部装备永久失技能，兴学人数改按体力上限',async()=>{const {ctx,p,t,grab}=fixture('sunxiu',{'official:yanzhu':'equip'});t.equips.weapon=grab('qilin');await rules.executeOfficial(ctx,p,'yanzhu');assert.ok(!hasSkill(p,'yanzhu'));assert.equal(p.hand.length,1);assert.equal(t.equips.weapon,null);});
+test('诏缚：主公距离1目标视为在其他吴角色攻击范围',()=>{const {p,t,s}=fixture('sunxiu');p.identity='lord';s.players[7].identity='rebel';t.faction='吴';assert.equal(inAttackRange(s,1,7),true);});
+test('安国：目标最低的分支执行，没有执行的分支本人符合才执行',async()=>{const {ctx,p,t,s}=fixture('zhuzhi');t.hp=1;await rules.executeOfficial(ctx,p,'anguo');assert.equal(t.hand.length,1);assert.equal(t.hp,2);assert.ok(Object.values(t.equips).some(Boolean));});
+test('邀名：每个全局回合限一次，多手牌弃/少手牌摸',async()=>{const {ctx,p,t,grab}=fixture('quanchong',yes('yaoming'));t.hand.push(grab('sha'));await ctx.dealDamage(t,p,1);assert.equal(t.hand.length,0);t.hand.push(grab('shan'));await ctx.dealDamage(t,p,1);assert.equal(t.hand.length,1);});
+test('怀异：弃一种颜色，获得两人牌后失去1点体力',async()=>{const {ctx,p,t,grab,s,choices}=fixture('gongsunshan');p.hand.push(grab('sha','♠'),grab('sha','♠'),grab('shan'));t.hand.push(grab('tao'));s.players[2].hand.push(grab('tao'));choices['official:huaiyi']=q=>q.kind==='targets'?[1,2]:q.options.some(o=>o.value==='black')?'black':q.options[0]?.value;await rules.executeOfficial(ctx,p,'huaiyi');assert.equal(p.hp,3);assert.equal(p.hand.length,3);});
+test('急攻：出牌阶段多摸2，手牌上限记录实际造成伤害数',async()=>{const {ctx,p,t}=fixture('guotufengji',yes('jigong'));await rules.startPlay(ctx,p);assert.equal(p.hand.length,2);await ctx.dealDamage(p,t,2);assert.equal(p.turnFlags.playDamage,2);});
+test('饰非：当前角色摸1后非最多，弃最多者牌才视为闪',async()=>{const {ctx,p,t,grab,s}=fixture('guotufengji');t.hand.push(grab('sha'),grab('shan'));s.turnSeat=2;const r=await rules.response(ctx,p,{special:'shifei'},'shan');assert.ok(r);assert.equal(t.hand.length,1);assert.equal(s.players[2].hand.length,1);});
+test('饰非：当前角色摸1后为最多，不能视为闪',async()=>{const {ctx,p,t,s}=fixture('guotufengji');s.turnSeat=1;assert.equal(await rules.response(ctx,p,{special:'shifei'},'shan'),null);assert.equal(t.hand.length,1);});

@@ -131,11 +131,12 @@ test('苦肉：失去1体力摸2', async () => {
     (q) => {
       if (q.kind !== 'play') return undefined;
       if (!played) { played = true; return { type: 'skill', skill: 'kurou' }; }
+      assert.equal(q.hand.length, 4, '出牌阶段技能结算后手牌数');
       return { type: 'end' };
     }
   ]);
   assert.equal(st.players[0].hp, 3);
-  assert.equal(st.players[0].hand.length, 4); // 摸2 + 苦肉2
+  assert.equal(st.players[0].hand.length, st.players[0].hp, '弃牌后手牌不超过体力'); // 摸2 + 苦肉2
 });
 
 test('仁德：给出≥2张自己回复1点', async () => {
@@ -203,11 +204,12 @@ test('反间：目标抽牌且花色不同时受1点伤害（周瑜英姿）', a
     (q) => {
       if (q.kind !== 'play') return undefined;
       if (!played) { played = true; return { type: 'skill', skill: 'fanjian', targets: [1] }; }
+      assert.equal(q.hand.length, 4, '出牌阶段技能结算后手牌数');
       return { type: 'end' };
     }
   ]);
   assert.equal(st.players[1].hand.length, 1); // 抽走1张
-  assert.equal(st.players[0].hand.length, 4); // 初始2 + 英姿摸3 - 被抽1
+  assert.equal(st.players[0].hand.length, st.players[0].hp, '弃牌后手牌不超过体力'); // 初始2 + 英姿摸3 - 被抽1
   const damaged = st.players[1].hp === lvbuHp - 1;
   const guessed = st.players[1].hp === lvbuHp;
   assert.ok(damaged || guessed); // 随机花色，两种结果都合法
@@ -403,7 +405,7 @@ test('连营：手牌为空后摸1', async () => {
   s.players[0].hand = [];
   await checkLianying(ctx, s.players[0]);
   assert.equal(s.players[0].hand.length, 1);
-  assert.equal(s.players[0].turnFlags.lianying, true);
+  s.players[0].hand=[];await checkLianying(ctx,s.players[0]);assert.equal(s.players[0].hand.length,1,'连营同回合可再次触发');
 });
 
 // ---------- 触发技 ----------
@@ -498,16 +500,17 @@ test('救援：孙权主公濒死时他人用桃回复+1', async () => {
   assert.equal(s.players[0].hp, 2); // 0 + 2
 });
 
-test('流离：把杀转移给距离1内的其他角色', async () => {
+test('流离：弃置一张牌后把杀转移给攻击范围内的其他角色', async () => {
   const s = skillGame('daqiao', { identity: 'lord' });
-  s.players[0].hand = [];
+  const cost = grab(s, 'sha');
+  s.players[0].hand = [cost];
   s.players[1].identity = 'rebel';
   s.players[1].hand = [grab(s, 'sha')];
   s.drawPile.push(grab(s, 'shan'), grab(s, 'shan')); // 固定摸牌，避免 AI 摸到其他进攻牌
   s.players[7].hand = [];
   const hp7 = s.players[7].hp;
   await theirTurn(s, 1, [
-    (q) => (q.kind === 'targets' ? [7] : undefined)
+    (q) => q.tag === 'official:liuli' ? (q.kind === 'targets' ? [7] : cost.id) : undefined
   ]);
   assert.equal(s.players[0].hp, 4); // 我没受伤
   assert.equal(s.players[7].hp, hp7 - 1);
@@ -760,11 +763,12 @@ test('集智+无中生有组合：使用锦囊额外摸1', async () => {
     (q) => {
       if (q.kind !== 'play') return undefined;
       if (!played) { played = true; const w = q.hand.find((c) => c.sub === 'wuzhong'); return { type: 'card', cardIds: [w.id], targets: [] }; }
+      assert.equal(q.hand.length, 5, '出牌阶段技能结算后手牌数');
       return { type: 'end' };
     }
   ]);
   // 初始1 + 摸2 - 无中1 + 无中2 + 集智1 = 5
-  assert.equal(st.players[0].hand.length, 5);
+  assert.equal(st.players[0].hand.length, st.players[0].hp, '弃牌后手牌不超过体力');
 });
 
 // ---------- AI 锦囊使用优化 ----------
@@ -1032,7 +1036,7 @@ test('好施：多摸两张且超5张分一半给手牌最少者', async () => {
 
 test('乱击：两张手牌当万箭齐发', async () => {
   const s = skillGame('yuanshao', { identity: 'rebel' });
-  s.hand = [grab(s, 'sha'), grab(s, 'sha')];
+  s.players[0].hand=[grab(s,'sha','♠'),grab(s,'sha','♠')];
   for (const seat of [1, 2, 3, 4, 5, 6, 7]) s.players[seat].hand = [];
   const hp1 = s.players[1].hp;
   let played = false;
@@ -1063,7 +1067,7 @@ test('祸首：南蛮入侵对孟获无效', async () => {
   assert.ok(s.log.some((l) => l.text.includes('祸首')));
 });
 
-test('再起：受伤后放弃摸牌获得♥牌', async () => {
+test('再起：亮损失体力数牌，红桃回复其余获得', async () => {
   const s = skillGame('menghuo', { identity: 'rebel', hp: 2 });
   s.drawPile.push(grab(s, 'sha', '♠'), grab(s, 'tao'), grab(s, 'shan', '♦')); // 垫1张后桃♥在顶（X+1=2张）
   let asked = false;
@@ -1073,7 +1077,7 @@ test('再起：受伤后放弃摸牌获得♥牌', async () => {
   ]);
   assert.equal(asked, true);
   assert.equal(st.players[0].hand.length, 1); // 获得1张♥
-  assert.ok(st.players[0].hand.every((c) => c.suit === '♥'));
+  assert.equal(st.players[0].hp,3);assert.ok(st.players[0].hand.every(c=>c.suit!=='♥'));
 });
 
 test('旋风：失去装备区牌后对距离1内角色造成伤害', async () => {
@@ -1108,7 +1112,7 @@ test('恩怨：他人为法正回复体力时摸牌；造成伤害时交牌', as
   assert.equal(s.players[1].hand.length, 1); // 2-1
 });
 
-test('强袭：弃武器牌或减体力造成1点伤害，每回合限两次', async () => {
+test('强袭：弃武器牌或减体力造成1点伤害，每出牌阶段限一次', async () => {
   const s = skillGame('dianwei', { identity: 'rebel', hp: 4 });
   s.players[0].hand = [grab(s, 'qinggang')];
   s.players[1].hand = [];
@@ -1122,9 +1126,9 @@ test('强袭：弃武器牌或减体力造成1点伤害，每回合限两次', a
     }
   ]);
   assert.equal(played, 2);
-  assert.equal(st.players[1].hp, 2); // 4 - 2次各1
+  assert.equal(st.players[1].hp,3,'第二次发动应被拒绝');
   assert.equal(st.players[0].hand.length, 2); // 武器牌弃掉，剩摸牌2张
-  assert.equal(st.players[0].hp, 3); // 第二次强袭无武器牌，扣1体力
+  assert.equal(st.players[0].hp,4,'不能因第二次违规强袭扣体力');
 });
 
 // ---------- 表象明置（根据行动亮出阵营表象，真身份仅阵亡翻出） ----------
@@ -1196,15 +1200,15 @@ test('明置：内奸直接杀主公立即亮表象反贼（真身仍是内奸�
 
 // ---------- 风包 / 拼点 / 限定技 ----------
 
-test('不屈：体力1时不会因杀而阵亡（改为濒死）', async () => {
+test('不屈：零体力展示非重复点数创牌，可以存活', async () => {
   const s = skillGame('zhoutai', { identity: 'rebel', hp: 1 });
   s.players[1].identity = 'rebel';
   s.players[1].hand = [grab(s, 'sha')];
   const shaCard = s.players[1].hand[0];
-  const ctx = createCtx(s, { log(t) { s.log.push({ text: t }); }, onState() {}, wait: async () => {}, isAborted: () => false, askHuman: async () => null });
+  const ctx = createCtx(s, { log(t) { s.log.push({ text: t }); }, onState() {}, wait: async () => {}, isAborted: () => false, askHuman:async q=>q.tag==='official:buqu'?'yes':null });
   await ctx.dealDamage(s.players[1], s.players[0], 1, { card: shaCard });
   assert.equal(s.players[0].alive, true);
-  assert.equal(s.players[0].hp, 1);
+  assert.equal(s.players[0].hp,0);assert.equal(s.players[0].buquPile.length,1);
   assert.ok(s.log.some((l) => l.text.includes('不屈')));
 });
 

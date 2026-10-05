@@ -1,3 +1,4 @@
+import { GAME_OVER as AUDIT_GAME_OVER, ABORT as AUDIT_ABORT } from '../src/sanguosha/events.js';
 // E. 极端组合：连锁/无懈奇偶/武器追伤/限定技/延时判定/濒死自救
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -52,7 +53,7 @@ test('铁索连环三人连锁：属性伤害传导两人且链条全部解除',
   const hpA = a.hp; const hpB = b.hp; const hpC = c.hp;
   const logs = [];
   const ctx = createCtx(s, mkIo([], logs));
-  try { await dealDamage(ctx, s.players[0], a, 1, { nature: 'fire' }); } catch (e) {}
+  try { await dealDamage(ctx, s.players[0], a, 1, { nature: 'fire' }); } catch (e) { if (e !== AUDIT_GAME_OVER && e !== AUDIT_ABORT) throw e; }
   assert.equal(a.hp, hpA - 1, '起点掉血');
   assert.equal(b.hp, hpB - 1, '传导到第二人');
   assert.equal(c.hp, hpC - 1, '传导到第三人');
@@ -68,12 +69,12 @@ test('铁索连环重置：铁索连环牌把横置角色重置', async () => {
   const tiesuo = grab(s, 'tiesuo');
   s.players[0].hand = [tiesuo];
   const ctx = createCtx(s, mkIo());
-  try { await resolveUse(ctx, s.players[0], { cardIds: [tiesuo.id], targets: [1] }); } catch (e) {}
+  try { await resolveUse(ctx, s.players[0], { cardIds: [tiesuo.id], targets: [1] }); } catch (e) { if (e !== AUDIT_GAME_OVER && e !== AUDIT_ABORT) throw e; }
   assert.equal(t.chained, false, '横置被重置');
   // 再用一张翻转为横置
   const tiesuo2 = grab(s, 'tiesuo');
   s.players[0].hand = [tiesuo2];
-  try { await resolveUse(ctx, s.players[0], { cardIds: [tiesuo2.id], targets: [1] }); } catch (e) {}
+  try { await resolveUse(ctx, s.players[0], { cardIds: [tiesuo2.id], targets: [1] }); } catch (e) { if (e !== AUDIT_GAME_OVER && e !== AUDIT_ABORT) throw e; }
   assert.equal(t.chained, true, '重置后可再次横置');
 });
 
@@ -118,8 +119,8 @@ test('酒+杀+白银狮子：伤害 2 被减为 1', async () => {
   const sha = grab(s, 'sha');
   me.hand = [jiu, sha];
   const ctx = createCtx(s, mkIo());
-  try { await resolveUse(ctx, me, { cardIds: [jiu.id], targets: [] }); } catch (e) {}
-  try { await resolveShaAt(ctx, me, sha, target, 0); } catch (e) {}
+  try { await resolveUse(ctx, me, { cardIds: [jiu.id], targets: [] }); } catch (e) { if (e !== AUDIT_GAME_OVER && e !== AUDIT_ABORT) throw e; }
+  try { await resolveShaAt(ctx, me, sha, target, 0); } catch (e) { if (e !== AUDIT_GAME_OVER && e !== AUDIT_ABORT) throw e; }
   assert.equal(target.hp, 3, '白银狮子把酒杀 2 点伤害减为 1');
 });
 
@@ -133,8 +134,8 @@ test('青釭剑无视白银狮子：酒+杀完整 2 点伤害', async () => {
   const sha = grab(s, 'sha');
   me.hand = [jiu, sha];
   const ctx = createCtx(s, mkIo());
-  try { await resolveUse(ctx, me, { cardIds: [jiu.id], targets: [] }); } catch (e) {}
-  try { await resolveShaAt(ctx, me, sha, target, 0); } catch (e) {}
+  try { await resolveUse(ctx, me, { cardIds: [jiu.id], targets: [] }); } catch (e) { if (e !== AUDIT_GAME_OVER && e !== AUDIT_ABORT) throw e; }
+  try { await resolveShaAt(ctx, me, sha, target, 0); } catch (e) { if (e !== AUDIT_GAME_OVER && e !== AUDIT_ABORT) throw e; }
   assert.equal(target.hp, 2, '青釭剑无视白银狮子：完整 2 点伤害');
 });
 
@@ -158,7 +159,7 @@ test('青龙偃月刀：目标闪避后再追杀一张，第二击命中', async
     }
   ]));
   const hp = target.hp;
-  try { await resolveShaAt(ctx, me, sha, target, 0); } catch (e) {}
+  try { await resolveShaAt(ctx, me, sha, target, 0); } catch (e) { if (e !== AUDIT_GAME_OVER && e !== AUDIT_ABORT) throw e; }
   assert.equal(target.hand.length, 0, '目标闪避消耗掉唯一一张闪');
   assert.equal(target.hp, hp - 1, '追杀第二击命中');
 });
@@ -183,7 +184,7 @@ test('雌雄双股剑：异性目标弃牌后没闪受伤', async () => {
     }
   ]));
   const hp = target.hp;
-  try { await resolveShaAt(ctx, me, sha, target, 0); } catch (e) {}
+  try { await resolveShaAt(ctx, me, sha, target, 0); } catch (e) { if (e !== AUDIT_GAME_OVER && e !== AUDIT_ABORT) throw e; }
   assert.equal(target.hand.length, 0, '雌雄双股剑弃掉目标手牌');
   assert.equal(target.hp, hp - 1, '弃牌后无闪，杀命中');
 });
@@ -210,7 +211,7 @@ test('乱武：全场其他角色无杀可用，各失去 1 点体力', async ()
       return null;
     }
   ], logs));
-  try { await runTurn(ctx, me); } catch (e) {}
+  try { await runTurn(ctx, me); } catch (e) { if (e !== AUDIT_GAME_OVER && e !== AUDIT_ABORT) throw e; }
   others.forEach((p, i) => {
     assert.equal(p.hp, before[i] - 1, `${p.name || '玩家'} 失去 1 点体力`);
   });
@@ -242,24 +243,24 @@ test('离间：两名男性角色决斗，无杀目标掉血', async () => {
       return null;
     }
   ]));
-  try { await runTurn(ctx, me); } catch (e) {}
+  try { await runTurn(ctx, me); } catch (e) { if (e !== AUDIT_GAME_OVER && e !== AUDIT_ABORT) throw e; }
   assert.equal(victim.hp, hp - 1, '离间决斗：无杀目标失去 1 点体力');
   assert.equal(me.turnFlags.lijian, true, '离间限一次标记');
 });
 
 // ===== 屯田 → 急袭 链 =====
 
-test('屯田：判定红色置为田', async () => {
+test('屯田：判定非红桃置为田', async () => {
   const s = setup({ human: false });
   const dengai = s.players[1];
   applyGeneral(s, dengai, 'dengai');
   s.players.forEach((p) => { p.isHuman = p === dengai; });
-  presetJudge(s, (c) => c.suit === '♥'); // 判定红色
+  presetJudge(s, (c) => c.suit === '♣'); // 判定非红桃
   const ctx = createCtx(s, mkIo([
     (q) => (q.kind === 'choice' && q.tag === 'tuntian' ? 'yes' : null)
   ]));
   await tuntianCheck(ctx, dengai);
-  assert.equal((dengai.fields || []).length, 1, '屯田红色判定置为田');
+  assert.equal((dengai.fields || []).length, 1, '屯田非红桃判定置为田');
 });
 
 test('急袭：田当顺手牵羊，目标手牌被拿走', async () => {
@@ -283,7 +284,7 @@ test('急袭：田当顺手牵羊，目标手牌被拿走', async () => {
       return null;
     }
   ]));
-  try { await runTurn(ctx, me); } catch (e) {}
+  try { await runTurn(ctx, me); } catch (e) { if (e !== AUDIT_GAME_OVER && e !== AUDIT_ABORT) throw e; }
   assert.equal(victim.hand.length, 0, '急袭顺走目标唯一手牌');
   assert.equal(me.fields.length, 0, '田已被消耗');
 });
@@ -301,7 +302,7 @@ test('乐不思蜀生效：跳过出牌阶段（全程无出牌询问）', async
   const ctx = createCtx(s, mkIo([
     (q) => { if (q.kind === 'play') { plays++; return { type: 'end' }; } return null; }
   ], logs));
-  try { await runTurn(ctx, me); } catch (e) {}
+  try { await runTurn(ctx, me); } catch (e) { if (e !== AUDIT_GAME_OVER && e !== AUDIT_ABORT) throw e; }
   assert.equal(plays, 0, '被乐不思蜀：没有出牌阶段询问');
   assert.ok(logs.some((l) => l.includes('跳过出牌阶段')), '跳过出牌日志');
 });
@@ -311,27 +312,27 @@ test('兵粮寸断生效：跳过摸牌（手牌不增）', async () => {
   const me = s.players[0];
   me.hand = [];
   me.judgement = [{ id: 'bl1', name: '兵粮寸断', sub: 'bingliang', type: 'delay', suit: '♠', rank: 10 }];
-  presetJudge(s, (c) => c.suit !== '♥'); // 非红桃 → 生效
+  presetJudge(s, (c) => c.suit !== '♣'); // 非梅花 → 生效
   const logs = [];
   const ctx = createCtx(s, mkIo([
     (q) => (q.kind === 'play' ? { type: 'end' } : null)
   ], logs));
-  try { await runTurn(ctx, me); } catch (e) {}
+  try { await runTurn(ctx, me); } catch (e) { if (e !== AUDIT_GAME_OVER && e !== AUDIT_ABORT) throw e; }
   assert.equal(me.hand.length, 0, '被兵粮寸断：摸牌阶段没摸到牌');
   assert.ok(logs.some((l) => l.includes('跳过摸牌阶段')), '跳过摸牌日志');
 });
 
-test('兵粮寸断失效：判定红桃，正常摸 2 张', async () => {
+test('兵粮寸断失效：判定梅花，正常摸 2 张', async () => {
   const s = setup();
   const me = s.players[0];
   me.hand = [];
   me.judgement = [{ id: 'bl2', name: '兵粮寸断', sub: 'bingliang', type: 'delay', suit: '♠', rank: 10 }];
-  presetJudge(s, (c) => c.suit === '♥'); // 红桃 → 失效
+  presetJudge(s, (c) => c.suit === '♣'); // 梅花 → 失效
   const logs = [];
   const ctx = createCtx(s, mkIo([
     (q) => (q.kind === 'play' ? { type: 'end' } : null)
   ], logs));
-  try { await runTurn(ctx, me); } catch (e) {}
+  try { await runTurn(ctx, me); } catch (e) { if (e !== AUDIT_GAME_OVER && e !== AUDIT_ABORT) throw e; }
   assert.equal(me.hand.length, 2, '兵粮寸断失效：正常摸 2 张');
   assert.ok(logs.some((l) => l.includes('摸牌阶段正常')), '判定生效日志');
 });
@@ -352,7 +353,7 @@ test('闪电击中横置角色：3 点雷电伤害并沿铁索传导', async () 
   const ctx = createCtx(s, mkIo([
     (q) => (q.kind === 'play' ? { type: 'end' } : null)
   ], logs));
-  try { await runTurn(ctx, me); } catch (e) {}
+  try { await runTurn(ctx, me); } catch (e) { if (e !== AUDIT_GAME_OVER && e !== AUDIT_ABORT) throw e; }
   assert.equal(me.hp, hpMe - 3, '闪电 3 点伤害');
   assert.equal(chained.hp, hpChained - 3, '铁索传导：连环角色同受 3 点');
   assert.equal(me.chained, false, '传导后起点链条解除');
@@ -382,7 +383,7 @@ test('濒死：连用两张酒自救（濒死循环两轮）', async () => {
       return null;
     }
   ]));
-  try { await dealDamage(ctx, s.players[0], dying, 2, {}); } catch (e) {}
+  try { await dealDamage(ctx, s.players[0], dying, 2, {}); } catch (e) { if (e !== AUDIT_GAME_OVER && e !== AUDIT_ABORT) throw e; }
   assert.equal(dying.hp, 1, '1 体力受 2 伤害至 -1，两张酒各 +1 → 1');
   assert.ok(dying.alive, '濒死自救成功');
   assert.equal(asks, 2, '濒死循环问了两轮（-1→0→1）');

@@ -1,3 +1,4 @@
+import { GAME_OVER as AUDIT_GAME_OVER, ABORT as AUDIT_ABORT } from '../src/sanguosha/events.js';
 // D. 死亡/奖惩链（各种死亡场景的完整结算）
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -41,7 +42,7 @@ test('反贼死亡：主公摸 3 张', async () => {
   const initial = lord.hand.length;
   rebel.hp = 1;
   const ctx = createCtx(s, mkIo([], []));
-  try { await dealDamage(ctx, lord, rebel, 2, {}); } catch (e) {}
+  try { await dealDamage(ctx, lord, rebel, 2, {}); } catch (e) { if (e !== AUDIT_GAME_OVER && e !== AUDIT_ABORT) throw e; }
   assert.equal(rebel.alive, false, '反贼已死');
   assert.equal(lord.hand.length, initial + 3, '主公摸 3 张');
 });
@@ -55,7 +56,7 @@ test('主公杀忠臣：主公弃全部牌', async () => {
   lord.hand = [{ id: 'w1', name: '杀', sub: 'sha', type: 'basic', suit: '♥', rank: 7 }];
   loyal.hp = 1;
   const ctx = createCtx(s, mkIo([], []));
-  try { await resolveUse(ctx, lord, { cardIds: ['w1'], targets: [1] }); } catch (e) {}
+  try { await resolveUse(ctx, lord, { cardIds: ['w1'], targets: [1] }); } catch (e) { if (e !== AUDIT_GAME_OVER && e !== AUDIT_ABORT) throw e; }
   assert.equal(loyal.alive, false, '忠臣已死');
   assert.equal(lord.hand.length, 0, '主公弃全部牌');
 });
@@ -69,7 +70,7 @@ test('内奸死亡：不触发摸 3 奖励', async () => {
   const initial = lord.hand.length;
   spy.hp = 1;
   const ctx = createCtx(s, mkIo([], []));
-  try { await dealDamage(ctx, lord, spy, 2, {}); } catch (e) {}
+  try { await dealDamage(ctx, lord, spy, 2, {}); } catch (e) { if (e !== AUDIT_GAME_OVER && e !== AUDIT_ABORT) throw e; }
   assert.equal(spy.alive, false, '内奸已死');
   assert.equal(lord.hand.length, initial, '杀内奸无摸牌奖励');
 });
@@ -80,7 +81,7 @@ test('主公死亡：反贼胜（反贼活着）', async () => {
   s.players[0].hp = 1;
   const rebel = s.players[1];
   const ctx = createCtx(s, mkIo([], []));
-  try { await dealDamage(ctx, rebel, s.players[0], 2, {}); } catch (e) {}
+  try { await dealDamage(ctx, rebel, s.players[0], 2, {}); } catch (e) { if (e !== AUDIT_GAME_OVER && e !== AUDIT_ABORT) throw e; }
   const winner = checkVictory(s);
   assert.equal(winner, 'rebel', '主公死亡且反贼活着→反贼胜');
 });
@@ -122,7 +123,7 @@ test('断肠：杀死蔡文姬的角色失去所有技能', async () => {
   const { hasSkill } = await import('../src/sanguosha/state.js');
   assert.equal(hasSkill(killer, 'wushuang'), true, '吕布先有无双');
   const ctx = createCtx(s, mkIo([], []));
-  try { await dealDamage(ctx, killer, s.players[2], 2, {}); } catch (e) {}
+  try { await dealDamage(ctx, killer, s.players[2], 2, {}); } catch (e) { if (e !== AUDIT_GAME_OVER && e !== AUDIT_ABORT) throw e; }
   assert.equal(hasSkill(killer, 'wushuang'), false, '断肠后吕布失去无双');
 });
 
@@ -136,7 +137,7 @@ test('挥泪：杀死马谡的角色弃置所有的牌', async () => {
   killer.equips.weapon = grab(s, 'qinglong');
   s.players[2].hp = 1;
   const ctx = createCtx(s, mkIo([], []));
-  try { await dealDamage(ctx, killer, s.players[2], 2, {}); } catch (e) {}
+  try { await dealDamage(ctx, killer, s.players[2], 2, {}); } catch (e) { if (e !== AUDIT_GAME_OVER && e !== AUDIT_ABORT) throw e; }
   assert.equal(killer.hand.length, 0, '挥泪：手牌清空');
   assert.equal(killer.equips.weapon, null, '挥泪：装备弃置');
 });
@@ -152,7 +153,7 @@ test('涅槃：濒死时弃置所有牌回复至 3', async () => {
     log() {}, onState() {}, wait: async () => {}, isAborted() {},
     askHuman: async (q) => (q.kind === 'choice' && q.tag === 'niepan' ? 'yes' : null)
   });
-  try { await dealDamage(ctx, s.players[1], me, 2, {}); } catch (e) {}
+  try { await dealDamage(ctx, s.players[1], me, 2, {}); } catch (e) { if (e !== AUDIT_GAME_OVER && e !== AUDIT_ABORT) throw e; }
   assert.ok(me.alive, '庞统涅槃活');
   assert.ok(me.hp <= 3, '涅槃后体力 ≤3');
 });
@@ -164,7 +165,7 @@ test('魂姿：准备阶段体力 1 获得英姿英魂', async () => {
   const me = s.players[0];
   me.hp = 1;
   const ctx = createCtx(s, { log() {}, onState() {}, wait: async () => {}, isAborted() {}, askHuman: async () => null });
-  try { await runTurn(ctx, me); } catch (e) {}
+  try { await runTurn(ctx, me); } catch (e) { if (e !== AUDIT_GAME_OVER && e !== AUDIT_ABORT) throw e; }
   const { hasSkill } = await import('../src/sanguosha/state.js');
   assert.ok(hasSkill(me, 'yingzi') || hasSkill(me, 'yinghun'), '魂姿觉醒获得英姿英魂');
 });
@@ -178,7 +179,7 @@ test('志继：结束阶段无手牌获得观星', async () => {
   s.drawPile = []; // 清空牌堆：摸牌阶段摸不到牌，结束阶段手牌仍为空 → 志继可触发
   s.discardPile = [];
   const ctx = createCtx(s, { log() {}, onState() {}, wait: async () => {}, isAborted() {}, askHuman: async () => null });
-  try { await runTurn(ctx, me); } catch (e) {}
+  try { await runTurn(ctx, me); } catch (e) { if (e !== AUDIT_GAME_OVER && e !== AUDIT_ABORT) throw e; }
   const { hasSkill } = await import('../src/sanguosha/state.js');
   assert.ok(hasSkill(me, 'guanxing'), '志继获得观星');
 });
@@ -195,7 +196,7 @@ test('击杀明置反贼：杀手亮表象忠臣（真身份不亮）', async ()
   killer.hp = 4;
   rebel.hp = 1;
   const ctx = createCtx(s, mkIo([], []));
-  try { await dealDamage(ctx, killer, rebel, 2, {}); } catch (e) {}
+  try { await dealDamage(ctx, killer, rebel, 2, {}); } catch (e) { if (e !== AUDIT_GAME_OVER && e !== AUDIT_ABORT) throw e; }
   // 设计：击杀明置反贼亮【表象忠臣】——先挂 apparentDelayed，下回合入口 flushDelayedReveals 翻表象；
   // 真身份（identityRevealed）全程不亮，仅阵亡翻牌
   assert.equal(killer.apparentDelayed, true, '杀手挂延后表象明置');

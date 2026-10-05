@@ -1,3 +1,4 @@
+import { GAME_OVER as AUDIT_GAME_OVER, ABORT as AUDIT_ABORT } from '../src/sanguosha/events.js';
 // 第 1 轮：极端局势
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -71,7 +72,7 @@ test('主公首轮阵亡：胜负正确（反贼/忠臣双方奖惩）', async (
   // 让玩家[1]=反贼-1 直接 dealDamage 击杀主公
   const { dealDamage } = await import('../src/sanguosha/events.js');
   const ctx = createCtx(s, { log() {}, onState() {}, wait: async () => {}, isAborted() {}, askHuman: async () => null });
-  try { await dealDamage(ctx, s.players[1], s.players[0], 1, {}); } catch (e) { /* GAME_OVER 正常抛出 */ }
+  try { await dealDamage(ctx, s.players[1], s.players[0], 1, {}); } catch (e) { if (e !== AUDIT_GAME_OVER && e !== AUDIT_ABORT) throw e; }
   // 主公死亡进入奖惩结算
   const winner = checkVictory(s);
   assert.equal(winner, 'rebel', '主公阵亡→反贼胜');
@@ -135,7 +136,7 @@ test('忠臣误杀主公：忠臣弃全部牌', async () => {
   // 模拟：忠臣杀主公
   const { resolveUse } = await import('../src/sanguosha/actions.js');
   const ctx = createCtx(s, { log() {}, onState() {}, wait: async () => {}, isAborted() {}, askHuman: async () => null });
-  try { await resolveUse(ctx, s.players[1], { cardIds: ['w1'], targets: [0] }); } catch (e) { /* GAME_OVER */ }
+  try { await resolveUse(ctx, s.players[1], { cardIds: ['w1'], targets: [0] }); } catch (e) { if (e !== AUDIT_GAME_OVER && e !== AUDIT_ABORT) throw e; }
   // 主公1血，闪可能为空（AI 自动答 null → 不打闪）
   assert.ok(s.players[0].hp <= 0, '主公 hp 已减至 0 或以下');
   assert.equal(s.players[0].alive, false);
@@ -201,7 +202,7 @@ test('极端退化：所有身份都是反贼，主公活', async () => {
   // 立刻 dealDamage 击杀主公
   const { dealDamage } = await import('../src/sanguosha/events.js');
   const ctx = createCtx(s, { log() {}, onState() {}, wait: async () => {}, isAborted() {}, askHuman: async () => null });
-  try { await dealDamage(ctx, s.players[1], s.players[0], 1, {}); } catch (e) { /* GAME_OVER */ }
+  try { await dealDamage(ctx, s.players[1], s.players[0], 1, {}); } catch (e) { if (e !== AUDIT_GAME_OVER && e !== AUDIT_ABORT) throw e; }
   // alive 反贼都在 → 胜负判断
   assert.equal(checkVictory(s), 'rebel', '主公死且反贼存活→反贼胜');
 });

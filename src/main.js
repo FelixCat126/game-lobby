@@ -17,7 +17,7 @@ import { createPegSolitaireGame } from './pegSolitaireGame.js';
 import { createPuzzle15Game } from './puzzle15Game.js';
 import { createReactionGame } from './reactionGame.js';
 import { createReversiGame } from './reversiGame.js';
-import { createSanguoshaGame } from './sanguoshaGame.js?v=20261004-complete-art-v4';
+import { createSanguoshaGame } from './sanguoshaGame.js?v=20261004-stage-piles-v10';
 import { createSimonGame } from './simonGame.js';
 import { createSnakeGame } from './snakeGame.js';
 import { createSnakesLaddersGame } from './snakesLaddersGame.js';
@@ -319,7 +319,7 @@ const games = [
     tag: '桌游',
     category: '纸牌桌游',
     keywords: ['三国', '身份', '主公', '反贼', '内奸', '桌游', '杀'],
-    summary: '标准版+风林火山包+一将成名2011-2012 80 将 8 人身份局，军争牌全开，主公忠臣反贼内奸勾心斗角。',
+    summary: '标准版+风林火山包+一将成名2011-2015，113 将 8 人身份局，含军争牌，主公忠臣反贼内奸勾心斗角。',
     mount: createSanguoshaGame,
     isNew: true
   },

@@ -271,6 +271,7 @@ test('朱雀羽扇：普通杀视为火杀（配合藤甲+1）', async () => {
   const sha = grab(s, 'sha');
   s.players[0].hand = [sha];
   const { state: st } = await myTurn(s, [
+    (q)=>q.tag==='official:zhuque'?'yes':undefined,
     (q) => (q.kind !== 'play' ? undefined : { type: 'card', cardIds: [sha.id], targets: [1] })
   ]);
   assert.equal(st.players[1].hp, 2, '火杀1+藤甲1=2');
@@ -405,14 +406,14 @@ async function askWuxieFlow(s, trickCard, target, user, blackJunk) {
   return ctx.askWuxie(trickCard, target, user);
 }
 
-test('双雄：判定红色后红手牌当决斗', async () => {
+test('双雄：判定红色后黑手牌当决斗', async () => {
   const s = skillGame('yanliang', { identity: 'rebel' });
   clearHands(s);
-  const redJunk = { ...grab(s, 'shan'), suit: '♦', rank: 6 };
+  const redJunk = { ...grab(s, 'shan'), suit:'♠',rank:6 };
   s.players[0].hand = [redJunk];
   s.drawPile.push({ ...grab(s, 'sha'), suit: '♥', rank: 3 }); // 双雄判定：红
   let plays = 0;
-  const { state: st } = await myTurn(s, [
+  const { state: st } = await myTurn(s, [(q)=>q.tag==='official:shuangxiong'?'yes':undefined,
     (q) => {
       if (q.kind !== 'play') return undefined;
       plays += 1;
@@ -551,14 +552,15 @@ test('肉林：对女性角色的杀需两张闪', async () => {
   assert.equal(st.players[2].hp, 2, '一张闪不够，肉林需两闪（3-1=2）');
 });
 
-test('崩坏：回合结束时体力不是全场最高则失去体力', async () => {
+test('崩坏：回合结束时存在体力更低角色则失去体力', async () => {
   const s = skillGame('dongzhuo', { identity: 'rebel', hp: 3 });
   clearHands(s);
+  s.players[1].hp = 2;
   const { state: st, logs } = await myTurn(s, [
     (q) => (q.kind === 'choice' && q.tag === 'benghuai' ? 'hp' : undefined),
     (q) => (q.kind !== 'play' ? undefined : { type: 'end' })
   ]);
-  assert.equal(st.players[0].hp, 2, '体力3→失去1→2（他人4更高）');
+  assert.equal(st.players[0].hp, 2, '体力3→失去1→2（他人2更低）');
   assert.ok(logs.some((l) => l.includes('崩坏')));
 });
 
@@ -650,15 +652,11 @@ test('放权：跳过出牌阶段，回合结束令他人获得额外回合', as
   assert.ok(logs.some((l) => l.includes('获得一个额外回合')));
 });
 
-test('若愚：主公刘禅濒死时体力上限+1并回复1点', async () => {
-  const s = skillGame('liushan', { identity: 'lord', hp: 1 });
-  clearHands(s);
-  assert.equal(s.players[0].maxHp, 4, '主公+1上限');
-  const ctx = createCtx(s, { log(t) { s.log.push({ text: t }); }, onState() {}, wait: async () => {}, isAborted: () => false, askHuman: async () => null });
-  await ctx.dealDamage(s.players[1], s.players[0], 1, {});
-  assert.equal(s.players[0].maxHp, 5, '濒死触发若愚：4+1');
-  assert.equal(s.players[0].hp, 1, '回复1点体力');
-  assert.ok(s.players[0].alive);
+test('若愚：准备阶段最低体力觉醒，仅一次，不在濒死反复触发',async()=>{
+ const s=skillGame('liushan',{identity:'lord',hp:1});clearHands(s);
+ const before=s.players[0].maxHp;await myTurn(s,[]);
+ assert.equal(s.players[0].maxHp,before+1);assert.equal(s.players[0].hp,2);assert.ok(hasSkill(s.players[0],'jijiang'));
+ await myTurn(s,[]);assert.equal(s.players[0].maxHp,before+1);
 });
 
 test('巧变：弃牌跳过摸牌并获得至多两人各一张手牌', async () => {
@@ -680,7 +678,7 @@ test('巧变：弃牌跳过摸牌并获得至多两人各一张手牌', async ()
   assert.equal(st.players[0].hand.length, 2, '弃1得2');
 });
 
-test('屯田：回合外弃牌判定红色置为田，距离-X', async () => {
+test('屯田：回合外弃牌判定非红桃置为田，距离-X', async () => {
   const s = skillGame('dengai', { identity: 'rebel' });
   clearHands(s);
   const junk = grab(s, 'tao');
@@ -690,7 +688,7 @@ test('屯田：回合外弃牌判定红色置为田，距离-X', async () => {
     log(t) { s.log.push({ text: t }); }, onState() {}, wait: async () => {}, isAborted: () => false,
     askHuman: async (q) => (q.kind === 'choice' && q.tag === 'tuntian' ? 'yes' : null)
   });
-  s.drawPile.push({ ...grab(s, 'sha'), suit: '♥', rank: 4 }); // 判定：红
+  s.drawPile.push({ ...grab(s, 'sha'), suit: '♣', rank: 4 }); // 判定：红
   await askDiscardHand(ctx, s.players[0], 1);
   assert.equal(s.players[0].fields.length, 1, '田+1');
   const d0 = distanceTo(s, 0, 4);
@@ -727,11 +725,12 @@ test('直谏：装备牌置于他人装备区并摸一张', async () => {
       if (q.kind !== 'play') return undefined;
       plays += 1;
       if (plays === 1) return { type: 'skill', skill: 'zhijian', cardIds: [weapon.id], targets: [1] };
+      assert.equal(q.hand.length, 4, '出牌阶段技能结算后手牌数');
       return { type: 'end' };
     }
   ]);
   assert.equal(st.players[1].equips.weapon?.sub, 'qinglong', '装备置于吕布装备区');
-  assert.equal(st.players[0].hand.length, 4, '2初始+2摸-1给装备+1直谏摸=4');
+  assert.equal(st.players[0].hand.length, st.players[0].hp, '弃牌阶段后手牌上限');
 });
 
 test('固政：他人弃牌阶段结束后返还一张并获得其余', async () => {
@@ -760,27 +759,13 @@ async function theirTurnZ(state, seat, handlers) {
   return { state, logs, ctx };
 }
 
-test('志继：结束阶段无手牌觉醒获得观星', async () => {
-  const s = skillGame('jiangwei', { identity: 'rebel', hp: 3 });
-  clearHands(s);
-  // 摸到的两张为 杀+决斗，全部打出后手牌为空
-  s.drawPile.push(grab(s, 'juedou'), grab(s, 'sha'));
-  let plays = 0;
-  const { state: st, logs } = await myTurn(s, [
-    (q) => {
-      if (q.kind === 'choice' && q.tag === 'ziji') return 'draw';
-      if (q.kind !== 'play') return undefined;
-      plays += 1;
-      const card = ['sha', 'juedou'].map((sub) => q.hand.find((c) => c.sub === sub)).find(Boolean);
-      if (card && q.hand.some((c) => c.sub === 'sha' || c.sub === 'juedou')) {
-        return { type: 'card', cardIds: [card.id], targets: [1] };
-      }
-      return { type: 'end' };
-    }
-  ]);
-  assert.ok(hasSkill(st.players[0], 'guanxing'), '觉醒获得观星');
-  assert.ok(logs.some((l) => l.includes('志继')));
-  assert.equal(st.players[0].hand.length, 2, '志继摸两张牌');
+test('志继：准备阶段无手牌觉醒，减上限并获得观星', async () => {
+ const s=skillGame('jiangwei',{identity:'rebel',hp:3});clearHands(s);
+ const before=s.players[0].maxHp;
+ const {state:st}=await myTurn(s,[q=>q.tag==='ziji'?'draw':q.kind==='play'?{type:'end'}:undefined]);
+ assert.ok(hasSkill(st.players[0],'guanxing'));
+ assert.equal(st.players[0].maxHp,before-1);
+ assert.equal(st.players[0].hand.length,3,'觉醒摸2+摸牌阶段2-弃牌1');
 });
 
 test('魂姿：准备阶段体力值1觉醒获得英姿英魂', async () => {
@@ -814,7 +799,7 @@ test('制霸：吴角色拼点没赢→主公孙策获得拼点牌', async () =>
   assert.equal(st.players[1].hand.length, 2, '原牌已入拼点，获回两张拼点牌');
 });
 
-test('制霸：吴角色拼点赢→视为对孙策使用决斗', async () => {
+test('制霸：吴角色拼点赢，不产生额外决斗', async () => {
   const s = skillGame('sunquan', { identity: 'loyal' });
   clearHands(s);
   applyGeneral(s, s.players[1], 'sunce');
@@ -831,7 +816,7 @@ test('制霸：吴角色拼点赢→视为对孙策使用决斗', async () => {
       return { type: 'end' };
     }
   ]);
-  assert.equal(st.players[1].hp, 3, '决斗命中（孙策无杀响应）');
+  assert.equal(st.players[1].hp, 4, '拼点赢不产生伤害');
   assert.ok(logs.some((l) => l.includes('制霸')));
 });
 

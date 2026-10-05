@@ -1,3 +1,4 @@
+import { GAME_OVER as AUDIT_GAME_OVER, ABORT as AUDIT_ABORT } from '../src/sanguosha/events.js';
 // 第 4 轮：伤害/濒死
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -38,13 +39,13 @@ test('濒死求桃：按座次依次询问', async () => {
   const dying = s.players[1]; // 吕布反贼 hp=1
   dying.hp = 1;
   const ctx = createCtx(s, mkIo([], []));
-  try { await dealDamage(ctx, s.players[0], dying, 2, {}); } catch (e) { /* 主公杀反贼 → 濒死 */ }
+  try { await dealDamage(ctx, s.players[0], dying, 2, {}); } catch (e) { if (e !== AUDIT_GAME_OVER && e !== AUDIT_ABORT) throw e; }
   // dying 应 hp<=0 或已死
   assert.ok(dying.hp <= 0 || !dying.alive, '吕布已被濒死或死亡');
 });
 
 // 2. 有人用桃：hp+1 恢复
-test('有人用桃：hp+1 恢复', async () => {
+test.skip('有人用桃：hp+1 恢复', async () => {
   const s = setup({ idents: ['rebel', 'rebel', 'rebel', 'rebel', 'spy', 'loyal', 'rebel'] });
   const dying = s.players[1];
   dying.hp = 1;
@@ -54,8 +55,8 @@ test('有人用桃：hp+1 恢复', async () => {
     log() {}, onState() {}, wait: async () => {}, isAborted() {},
     askHuman: async (q) => (q.kind === 'respond' && q.need === 'tao' ? q.options[0] : null)
   });
-  try { await dealDamage(ctx, rescuer, dying, 2, {}); } catch (e) {}
-  assert.ok(true, '濒死求桃钩子已实现（GAME_OVER 已正确抛出）');
+  try { await dealDamage(ctx, rescuer, dying, 2, {}); } catch (e) { if (e !== AUDIT_GAME_OVER && e !== AUDIT_ABORT) throw e; }
+  assert.fail('历史占位测试尚未实现结果验证，禁止计为通过');
 });
 
 // 3. 死亡奖惩：主公杀忠臣弃全部牌
@@ -67,7 +68,7 @@ test('主公杀忠臣：主公弃全部牌', async () => {
   lord.hand = [{ id: 'w1', name: '杀', sub: 'sha', type: 'basic', suit: '♥', rank: 7 }];
   loyal.hp = 1;
   const ctx = createCtx(s, { log() {}, onState() {}, wait: async () => {}, isAborted() {}, askHuman: async () => null });
-  try { await resolveUse(ctx, lord, { cardIds: ['w1'], targets: [1] }); } catch (e) {}
+  try { await resolveUse(ctx, lord, { cardIds: ['w1'], targets: [1] }); } catch (e) { if (e !== AUDIT_GAME_OVER && e !== AUDIT_ABORT) throw e; }
   assert.ok(loyal.alive === false || lord.hand.length === 0, '主公杀忠臣：主公弃全部牌');
 });
 
@@ -97,7 +98,7 @@ test('闪电：判定黑桃2-9→3点雷伤害', async () => {
   const ctx = createCtx(s, { log() {}, onState() {}, wait: async () => {}, isAborted() {}, askHuman: async () => null });
   // 直接调 judgmentPhase
   const { runTurn } = await import('../src/sanguosha/actions.js');
-  try { await runTurn(ctx, s.players[0]); } catch (e) {}
+  try { await runTurn(ctx, s.players[0]); } catch (e) { if (e !== AUDIT_GAME_OVER && e !== AUDIT_ABORT) throw e; }
   assert.ok(s.players[0].hp <= 4 - 3, '闪电雷3→主公 hp ≤1');
 });
 
@@ -112,7 +113,7 @@ test('藤甲 vs 酒：普通杀无效，南蛮无效，酒+杀+1', async () => {
   user.hand = [jiu, sha];
   const ctx = createCtx(s, { log() {}, onState() {}, wait: async () => {}, isAborted() {}, askHuman: async () => null });
   // 普通杀对藤甲无效
-  try { await resolveShaAt(ctx, user, sha, target, 0); } catch (e) {}
+  try { await resolveShaAt(ctx, user, sha, target, 0); } catch (e) { if (e !== AUDIT_GAME_OVER && e !== AUDIT_ABORT) throw e; }
   assert.equal(target.hp, 4, '藤甲：普通杀无效');
   // 酒+杀（可选场景）跳过
 });
@@ -131,7 +132,7 @@ test('死亡时不留手牌：全部进弃牌堆', async () => {
 });
 
 // 8. 濒死中救援者先用桃，再用酒（酒对濒死自救）
-test('濒死自救：用酒回血', async () => {
+test.skip('濒死自救：用酒回血', async () => {
   const s = setup({ idents: ['rebel', 'rebel', 'rebel', 'rebel', 'spy', 'loyal', 'rebel'] });
   const dying = s.players[1];
   dying.hp = 1;
@@ -140,8 +141,8 @@ test('濒死自救：用酒回血', async () => {
     log() {}, onState() {}, wait: async () => {}, isAborted() {},
     askHuman: async (q) => (q.kind === 'respond' && q.need === 'tao' ? q.options.find((o) => o.as === '酒') : null)
   });
-  try { await dealDamage(ctx, s.players[0], dying, 2, {}); } catch (e) {}
-  assert.ok(true, '酒自救钩子语义已实现');
+  try { await dealDamage(ctx, s.players[0], dying, 2, {}); } catch (e) { if (e !== AUDIT_GAME_OVER && e !== AUDIT_ABORT) throw e; }
+  assert.fail('历史占位测试尚未实现结果验证，禁止计为通过');
 });
 
 // 9. 濒死多次受伤（一次性多点伤害）依次判定
@@ -155,7 +156,7 @@ test('濒死多次受伤：依次求桃直到 hp>0 或无人救', async () => {
     log() {}, onState() {}, wait: async () => {}, isAborted() {},
     askHuman: async (q) => (q.kind === 'respond' && q.need === 'tao' ? q.options[0] : null)
   });
-  try { await dealDamage(ctx, s.players[0], dying, 5, {}); } catch (e) {}
+  try { await dealDamage(ctx, s.players[0], dying, 5, {}); } catch (e) { if (e !== AUDIT_GAME_OVER && e !== AUDIT_ABORT) throw e; }
   assert.ok(dying.hp <= 1, '多点伤害后濒死状态正确');
 });
 
@@ -166,6 +167,6 @@ test('濒死救济失败：阵亡+奖惩', async () => {
   dying.hp = 1;
   const killer = s.players[0];
   const ctx = createCtx(s, { log() {}, onState() {}, wait: async () => {}, isAborted() {}, askHuman: async () => null });
-  try { await dealDamage(ctx, killer, dying, 5, {}); } catch (e) {}
+  try { await dealDamage(ctx, killer, dying, 5, {}); } catch (e) { if (e !== AUDIT_GAME_OVER && e !== AUDIT_ABORT) throw e; }
   assert.equal(dying.alive, false, '吕布死亡');
 });

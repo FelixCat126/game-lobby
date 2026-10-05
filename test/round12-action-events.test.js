@@ -1,3 +1,4 @@
+import { GAME_OVER as AUDIT_GAME_OVER, ABORT as AUDIT_ABORT } from '../src/sanguosha/events.js';
 // G. 动效事件：emitAction 覆盖判定/濒死/死亡/表象明置/闪避/主动技
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -57,7 +58,7 @@ test('动效：濒死发射 dying、死亡发射 death', async () => {
   s.players.forEach((p) => { if (p !== victim) p.hand = []; });
   const actions = [];
   const ctx = createCtx(s, mkIo(actions));
-  try { await dealDamage(ctx, s.players[0], victim, 2, {}); } catch (e) {}
+  try { await dealDamage(ctx, s.players[0], victim, 2, {}); } catch (e) { if (e !== AUDIT_GAME_OVER && e !== AUDIT_ABORT) throw e; }
   const dying = actions.find((a) => a.type === 'dying');
   assert.ok(dying, '濒死应有 dying 动作');
   assert.equal(dying.targetSeat, victim.seat);
@@ -101,7 +102,7 @@ test('动效：出闪成功发射 dodge 动作', async () => {
     askHuman: async (q) => (q.kind === 'respond' && q.need === 'shan' && q.options?.length ? q.options[0] : null)
   });
   const hp = target.hp;
-  try { await resolveShaAt(ctx, me, sha, target, 0); } catch (e) {}
+  try { await resolveShaAt(ctx, me, sha, target, 0); } catch (e) { if (e !== AUDIT_GAME_OVER && e !== AUDIT_ABORT) throw e; }
   assert.equal(target.hp, hp, '闪避成功不掉血');
   const d = actions.find((a) => a.type === 'dodge');
   assert.ok(d, '闪避应有 dodge 动作');
@@ -127,7 +128,7 @@ test('动效：主动技发射 skill 动作且用中文标签', async () => {
       return null;
     }
   });
-  try { await runTurn(ctx, me); } catch (e) {}
+  try { await runTurn(ctx, me); } catch (e) { if (e !== AUDIT_GAME_OVER && e !== AUDIT_ABORT) throw e; }
   const sk = actions.find((a) => a.type === 'skill');
   assert.ok(sk, '主动技应有 skill 动作');
   assert.equal(sk.cardSub, 'zhiheng');
@@ -140,7 +141,7 @@ test('动效：闪电伤害动作带 cardSub=shandian', async () => {
   const actions = [];
   const ctx = createCtx(s, mkIo(actions));
   const SD = { id: 'fake-sd', sub: 'shandian', name: '闪电', suit: '♠', rank: 4, type: 'delay' };
-  try { await dealDamage(ctx, null, s.players[1], 3, { card: SD, nature: 'thunder' }); } catch (e) {}
+  try { await dealDamage(ctx, null, s.players[1], 3, { card: SD, nature: 'thunder' }); } catch (e) { if (e !== AUDIT_GAME_OVER && e !== AUDIT_ABORT) throw e; }
   const d = actions.find((a) => a.type === 'damage');
   assert.ok(d, '闪电伤害应有 damage 动作');
   assert.equal(d.cardSub, 'shandian', 'UI 凭 cardSub 触发雷劈特效');
@@ -154,7 +155,7 @@ test('动效：南蛮入侵 use 动作带全部目标座位', async () => {
   const actions = [];
   const ctx = createCtx(s, mkIo(actions));
   const { resolveUse } = await import('../src/sanguosha/actions.js');
-  try { await resolveUse(ctx, me, { cardIds: [nm.id], targets: [] }); } catch (e) {}
+  try { await resolveUse(ctx, me, { cardIds: [nm.id], targets: [] }); } catch (e) { if (e !== AUDIT_GAME_OVER && e !== AUDIT_ABORT) throw e; }
   const use = actions.find((a) => a.type === 'use' && a.cardSub === 'nanman');
   assert.ok(use, 'AOE 应有 use 动作');
   assert.ok(Array.isArray(use.targetSeats) && use.targetSeats.length >= 7, `南蛮应带 7 个目标（实际 ${use.targetSeats?.length}）`);

@@ -1,0 +1,436 @@
+{
+  "caochong": {
+    "name": "曹冲",
+    "page": "https://x.sanguosha.com/hero/310.html",
+    "skills": {
+      "chengxiang": {
+        "name": "称象",
+        "description": "每当你受到伤害后，你可以亮出牌堆顶的四张牌。若如此做，你获得其中任意张点数之和小于等于13的牌，然后将其余的牌置入弃牌堆"
+      },
+      "renxin": {
+        "name": "仁心",
+        "description": "每当体力值为1的一名其他角色受到伤害时，你可以翻面并弃置一张装备牌。若如此做，防止此伤害"
+      }
+    }
+  },
+  "guohuai": {
+    "name": "郭淮",
+    "page": "https://x.sanguosha.com/hero/311.html",
+    "skills": {
+      "jingce": {
+        "name": "精策",
+        "description": "出牌阶段结束时，若你于此回合内使用过的牌的数量大于等于你当前的体力值，你可以摸两张牌"
+      }
+    }
+  },
+  "manchong": {
+    "name": "满宠",
+    "page": "https://x.sanguosha.com/hero/312.html",
+    "skills": {
+      "junxing": {
+        "name": "峻刑",
+        "description": "出牌阶段限一次，你可以弃置至少一张手牌并选择一名其他角色，令其选择一项：1.弃置与你弃置的牌类别均不同的一张手牌；2.翻面，然后摸等量的牌"
+      },
+      "yuce": {
+        "name": "御策",
+        "description": "每当你受到伤害后，你可以展示一张手牌，令来源选择是否弃置与之类别不同的一张手牌，若其选择否，你回复1点体力"
+      }
+    }
+  },
+  "guanping": {
+    "name": "关平",
+    "page": "https://x.sanguosha.com/hero/313.html",
+    "skills": {
+      "longyin": {
+        "name": "龙吟",
+        "description": "每当一名角色于其出牌阶段内使用【杀】时，你可以弃置一张牌，令此【杀】不计入限制的使用次数，然后若此【杀】为红色，你摸一张牌"
+      }
+    }
+  },
+  "liufeng": {
+    "name": "刘封",
+    "page": "https://x.sanguosha.com/hero/315.html",
+    "skills": {
+      "xiansi": {
+        "name": "陷嗣",
+        "description": "准备阶段开始时，你可以选择一至两名有牌的角色，将这些角色的各一张牌置于武将牌上，称为【逆】；每当一名角色需要对你使用【杀】时，其可以将两张【逆】置入弃牌堆，视为对你使用【杀】（有距离限制且计入出牌阶段限制的使用次数）"
+      }
+    }
+  },
+  "jianyong": {
+    "name": "简雍",
+    "page": "https://x.sanguosha.com/hero/314.html",
+    "skills": {
+      "qiaoshuo": {
+        "name": "巧说",
+        "description": "出牌阶段开始时，你可以与一名角色拼点。若你赢，你使用下一张基本牌或非延时类锦囊牌能额外（无距离限制）或少选择一个目标，直到回合结束。若你没赢，你不能使用锦囊牌，直到回合结束"
+      },
+      "zongshiJianyong": {
+        "name": "纵适",
+        "description": "每当你拼点赢，你可以获得两张拼点的牌中点数小的一张；每当你拼点没赢，你可以获得你拼点的牌"
+      }
+    }
+  },
+  "panzhangmazhong": {
+    "name": "潘璋&马忠",
+    "page": "https://x.sanguosha.com/hero/316.html",
+    "skills": {
+      "duodao": {
+        "name": "夺刀",
+        "description": "每当你受到【杀】造成的伤害后，你可以弃置一张牌，获得来源装备区里的武器牌"
+      },
+      "anjian": {
+        "name": "暗箭",
+        "description": "每当你使用【杀】对目标角色造成伤害时，若你不在其攻击范围内，你令伤害值+1"
+      }
+    }
+  },
+  "yufan": {
+    "name": "虞翻",
+    "page": "https://x.sanguosha.com/hero/317.html",
+    "skills": {
+      "zongxuan": {
+        "name": "纵玄",
+        "description": "每当你的牌因弃置而置入弃牌堆前，你可以将其中至少一张牌以任意顺序置于牌堆顶"
+      },
+      "zhiyan": {
+        "name": "直言",
+        "description": "结束阶段，你可以令一名角色摸一张牌并展示之，若此牌为装备牌，则该角色使用此牌，然后其回复1点体力"
+      }
+    }
+  },
+  "zhuran": {
+    "name": "朱然",
+    "page": "https://x.sanguosha.com/hero/318.html",
+    "skills": {
+      "danshou": {
+        "name": "胆守",
+        "description": "出牌阶段，你可以弃置X张牌并选择你攻击范围内的一名角色，若X：为1，你弃置其一张牌；为2，其将一张牌交给你；为3，你对其造成1点伤害；大于等于4，你与其各摸两张牌。（X为你此前于此阶段内发动过【胆守】的次数+1）"
+      }
+    }
+  },
+  "fuhuanghou": {
+    "name": "伏皇后",
+    "page": "https://x.sanguosha.com/hero/319.html",
+    "skills": {
+      "zhuikong": {
+        "name": "惴恐",
+        "description": "其他角色的准备阶段，若你已受伤，你可以与该角色拼点。若你赢，直到回合结束，该角色使用的牌不能指定除该角色外的角色为目标；若你没赢，直到回合结束，该角色与你的距离视为1"
+      },
+      "qiuyuan": {
+        "name": "求援",
+        "description": "当你成为【杀】的目标时，你可以令另一名其他角色(不能是此【杀】的使用者)选择一项：交给你一张【闪】；或成为此【杀】的额外目标"
+      }
+    }
+  },
+  "liru": {
+    "name": "李儒",
+    "page": "https://x.sanguosha.com/hero/320.html",
+    "skills": {
+      "mieji": {
+        "name": "灭计",
+        "description": "出牌阶段限一次，你可以将一张黑色锦囊牌置于牌堆顶并选择一名有手牌的其他角色，然后令该角色选择一项：弃置一张锦囊牌；或依次弃置两张非锦囊牌"
+      },
+      "juece": {
+        "name": "绝策",
+        "description": "结束阶段，你可以对没有手牌的一名其他角色造成1点伤害"
+      },
+      "fencheng": {
+        "name": "焚城",
+        "description": "限定技，出牌阶段，你可以令所有其他角色依次选择一项：弃置至少X张牌（X为发动此技能时该角色的上家以此法弃置牌的数量+1）；或受到你对其造成的2点火焰伤害"
+      }
+    }
+  },
+  "chenqun": {
+    "name": "陈群",
+    "page": "https://x.sanguosha.com/hero/323.html",
+    "skills": {
+      "pindi": {
+        "name": "品第",
+        "description": "出牌阶段，你可以弃置一张牌并选择一名其他角色（不能弃置相同类型牌且不能指定相同的角色），然后令其执行一项：摸X张牌；弃置X张牌（X为本回合此技能发动次数）。若其已受伤，你须横置自身。"
+      },
+      "faen": {
+        "name": "法恩",
+        "description": "当一名角色翻至正面或横置后，你可以令其摸一张牌。"
+      }
+    }
+  },
+  "caozhen": {
+    "name": "曹真",
+    "page": "https://x.sanguosha.com/hero/321.html",
+    "skills": {
+      "sidi": {
+        "name": "司敌",
+        "description": "其他角色出牌阶段开始时，你可以弃置一张与你装备区里的牌颜色相同的非基本牌，然后该角色于此阶段内不能使用和打出与此牌颜色相同的牌。此阶段结束时 ，若其此阶段没有使用【杀】，视为你对其使用了【杀】 。"
+      }
+    }
+  },
+  "zhongyao": {
+    "name": "钟繇",
+    "page": "https://x.sanguosha.com/hero/334.html",
+    "skills": {
+      "huomo": {
+        "name": "活墨",
+        "description": "当你需要使用与你于当前回合内使用过的牌牌名不同的基本牌时，你可以将一张不为基本牌的黑色牌置于牌堆顶。若如此做，你视为使用此基本牌。"
+      },
+      "zuoding": {
+        "name": "佐定",
+        "description": "当其他角色于其出牌阶段内使用黑桃牌指定目标后，若所有角色于此阶段内均未受到过伤害，则你可以令其中的一个目标摸一张牌。"
+      }
+    }
+  },
+  "hanhaoshihuan": {
+    "name": "韩浩&史涣",
+    "page": "https://x.sanguosha.com/hero/322.html",
+    "skills": {
+      "shenduan": {
+        "name": "慎断",
+        "description": "每当你的一张被弃置的黑色基本牌置入弃牌堆后，你可以将此牌当【兵粮寸断】使用（无距离限制）"
+      },
+      "yonglue": {
+        "name": "勇略",
+        "description": "其他角色的判定阶段开始时，若其在你的攻击范围内，你可以弃置其判定区里的一张牌，视为对其使用【杀】，然后若此【杀】未造成过伤害，你摸一张牌"
+      }
+    }
+  },
+  "zhoucang": {
+    "name": "周仓",
+    "page": "https://x.sanguosha.com/hero/325.html",
+    "skills": {
+      "zhongyong": {
+        "name": "忠勇",
+        "description": "当你使用的【杀】结算完毕后，你可以将此【杀】或目标角色使用的【闪】交给一名该角色以外的其他角色，以此法获得红色牌的角色可以对你攻击范围内的角色使用一张【杀】"
+      }
+    }
+  },
+  "zhangsong": {
+    "name": "张松",
+    "page": "https://x.sanguosha.com/hero/326.html",
+    "skills": {
+      "qiangshi": {
+        "name": "强识",
+        "description": "出牌阶段开始时，你可以展示一名其他角色的一张手牌，若如此做，每当你于此阶段内使用与之类别相同的牌时，你可以摸一张牌"
+      },
+      "xiantu": {
+        "name": "献图",
+        "description": "其他角色的出牌阶段开始时，你可以摸两张牌，然后将两张牌交给该角色，若如此做，此阶段结束时，若其未于此阶段内杀死过角色，你失去1点体力"
+      }
+    }
+  },
+  "wuyi": {
+    "name": "吴懿",
+    "page": "https://x.sanguosha.com/hero/324.html",
+    "skills": {
+      "benxi": {
+        "name": "奔袭",
+        "description": "锁定技，每当你于回合内使用的牌结算结束后，你与其他角色的距离于此回合内-1；你的回合内，若你与所有角色的距离均为1，你无视其他角色的防具，且你使用的【杀】可额外指定一个目标"
+      }
+    }
+  },
+  "guyong": {
+    "name": "顾雍",
+    "page": "https://x.sanguosha.com/hero/329.html",
+    "skills": {
+      "shenxing": {
+        "name": "慎行",
+        "description": "出牌阶段，你可以弃置两张牌，摸一张牌"
+      },
+      "bingyi": {
+        "name": "秉壹",
+        "description": "结束阶段，你可以展示所有手牌，若颜色均相同，你令一至X名角色各摸一张牌（X为你的手牌数）"
+      }
+    }
+  },
+  "sunluban": {
+    "name": "孙鲁班",
+    "page": "https://x.sanguosha.com/hero/327.html",
+    "skills": {
+      "zenhui": {
+        "name": "谮毁",
+        "description": "出牌阶段限一次，当你使用【杀】或黑色非延时类锦囊牌指定唯一目标时，你可令可以成为此牌目标的另一名其他角色选择一项：交给你一张牌并成为此牌的使用者；或成为此牌的额外目标"
+      },
+      "jiaojin": {
+        "name": "骄矜",
+        "description": "每当你受到男性角色造成的伤害时，你可以弃置一张装备牌，令伤害值-1。"
+      }
+    }
+  },
+  "zhuhuan": {
+    "name": "朱桓",
+    "page": "https://x.sanguosha.com/hero/328.html",
+    "skills": {
+      "fenli": {
+        "name": "奋励",
+        "description": "若你的手牌数为全场最多，你可以跳过摸牌阶段；若你的体力值为全场最多，你可以跳过出牌阶段；若你的装备区里有牌且数量为全场最多，你可以跳过弃牌阶段。"
+      },
+      "pingkou": {
+        "name": "平寇",
+        "description": "回合结束时，你可以对至多X名其他角色各造成1点伤害（X为你本回合跳过的阶段数）。"
+      }
+    }
+  },
+  "jushou": {
+    "name": "沮授",
+    "page": "https://x.sanguosha.com/hero/330.html",
+    "skills": {
+      "jianying": {
+        "name": "渐营",
+        "description": "每当你于出牌阶段内使用与你于此阶段内使用的上一张牌点数/花色相同的牌时，你可以摸一张牌"
+      },
+      "shibei": {
+        "name": "矢北",
+        "description": "锁定技，每当你于一名角色的回合内受到第一次伤害后，你回复1点体力；每当你于一名角色的回合内受到第X次伤害后（X至少为2），你失去1点体力"
+      }
+    }
+  },
+  "caifuren": {
+    "name": "蔡夫人",
+    "page": "https://x.sanguosha.com/hero/331.html",
+    "skills": {
+      "qieting": {
+        "name": "窃听",
+        "description": "一名其他角色的回合结束时，若其未于此回合内使用过指定另一名角色为目标的牌，你可以选择一项：将其装备区里的一张牌移动至你装备区里的相应位置；或摸一张牌"
+      },
+      "xianzhou": {
+        "name": "献州",
+        "description": "限定技，出牌阶段，你可以将装备区里的所有牌交给一名其他角色，然后该角色选择一项：令你回复X点体力；或对其攻击范围内的X名角色各造成1点伤害(X为你以此法交给该角色的牌的数量)"
+      }
+    }
+  },
+  "caorui": {
+    "name": "曹叡",
+    "page": "https://x.sanguosha.com/hero/332.html",
+    "skills": {
+      "huituo": {
+        "name": "恢拓",
+        "description": "每当你受到伤害后，你可以令一名角色进行一次判定，若结果为红色，该角色回复1点体力；若结果为黑色，该角色摸X张牌(X为此次伤害的伤害数)."
+      },
+      "mingjian": {
+        "name": "明鉴",
+        "description": "出牌阶段限一次,你可以将所有手牌交给一名其他角色.若如此做,该角色于其下回合的手牌上限+1,且出牌阶段内使用【杀】的次数上限+1。"
+      },
+      "xingshuai": {
+        "name": "兴衰",
+        "description": "主公技，限定技，当你进入濒死状态时，其他魏势力角色可依次令你回复1点体力，然后这些角色依次受到1点伤害。"
+      }
+    }
+  },
+  "caoxiu": {
+    "name": "曹休",
+    "page": "https://x.sanguosha.com/hero/333.html",
+    "skills": {
+      "qianju": {
+        "name": "千驹",
+        "description": "锁定技，若你已受伤，当你计算与其他角色的距离时-X（X为你已损失体力值）"
+      },
+      "qingxi": {
+        "name": "倾袭",
+        "description": "当你使用【杀】对目标造成一次伤害时，若你的装备区里有武器牌，你可以令其选择一项：1.弃置X张手牌（X为此武器牌的攻击范围），若如此做，其弃置你的此武器牌；2.令伤害值+1"
+      }
+    }
+  },
+  "xiahoushi": {
+    "name": "夏侯氏",
+    "page": "https://x.sanguosha.com/hero/336.html",
+    "skills": {
+      "qiaoshi": {
+        "name": "樵拾",
+        "description": "其他角色的结束阶段，若你的手牌数与其相等，则你可以与其各摸一张牌"
+      },
+      "yanyu": {
+        "name": "燕语",
+        "description": "出牌阶段，你可以重铸【杀】。出牌阶段结束时，若你于此阶段重铸了两张或者更多的【杀】，则你可以令一名男性角色摸两张牌"
+      }
+    }
+  },
+  "liuchen": {
+    "name": "刘谌",
+    "page": "https://x.sanguosha.com/hero/335.html",
+    "skills": {
+      "zhanjue": {
+        "name": "战绝",
+        "description": "你可以将所有手牌当【决斗】使用，然后你摸一张牌，受到过此【决斗】造成的伤害的角色各摸一张牌，若你在同一阶段内以此法摸过两张或更多的牌，则此技能失效直到回合结束。"
+      },
+      "qinwang": {
+        "name": "勤王",
+        "description": "主公技，当你需要使用或打出【杀】时，你可以弃置一张牌，然后令其他蜀势力角色选择是否打出一张【杀】（视为由你使用或打出）。若有角色响应，该角色摸一张牌"
+      }
+    }
+  },
+  "zhangyi": {
+    "name": "张嶷",
+    "page": "https://x.sanguosha.com/hero/337.html",
+    "skills": {
+      "wurong": {
+        "name": "怃戎",
+        "description": "出牌阶段限一次，你可以令一名其他角色与你同时展示一张手牌：若你展示的是【杀】且该角色展示的不是【闪】，你弃置此【杀】并对其造成1点伤害；若你展示的不是【杀】且该角色展示的是【闪】，你弃置你展示的牌并获得其一张牌。"
+      },
+      "shizhi": {
+        "name": "矢志",
+        "description": "锁定技，当你体力值为1时，你的【闪】视为【杀】"
+      }
+    }
+  },
+  "sunxiu": {
+    "name": "孙休",
+    "page": "https://x.sanguosha.com/hero/338.html",
+    "skills": {
+      "yanzhu": {
+        "name": "宴诛",
+        "description": "出牌阶段限一次，你可以令一名其他角色选择一项：令你获得其装备区的所有牌，然后你失去技能【宴诛】，直到游戏结束；或弃置一张牌。"
+      },
+      "xingxue": {
+        "name": "兴学",
+        "description": "结束阶段，你可令至多X名角色（X为你的体力值）依次摸一张牌并将一张牌置于牌堆顶；若你已失去“宴诛”，则将X改为你的体力上限。"
+      },
+      "zhaofu": {
+        "name": "诏缚",
+        "description": "主公技，锁定技，你距离为1的角色视为在其他吴势力角色的攻击范围内。"
+      }
+    }
+  },
+  "zhuzhi": {
+    "name": "朱治",
+    "page": "https://x.sanguosha.com/hero/339.html",
+    "skills": {
+      "anguo": {
+        "name": "安国",
+        "description": "出牌阶段限一次，你可以选择一名其他角色，若其手牌数为全场最少，其摸一张牌；体力值为全场最低，回复1点体力；装备区内牌数为全场最少，随机使用一张装备牌。然后若该角色有未执行的分支且你满足条件，你执行之。"
+      }
+    }
+  },
+  "quanchong": {
+    "name": "全琮",
+    "page": "https://x.sanguosha.com/hero/340.html",
+    "skills": {
+      "yaoming": {
+        "name": "邀名",
+        "description": "每回合限一次，当你造成或受到伤害后，你可以选择一项：1.弃置手牌数大于你的一名角色的一张手牌；2.令手牌数小于你的一名角色摸一张牌"
+      }
+    }
+  },
+  "gongsunshan": {
+    "name": "公孙渊",
+    "page": "https://x.sanguosha.com/hero/341.html",
+    "skills": {
+      "huaiyi": {
+        "name": "怀异",
+        "description": "出牌阶段限一次，你可以展示所有手牌，若其中包含不止一种颜色，则你选择一种颜色并弃置该颜色的所有手牌，然后你可以获得至多X名其他角色的各一张牌（X为你以此法弃置的手牌数）；若你以此法获得的牌不少于两张，你失去1点体力"
+      }
+    }
+  },
+  "guotufengji": {
+    "name": "郭图&逢纪",
+    "page": "https://x.sanguosha.com/hero/342.html",
+    "skills": {
+      "jigong": {
+        "name": "急攻",
+        "description": "出牌阶段开始时，你可以摸两张牌，若如此做，此回合你的手牌上限为X(X为你此阶段造成的伤害点数)。"
+      },
+      "shifei": {
+        "name": "饰非",
+        "description": "当你需要使用或打出【闪】时，你可以令当前回合角色摸一张牌，然后若其手牌数不为全场最多，则你弃置全场手牌数最多（或之一）角色的一张牌，视为你使用或打出了一张【闪】。"
+      }
+    }
+  }
+}

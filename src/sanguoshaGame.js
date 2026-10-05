@@ -1,12 +1,13 @@
 // 三国杀 UI 壳：纯 DOM 渲染 + 与 async 引擎的交互桥。
 // 引擎通过 io.askHuman(question) 向人类提问，UI 渲染题板并把点击结果 resolve 回去。
 
+import { publicPiles, createActionTimeline, actionDuration } from './sanguosha/presentation.js';
 import { createState } from './sanguosha/state.js';
 import { runGame } from './sanguosha/actions.js';
 import { cardLabel, CARD_NAMES } from './sanguosha/cards.js';
 import { GENERALS, SKILL_INFO, findGeneral } from './sanguosha/generals.js';
 import { generalPortraitSvg, cardIconSvg, cardStyleType } from './sanguosha/art.js';
-import { OFFICIAL_ART } from './sanguosha/artwork-assets.js?v=20261004-113-generals-v5';
+import { OFFICIAL_ART } from './sanguosha/artwork-assets.js?v=20261004-stage-piles-v10';
 
 // ---------- 自定义美术探测（artwork/ 目录有同名图则替换默认素材） ----------
 
@@ -49,7 +50,7 @@ const IDENTITY_COLOR = { lord: '#ffb347', loyal: '#3fe0bd', rebel: '#ff7a6b', sp
 
 const SEAT_AREAS = ['me', 's1', 's2', 's3', 's4', 's5', 's6', 's7'];
 
-export function createSanguoshaGame(root) {
+export function createSanguoshaGame(root, options = {}) {
   root.innerHTML = `
     <div class="sg-wrap">
       <div class="sg-top">
@@ -59,6 +60,7 @@ export function createSanguoshaGame(root) {
           <span class="sg-top-stat" data-ref="pileStat"></span>
         </div>
         <div class="sg-top-actions">
+          <label class="sg-pace-label">节奏 <select data-ref="pace" aria-label="对局节奏"><option value="0.55">快速</option><option value="1" selected>标准</option><option value="1.6">从容</option></select></label>
           <button class="ghost-button sg-small-btn" data-ref="restartBtn">重开一局</button>
         </div>
       </div>
@@ -67,7 +69,8 @@ export function createSanguoshaGame(root) {
           ${SEAT_AREAS.map((a) => `<div class="sg-seat-slot sg-area-${a}" data-area="${a}"></div>`).join('')}
           <div class="sg-center sg-area-center">
             <div class="sg-center-phase" data-ref="centerPhase"></div>
-            <div class="sg-center-play" data-ref="centerPlay"></div>
+            <div class="sg-stage" data-ref="stage" aria-label="中央出示区"><span class="sg-stage-empty">出牌 · 响应 · 判定</span></div>
+            <div class="sg-center-play" data-ref="centerPlay" aria-live="polite"></div>
             <div class="sg-center-hint" data-ref="centerHint"></div>
           </div>
         </div>
@@ -93,19 +96,26 @@ export function createSanguoshaGame(root) {
   let destroyed = false;
   let state = null;
   let pending = null;          // { question, resolve }
-  let timers = new Set();
   let renderQueued = false;
   const sel = { cards: [], targets: [], skill: null, respondOpt: null };
   let logLines = [];
 
   // ----- io 桥 -----
 
-  function wait(ms) {
-    return new Promise((resolve) => {
-      const t = setTimeout(() => { timers.delete(t); resolve(); }, ms);
-      timers.add(t);
-    });
+  let pace = 1;
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let animationTimers = new Map();
+  function later(fn, ms) {
+    const id=setTimeout(()=>{animationTimers.delete(id);if(!destroyed)fn();},ms);
+    animationTimers.set(id,()=>clearTimeout(id));return id;
   }
+  function wait(ms) {
+    return new Promise(resolve=>{const id=setTimeout(()=>{animationTimers.delete(id);resolve();},ms);
+      animationTimers.set(id,()=>{clearTimeout(id);resolve();});});
+  }
+  function clearAnimationTimers(){for(const cancel of animationTimers.values())cancel();animationTimers.clear();}
+  const timeline=createActionTimeline({present:handleAction,wait:action=>wait(actionDuration(action,pace,reducedMotion)),onIdle:scheduleRender});
+  refs.pace.addEventListener('change',()=>{pace=Number(refs.pace.value)||1;});
 
   const io = {
     log(text, kind) {
@@ -115,10 +125,12 @@ export function createSanguoshaGame(root) {
       scheduleRender();
     },
     onState() { scheduleRender(); },
-    onAction(action) { handleAction(action); },
-    wait,
+    onAction(action) { timeline.enqueue(action); },
+    async wait(ms) { const current=state; await timeline.flush(); if(current!==state||destroyed)return; await wait(Math.min(ms, 400) * pace); },
     isAborted: () => destroyed,
-    askHuman(question) {
+    async askHuman(question, questionState=state) {
+      await timeline.flush();
+      if(destroyed || questionState!==state || questionState.aborted)return null;
       return new Promise((resolve) => {
         // 关闭上一次问询的 overlay（避免旧 keep 标记残留 + 旧浮层阻挡新浮层）
         if (refs.overlay) {
@@ -208,7 +220,7 @@ export function createSanguoshaGame(root) {
       p.equips.horsePlus ? `<span>🐎+1</span>` : '',
       p.equips.horseMinus ? `<span>🐎-1</span>` : ''
     ].filter(Boolean).join(' ');
-    const judgeChips = p.judgement.map((c) => `<span class="sg-judge ${c.sub === 'shandian' ? 'sg-judge-lightning' : ''}">${c.sub === 'shandian' ? '⚡闪电' : '🎵乐'}</span>`).join('');
+    const judgeChips = p.judgement.map(c=>`<span class="sg-judge">${esc(c.name)}</span>`).join('');
     const classes = ['sg-seat'];
     if (isTurn) classes.push('sg-turn');
     if (targetable) classes.push('sg-targetable');
@@ -230,10 +242,18 @@ export function createSanguoshaGame(root) {
             ${equipIcons ? `<span class="sg-equipchips">${equipIcons}</span>` : ''}
           </div>
           ${judgeChips ? `<div class="sg-seat-judge">${judgeChips}</div>` : ''}
+          ${pileHtml(p)}
         </div>
         ${!p.alive ? `<div class="sg-dead-mask">阵亡 · ${IDENTITY_LABEL[p.identity]}</div>` : ''}
       </div>
     `;
+  }
+
+  function pileHtml(p) {
+    return publicPiles(p).map(pile=>`<div class="sg-pile" data-pile="${pile.key}" aria-label="${esc(pile.label)} ${pile.count} 张">
+      <span class="sg-pile-count">${pile.label}<b>${pile.count}</b></span>
+      <span class="sg-pile-ranks">${pile.cards.map(c=>`<span class="${['♥','♦'].includes(c.suit)?'sg-pile-red':''}" title="${esc(cardLabel(c))}">${esc(c.suit)}${esc(rankText(c))}</span>`).join('')}${pile.active?esc(findGeneral(pile.active)?.name||''):''}</span>
+    </div>`).join('');
   }
 
   function isSeatTargetable(p) {
@@ -338,7 +358,8 @@ export function createSanguoshaGame(root) {
       : state.phase === 'chooseGeneral' ? '选将中…'
         : state.turnSeat != null ? `${playerName(state.players[state.turnSeat])} 的回合` : '准备中…';
     const lastUse = [...state.log].reverse().find((l) => l.kind === 'use' || l.kind === 'damage');
-    refs.centerPlay.textContent = lastUse ? lastUse.text : '';
+    if(!refs.stage.querySelector('.sg-stage-card'))refs.centerPlay.textContent = lastUse ? lastUse.text : '';
+    refs.stage.classList.toggle('sg-stage-busy',timeline.busy);
 
     // 手牌
     renderHand();
@@ -350,7 +371,7 @@ export function createSanguoshaGame(root) {
     renderPrompt();
 
     // 结束覆盖层
-    if (state.phase === 'gameOver') {
+    if (state.phase === 'gameOver' && !timeline.busy) {
       const label = state.winner === 'lord' ? '主公与忠臣获胜' : state.winner === 'rebel' ? '反贼获胜' : state.winner === 'spy' ? '内奸获胜' : '平局';
       refs.overlay.innerHTML = `
         <div class="sg-over">
@@ -380,7 +401,7 @@ export function createSanguoshaGame(root) {
     const options = [
       ['random', '随机分配', '身份随机发放（经典玩法）'],
       ['lord', '主公', '明置身份，体力上限 +1，先手行动'],
-      ['loyal', '忠臣', '辅佐主公，阵亡不暴露'],
+      ['loyal', '忠臣', '辅佐主公，阵亡时亮明身份'],
       ['rebel', '反贼', '四人同阵营，合力击杀主公'],
       ['spy', '内奸', '先除反贼，最后与主公单挑']
     ];
@@ -535,6 +556,7 @@ export function createSanguoshaGame(root) {
     const { q, def, info, first, hint } = playContext();
     if (sel.skill) {
       if (!def) return false;
+      if (def.mode === 'official') return true;
       if (def.mode === 'convert') {
         if (!sel.cards.length || !sel.targets.length) return false;
         const need = info || {};
@@ -891,8 +913,8 @@ export function createSanguoshaGame(root) {
     el.style.left = pos.x + 'px';
     el.style.top = (pos.y - 4) + 'px';
     table.appendChild(el);
-    setTimeout(() => { el.classList.add('sg-fx-out'); }, 1100);
-    setTimeout(() => { el.remove(); }, 1600);
+    later(() => { el.classList.add('sg-fx-out'); }, 1100);
+    later(() => { el.remove(); }, 1600);
   }
 
   function actionArrow(fromSeat, toSeat, color, cardName) {
@@ -921,11 +943,11 @@ export function createSanguoshaGame(root) {
       chip.style.left = (from.x + to.x) / 2 + 'px';
       chip.style.top = (from.y + to.y) / 2 + 'px';
       table.appendChild(chip);
-      setTimeout(() => { chip.classList.add('sg-fx-out'); }, 1100);
-      setTimeout(() => { chip.remove(); }, 1600);
+      later(() => { chip.classList.add('sg-fx-out'); }, 1100);
+      later(() => { chip.remove(); }, 1600);
     }
-    setTimeout(() => { el.classList.add('sg-fx-out'); }, 1100);
-    setTimeout(() => { el.remove(); }, 1600);
+    later(() => { el.classList.add('sg-fx-out'); }, 1100);
+    later(() => { el.remove(); }, 1600);
   }
 
   function actionHpPulse(seat, delta) {
@@ -934,7 +956,7 @@ export function createSanguoshaGame(root) {
     slot.classList.remove('sg-fx-hp-dmg', 'sg-fx-hp-heal');
     void slot.offsetWidth; // 强制重排触发动画
     slot.classList.add(delta < 0 ? 'sg-fx-hp-dmg' : 'sg-fx-hp-heal');
-    setTimeout(() => { slot.classList.remove('sg-fx-hp-dmg', 'sg-fx-hp-heal'); }, 800);
+    later(() => { slot.classList.remove('sg-fx-hp-dmg', 'sg-fx-hp-heal'); }, 800);
   }
 
   // 座位附加一个临时动效 class（红闪/绿闪/濒死脉冲等）
@@ -944,82 +966,30 @@ export function createSanguoshaGame(root) {
     slot.classList.remove(cls);
     void slot.offsetWidth;
     slot.classList.add(cls);
-    setTimeout(() => { slot.classList.remove(cls); }, ms);
+    later(() => { slot.classList.remove(cls); }, ms);
   }
 
-  // 飞牌：一张小牌从来源座位飞到目标座位（锦囊/杀的指向动效）
-  function actionFlyingChip(fromSeat, toSeat, text, color, delay = 0) {
-    const from = seatCenter(fromSeat);
-    const to = toSeat != null ? seatCenter(toSeat) : null;
-    if (!from || !to) return;
-    const table = seatSlots[SEAT_AREAS[fromSeat]]?.closest('.sg-table');
-    if (!table) return;
-    const el = document.createElement('span');
-    el.className = 'sg-fx-card-chip sg-fx-chip-fly';
-    el.textContent = text;
-    el.style.background = color;
-    el.style.left = from.x + 'px';
-    el.style.top = from.y + 'px';
-    table.appendChild(el);
-    setTimeout(() => {
-      el.style.transform = `translate(${to.x - from.x}px, ${to.y - from.y}px) scale(1.15)`;
-      el.style.opacity = '1';
-    }, 30 + delay);
-    setTimeout(() => { el.classList.add('sg-fx-out'); }, 750 + delay);
-    setTimeout(() => { el.remove(); }, 1250 + delay);
-  }
-
-  // 判定牌翻面动画：在判定者座位上方翻出判定牌（挂持久桌面层）
-  function actionJudgeFlip(seat, cardName, ok) {
-    const table = fxLayer(seat);
-    const pos = seatTopCenter(seat);
-    if (!table || !pos) return;
-    const el = document.createElement('div');
-    el.className = 'sg-fx-judge-card';
-    el.textContent = cardName || '判定';
-    el.style.left = pos.x + 'px';
-    el.style.top = (pos.y - 10) + 'px';
-    if (ok === true) el.classList.add('sg-fx-judge-ok');
-    if (ok === false) el.classList.add('sg-fx-judge-no');
-    table.appendChild(el);
-    setTimeout(() => { el.classList.add('sg-fx-out'); }, 1200);
-    setTimeout(() => { el.remove(); }, 1700);
-  }
-
-  // 桌面中央坐标（.sg-center 矩形中心）
-  function tableCenterPos() {
-    const center = document.querySelector('.sg-center');
-    const table = center?.closest('.sg-table');
-    if (!center || !table) return null;
-    const r = center.getBoundingClientRect();
-    const tableR = table.getBoundingClientRect();
-    return { x: r.left + r.width / 2 - tableR.left, y: r.top + r.height / 2 - tableR.top, table };
-  }
-
-  let centerCardSeq = 0;
-  // 打出的牌统一飞到桌面中央：迷你牌面从来源座位飞入中央堆叠，停留后淡出
-  function actionCenterCard(fromSeat, cardName, color) {
-    const c = tableCenterPos();
-    if (!c || !cardName) return;
-    const from = fromSeat != null ? seatCenter(fromSeat) : null;
-    const seq = centerCardSeq++;
-    const ox = ((seq % 5) - 2) * 26;          // 横向错位堆叠
-    const oy = ((seq % 3) - 1) * 9;
-    const rot = ((seq % 7) - 3) * 4;
-    const startX = from ? from.x : c.x;
-    const startY = from ? from.y : c.y;
-    const el = document.createElement('div');
-    el.className = 'sg-fx-center-card';
-    el.textContent = cardName;
-    el.style.borderColor = color || '#c9a76a';
-    el.style.left = startX + 'px';
-    el.style.top = startY + 'px';
-    c.table.appendChild(el);
-    requestAnimationFrame(() => {
-      el.style.transform = `translate(${c.x - startX + ox}px, ${c.y - startY + oy}px) rotate(${rot}deg)`;
-    });
-    setTimeout(() => { el.classList.add('sg-fx-out'); }, 1600);
-    setTimeout(() => { el.remove(); }, 2100);
+  let stageSeq=0;
+  function showStage(action) {
+    const src=action.sourceSeat!=null?state.players[action.sourceSeat]:null;
+    const sourceName=src?playerName(src):'牌堆';
+    const targets=(action.targetSeats||[action.targetSeat]).filter(seat=>seat!=null).map(seat=>playerName(state.players[seat]));
+    const verb=action.type==='judge'?'判定':action.type==='show'?'展示':action.response?'响应':'出牌';
+    const title=`${sourceName} · ${verb}【${action.cardName||''}】${targets.length?' → '+targets.join('、'):''}`;
+    const cards=action.cards?.length?action.cards:[{name:action.cardName,sub:action.cardSub,type:'basic',suit:'',rank:'',virtual:true}];
+    refs.stage.querySelector('.sg-stage-empty')?.remove();
+    const group=action.presentationId;
+    if(group)refs.stage.querySelectorAll('.sg-stage-card').forEach(el=>{if(el.dataset.group===group)el.remove();});
+    for(const card of cards){
+      const el=document.createElement('figure');el.className='sg-stage-card';el.dataset.event=String(++stageSeq);if(group)el.dataset.group=group;
+      el.setAttribute('aria-label',`${title} ${cardLabel(card)}`);
+      el.innerHTML=`<span class="sg-cardface ${cardFaceClass(card)}">${cardFaceInner(card)}</span><figcaption>${esc(sourceName)} · ${verb}</figcaption>`;
+      if(action.type==='judge')el.classList.add(action.ok===true?'sg-stage-ok':action.ok===false?'sg-stage-no':'sg-stage-judging');
+      refs.stage.appendChild(el);
+    }
+    while(refs.stage.children.length>4)refs.stage.firstElementChild.remove();
+    refs.centerPlay.textContent=title+(action.type==='judge'?` · ${action.reason||''}${action.pending?'（判定中）':action.ok===true?'：生效':action.ok===false?'：未生效':''}`:'');
+    refs.stage.scrollLeft=refs.stage.scrollWidth;
   }
 
   // 闪电命中：雷劈落在受击者座位 + 全桌白闪
@@ -1036,7 +1006,7 @@ export function createSanguoshaGame(root) {
     const flash = document.createElement('div');
     flash.className = 'sg-fx-flash-overlay';
     table.appendChild(flash);
-    setTimeout(() => { bolt.remove(); flash.remove(); }, 950);
+    later(() => { bolt.remove(); flash.remove(); }, 950);
   }
 
   function handleAction(action) {
@@ -1056,14 +1026,14 @@ export function createSanguoshaGame(root) {
             horsePlus: '+1马', horseMinus: '-1马' };
           const cardName = names[action.cardSub] || action.cardName || '';
           // 打出的牌统一飞到桌面中央（响应牌 闪/杀/无懈/桃 也会走到这里）
-          actionCenterCard(action.sourceSeat, cardName, color);
+          showStage(action);
           const seats = Array.isArray(action.targetSeats) && action.targetSeats.length
             ? action.targetSeats
             : (action.targetSeat != null ? [action.targetSeat] : []);
           // 多目标（南蛮/万箭/桃园/铁索）：向每个目标各发一支箭 + 一张飞牌
           seats.forEach((seat, i) => {
-            setTimeout(() => actionArrow(action.sourceSeat, seat, color), i * 70);
-            actionFlyingChip(action.sourceSeat, seat, cardName, color, i * 70);
+            later(() => actionArrow(action.sourceSeat, seat, color), i * 70);
+
           });
           if (!seats.length && action.sourceSeat != null && cardName && !action.targetSeats) {
             // 无目标（装备/桃/酒/无中生有）：自己头上冒个气泡（响应牌不重复冒）
@@ -1088,8 +1058,9 @@ export function createSanguoshaGame(root) {
           seatFx(action.targetSeat, 'sg-fx-heal-flash', 700);
           break;
         }
+        case 'show': { showStage(action); break; }
         case 'judge': {
-          actionJudgeFlip(action.sourceSeat, action.cardName, action.ok);
+          showStage(action);
           break;
         }
         case 'dodge': {
@@ -1121,25 +1092,34 @@ export function createSanguoshaGame(root) {
         default:
           break;
       }
-    } catch (e) { /* 动效失败不影响游戏 */ }
+    } catch (e) { console.warn('三国杀动作展示失败',e); }
   }
 
   function startGame() {
     if (destroyed) return;
-    if (state) state.aborted = true; // 中止旧引擎
-    state = createState({ seed: (Date.now() % 100000) + Math.floor(Math.random() * 1000) });
+    if (state) state.aborted = true;
+    if(pending){pending.resolve(null);pending=null;}
+    timeline.reset();clearAnimationTimers();
+    root.querySelectorAll('[class*="sg-fx-"]').forEach(el=>{if(el.closest('.sg-seat-slot'))return;el.remove();});
+    refs.stage.innerHTML='<span class="sg-stage-empty">出牌 · 响应 · 判定</span>';refs.centerPlay.textContent='';
+    state = options.createInitialState ? options.createInitialState() : createState({ seed: (Date.now() % 100000) + Math.floor(Math.random() * 1000) });
+    const thisGame=state;
+    const scopedIo={...io,isAborted:()=>destroyed||thisGame!==state||thisGame.aborted};
+    for(const key of ['log','onState','onAction','wait'])scopedIo[key]=(...args)=>thisGame===state&&!destroyed?io[key](...args):Promise.resolve(null);
+    scopedIo.askHuman=question=>thisGame===state&&!destroyed?io.askHuman(question,thisGame):Promise.resolve(null);
     logLines = [];
     pending = null;
     delete refs.overlay.dataset.keep;
     refs.overlay.classList.remove('sg-show');
     refs.overlay.innerHTML = '';
     scheduleRender();
-    runGame(state, io).then((result) => {
-      if (destroyed) return;
+    (options.run || runGame)(thisGame, scopedIo).then(async (result) => {
+      if (destroyed || thisGame!==state) return;
+      await timeline.flush();
       scheduleRender();
       return result;
     }).catch((err) => {
-      if (!destroyed) {
+      if (!destroyed && thisGame===state) {
         logLines.push({ text: `引擎异常：${err?.message || err}`, kind: 'warn' });
         scheduleRender();
       }
@@ -1178,8 +1158,7 @@ export function createSanguoshaGame(root) {
         pending = null;
         try { resolve(null); } catch (e) { /* ignore */ }
       }
-      for (const t of timers) clearTimeout(t);
-      timers = new Set();
+      timeline.reset();clearAnimationTimers();
       root.removeEventListener('click', onRootClick);
       root.removeEventListener('click', onClickGuanxing);
       refs.restartBtn.removeEventListener('click', onRestart);

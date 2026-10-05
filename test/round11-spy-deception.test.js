@@ -1,3 +1,4 @@
+import { GAME_OVER as AUDIT_GAME_OVER, ABORT as AUDIT_ABORT } from '../src/sanguosha/events.js';
 // F. 内奸迷惑性 + 表象身份推断
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -40,7 +41,7 @@ test('内奸击杀明置反贼：亮表象忠臣而非暴露内奸', async () =>
   rebel.hp = 1;
   rebel.hand = [];
   const ctx = createCtx(s, mkIo());
-  try { await dealDamage(ctx, spy, rebel, 2, {}); } catch (e) {}
+  try { await dealDamage(ctx, spy, rebel, 2, {}); } catch (e) { if (e !== AUDIT_GAME_OVER && e !== AUDIT_ABORT) throw e; }
   assert.equal(rebel.alive, false);
   assert.equal(spy.apparentDelayed, true, '内奸挂延后表象明置');
   assert.equal(spy.apparentPending, 'loyal', '待翻表象：忠臣（不是内奸）');
@@ -58,7 +59,7 @@ test('内奸放南蛮蹭到主公：不亮表象，倾向分仅小降', async ()
   const spy = s.players[5];
   const lord = s.players[0];
   const ctx = createCtx(s, mkIo());
-  try { await dealDamage(ctx, spy, lord, 1, { card: NANMAN }); } catch (e) {}
+  try { await dealDamage(ctx, spy, lord, 1, { card: NANMAN }); } catch (e) { if (e !== AUDIT_GAME_OVER && e !== AUDIT_ABORT) throw e; }
   assert.equal(spy.apparentIdentity, null, 'AOE 蹭伤不亮表象');
   assert.equal(s.lordDamage[5] || 0, 0, 'AOE 不计 lordDamage');
   const score = loyaltyScore(ctx, spy);
@@ -73,7 +74,7 @@ test('直接杀主公：强证据立即表象反贼，主公视为敌人', async
   const spy = s.players[5];
   const lord = s.players[0];
   const ctx = createCtx(s, mkIo());
-  try { await dealDamage(ctx, spy, lord, 1, { card: SHA }); } catch (e) {}
+  try { await dealDamage(ctx, spy, lord, 1, { card: SHA }); } catch (e) { if (e !== AUDIT_GAME_OVER && e !== AUDIT_ABORT) throw e; }
   assert.equal(spy.apparentIdentity, 'rebel', '直接杀主公 → 表象反贼');
   assert.equal(spy.identity, 'spy', '真身内奸不变');
   assert.equal(loyaltyScore(ctx, spy), -65, 'AI 按表象反贼给 -65');
@@ -120,7 +121,7 @@ test('内奸阵亡翻真身：表象忠臣作废，露出内奸', async () => {
   spy.apparentIdentity = 'loyal'; // 生前装忠臣
   const ctx = createCtx(s, mkIo());
   assert.equal(loyaltyScore(ctx, spy), 65, '生前：表象忠臣 65 分');
-  try { await deathProcess(ctx, spy, s.players[1]); } catch (e) {}
+  try { await deathProcess(ctx, spy, s.players[1]); } catch (e) { if (e !== AUDIT_GAME_OVER && e !== AUDIT_ABORT) throw e; }
   assert.equal(spy.identityRevealed, true, '阵亡翻真身');
   assert.equal(loyaltyScore(ctx, spy), 0, '死后：真身内奸，表象作废');
 });
@@ -132,7 +133,7 @@ test('表象不反复：亮过表象忠臣后再打主公，表象不立即改�
   spy.apparentIdentity = 'loyal';
   const lord = s.players[0];
   const ctx = createCtx(s, mkIo());
-  try { await dealDamage(ctx, spy, lord, 1, { card: SHA }); } catch (e) {}
+  try { await dealDamage(ctx, spy, lord, 1, { card: SHA }); } catch (e) { if (e !== AUDIT_GAME_OVER && e !== AUDIT_ABORT) throw e; }
   assert.equal(spy.apparentIdentity, 'loyal', '已亮过的表象不被覆盖');
   assert.ok((s.lordDamage[5] || 0) >= 1, '但直接伤害仍被记录');
 });
@@ -143,7 +144,7 @@ test('决斗主公：同样算直接攻击（表象反贼）', async () => {
   const rebel = s.players[1];
   const JUEDOU = { id: 'fake-jd', sub: 'juedou', name: '决斗', suit: '♦', rank: 1, type: 'trick' };
   const ctx = createCtx(s, mkIo());
-  try { await dealDamage(ctx, rebel, s.players[0], 1, { card: JUEDOU }); } catch (e) {}
+  try { await dealDamage(ctx, rebel, s.players[0], 1, { card: JUEDOU }); } catch (e) { if (e !== AUDIT_GAME_OVER && e !== AUDIT_ABORT) throw e; }
   assert.equal(rebel.apparentIdentity, 'rebel', '决斗主公 → 表象反贼');
 });
 
@@ -157,7 +158,7 @@ test('击杀表象反贼（哪怕真身是忠臣）：杀手照样亮表象忠�
   victim.hp = 1;
   victim.hand = [];
   const ctx = createCtx(s, mkIo());
-  try { await dealDamage(ctx, killer, victim, 2, {}); } catch (e) {}
+  try { await dealDamage(ctx, killer, victim, 2, {}); } catch (e) { if (e !== AUDIT_GAME_OVER && e !== AUDIT_ABORT) throw e; }
   assert.equal(victim.alive, false);
   assert.equal(killer.apparentDelayed, true, '杀手挂延后表象');
   assert.equal(killer.apparentPending, 'loyal', '杀表象反贼 → 表象忠臣');

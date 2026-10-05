@@ -240,6 +240,218 @@ export const OFFICIAL_ART = {
     "zuoci": {
       "name": "左慈",
       "path": "./src/sanguosha/artwork/generals/zuoci.png?v=5890d08becc6"
+    },
+    "caozhi": {
+      "name": "曹植",
+      "path": "./src/sanguosha/artwork/generals/caozhi.png?v=de2a396010fa"
+    },
+    "zhangchunhua": {
+      "name": "张春华",
+      "path": "./src/sanguosha/artwork/generals/zhangchunhua.png?v=1cca3cbca055"
+    },
+    "yujin": {
+      "name": "于禁",
+      "path": "./src/sanguosha/artwork/generals/yujin.png?v=a3c65c06f20f"
+    },
+    "masu": {
+      "name": "马谡",
+      "path": "./src/sanguosha/artwork/generals/masu.png?v=a0470fdf6034"
+    },
+    "xusheng": {
+      "name": "徐盛",
+      "path": "./src/sanguosha/artwork/generals/xusheng.png?v=4b1a4ed4150d"
+    },
+    "wuguotai": {
+      "name": "吴国太",
+      "path": "./src/sanguosha/artwork/generals/wuguotai.png?v=cc7ce906a49c"
+    },
+    "chengong": {
+      "name": "陈宫",
+      "path": "./src/sanguosha/artwork/generals/chengong.png?v=b1d3324d2533"
+    },
+    "gaoshun": {
+      "name": "高顺",
+      "path": "./src/sanguosha/artwork/generals/gaoshun.png?v=d80a066f1b6a"
+    },
+    "xunyou": {
+      "name": "荀攸",
+      "path": "./src/sanguosha/artwork/generals/xunyou.png?v=779fbaeead71"
+    },
+    "wangyi": {
+      "name": "王异",
+      "path": "./src/sanguosha/artwork/generals/wangyi.png?v=80b05e3f52d2"
+    },
+    "caozhang": {
+      "name": "曹彰",
+      "path": "./src/sanguosha/artwork/generals/caozhang.png?v=14bbf4f15758"
+    },
+    "zhonghui": {
+      "name": "钟会",
+      "path": "./src/sanguosha/artwork/generals/zhonghui.png?v=e832354bddc5"
+    },
+    "liaohua": {
+      "name": "廖化",
+      "path": "./src/sanguosha/artwork/generals/liaohua.png?v=a5fea48dc864"
+    },
+    "guanxingzhangbao": {
+      "name": "关兴&张苞",
+      "path": "./src/sanguosha/artwork/generals/guanxingzhangbao.png?v=bb6fe5b975b5"
+    },
+    "madai": {
+      "name": "马岱",
+      "path": "./src/sanguosha/artwork/generals/madai.png?v=202f2d22f215"
+    },
+    "bulianshi": {
+      "name": "步练师",
+      "path": "./src/sanguosha/artwork/generals/bulianshi.png?v=700c025b276f"
+    },
+    "handang": {
+      "name": "韩当",
+      "path": "./src/sanguosha/artwork/generals/handang.png?v=6d7753d00c10"
+    },
+    "chengpu": {
+      "name": "程普",
+      "path": "./src/sanguosha/artwork/generals/chengpu.png?v=d6a08061f7a6"
+    },
+    "huaxiong": {
+      "name": "华雄",
+      "path": "./src/sanguosha/artwork/generals/huaxiong.png?v=dc93397e529f"
+    },
+    "liubiao": {
+      "name": "刘表",
+      "path": "./src/sanguosha/artwork/generals/liubiao.png?v=dc446c7f4375"
+    },
+    "caochong": {
+      "name": "曹冲",
+      "path": "./src/sanguosha/artwork/generals/caochong.png?v=64a4e9c7ff95"
+    },
+    "guohuai": {
+      "name": "郭淮",
+      "path": "./src/sanguosha/artwork/generals/guohuai.png?v=5f9a185a54e5"
+    },
+    "manchong": {
+      "name": "满宠",
+      "path": "./src/sanguosha/artwork/generals/manchong.png?v=67ebe0df412d"
+    },
+    "guanping": {
+      "name": "关平",
+      "path": "./src/sanguosha/artwork/generals/guanping.png?v=1be51997d728"
+    },
+    "liufeng": {
+      "name": "刘封",
+      "path": "./src/sanguosha/artwork/generals/liufeng.png?v=28e75a32cddb"
+    },
+    "jianyong": {
+      "name": "简雍",
+      "path": "./src/sanguosha/artwork/generals/jianyong.png?v=19950438d09b"
+    },
+    "panzhangmazhong": {
+      "name": "潘璋&马忠",
+      "path": "./src/sanguosha/artwork/generals/panzhangmazhong.png?v=01bbec80c39e"
+    },
+    "yufan": {
+      "name": "虞翻",
+      "path": "./src/sanguosha/artwork/generals/yufan.png?v=c6c5cd6710b4"
+    },
+    "zhuran": {
+      "name": "朱然",
+      "path": "./src/sanguosha/artwork/generals/zhuran.png?v=62531c05dc9a"
+    },
+    "fuhuanghou": {
+      "name": "伏皇后",
+      "path": "./src/sanguosha/artwork/generals/fuhuanghou.png?v=6ab588f4bd68"
+    },
+    "liru": {
+      "name": "李儒",
+      "path": "./src/sanguosha/artwork/generals/liru.png?v=06f3aa925b8f"
+    },
+    "chenqun": {
+      "name": "陈群",
+      "path": "./src/sanguosha/artwork/generals/chenqun.png?v=a0fd3f571012"
+    },
+    "caozhen": {
+      "name": "曹真",
+      "path": "./src/sanguosha/artwork/generals/caozhen.png?v=c73949fc6875"
+    },
+    "zhongyao": {
+      "name": "钟繇",
+      "path": "./src/sanguosha/artwork/generals/zhongyao.png?v=3f8b01f8ad4c"
+    },
+    "hanhaoshihuan": {
+      "name": "韩浩&史涣",
+      "path": "./src/sanguosha/artwork/generals/hanhaoshihuan.png?v=103e15e56602"
+    },
+    "zhoucang": {
+      "name": "周仓",
+      "path": "./src/sanguosha/artwork/generals/zhoucang.png?v=8c0f22538372"
+    },
+    "zhangsong": {
+      "name": "张松",
+      "path": "./src/sanguosha/artwork/generals/zhangsong.png?v=8d03d3a8b667"
+    },
+    "wuyi": {
+      "name": "吴懿",
+      "path": "./src/sanguosha/artwork/generals/wuyi.png?v=89c9b54d4e79"
+    },
+    "guyong": {
+      "name": "顾雍",
+      "path": "./src/sanguosha/artwork/generals/guyong.png?v=e3b4825f37e0"
+    },
+    "sunluban": {
+      "name": "孙鲁班",
+      "path": "./src/sanguosha/artwork/generals/sunluban.png?v=e6ebb9e6955f"
+    },
+    "zhuhuan": {
+      "name": "朱桓",
+      "path": "./src/sanguosha/artwork/generals/zhuhuan.png?v=e86b46c59425"
+    },
+    "jushou": {
+      "name": "沮授",
+      "path": "./src/sanguosha/artwork/generals/jushou.png?v=658ebbfb8928"
+    },
+    "caifuren": {
+      "name": "蔡夫人",
+      "path": "./src/sanguosha/artwork/generals/caifuren.png?v=637d5cc3e42b"
+    },
+    "caorui": {
+      "name": "曹叡",
+      "path": "./src/sanguosha/artwork/generals/caorui.png?v=2c1627507cb3"
+    },
+    "caoxiu": {
+      "name": "曹休",
+      "path": "./src/sanguosha/artwork/generals/caoxiu.png?v=7566db865aab"
+    },
+    "xiahoushi": {
+      "name": "夏侯氏",
+      "path": "./src/sanguosha/artwork/generals/xiahoushi.png?v=8b0284c5c9ca"
+    },
+    "liuchen": {
+      "name": "刘谌",
+      "path": "./src/sanguosha/artwork/generals/liuchen.png?v=ff5c337b7a68"
+    },
+    "zhangyi": {
+      "name": "张嶷",
+      "path": "./src/sanguosha/artwork/generals/zhangyi.png?v=a617eae17fd1"
+    },
+    "sunxiu": {
+      "name": "孙休",
+      "path": "./src/sanguosha/artwork/generals/sunxiu.png?v=66b945b3b8bd"
+    },
+    "zhuzhi": {
+      "name": "朱治",
+      "path": "./src/sanguosha/artwork/generals/zhuzhi.png?v=6126362bf40a"
+    },
+    "quanchong": {
+      "name": "全琮",
+      "path": "./src/sanguosha/artwork/generals/quanchong.png?v=7d2dea31374a"
+    },
+    "gongsunshan": {
+      "name": "公孙渊",
+      "path": "./src/sanguosha/artwork/generals/gongsunshan.png?v=10bc0ac2edc5"
+    },
+    "guotufengji": {
+      "name": "郭图&逢纪",
+      "path": "./src/sanguosha/artwork/generals/guotufengji.png?v=b94d09a07fa2"
     }
   },
   "cards": {

@@ -8,15 +8,13 @@ import { OFFICIAL_ART } from '../src/sanguosha/artwork-assets.js';
 const root = new URL('../', import.meta.url);
 const sources = JSON.parse(readFileSync(new URL('src/sanguosha/artwork/official-sources.json', root)));
 
-test('已收录的官方图片与武将名一致（新扩展武将待补图，缺失走 SVG 回退）', () => {
-  for (const [id, art] of Object.entries(OFFICIAL_ART.generals)) {
-    const general = GENERALS.find((g) => g.id === id);
-    assert.ok(general, `映射中的武将 ${id} 不在将池中`);
-    assert.equal(art.name, general.name, id);
-    assert.equal(sources.generals[id]?.name, general.name, id);
+test('全部可选武将都有名称匹配的官方图片', () => {
+  assert.equal(Object.keys(OFFICIAL_ART.generals).length, GENERALS.length);
+  assert.equal(Object.keys(sources.generals).length, GENERALS.length);
+  for (const general of GENERALS) {
+    assert.equal(OFFICIAL_ART.generals[general.id]?.name, general.name, general.id);
+    assert.equal(sources.generals[general.id]?.name, general.name, general.id);
   }
-  // 收录数只增不减（当前为扩展中的部分覆盖）
-  assert.ok(Object.keys(OFFICIAL_ART.generals).length >= 60);
 });
 
 test('全部游戏牌类型和六匹坐骑都有官方图', () => {

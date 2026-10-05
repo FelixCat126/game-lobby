@@ -1,0 +1,2343 @@
+{
+  "scope": "prior unresolved 500-turn games only; extended observation, not removing the production safeguard",
+  "cases": [
+    {
+      "seed": 413410,
+      "roster": [
+        "xiaoqiao",
+        "zhuran",
+        "xushu",
+        "xiahoushi",
+        "caorui",
+        "caozhang",
+        "yuanshao",
+        "yuji"
+      ],
+      "damageEvents": 60,
+      "useEvents": 504,
+      "observations": [
+        {
+          "turn": 100,
+          "damageEvents": 31,
+          "useEvents": 155,
+          "living": [
+            {
+              "general": "xiaoqiao",
+              "hp": 1,
+              "hand": 0,
+              "fields": 0
+            },
+            {
+              "general": "xushu",
+              "hp": 3,
+              "hand": 3,
+              "fields": 0
+            },
+            {
+              "general": "caorui",
+              "hp": 3,
+              "hand": 0,
+              "fields": 0
+            },
+            {
+              "general": "caozhang",
+              "hp": 4,
+              "hand": 8,
+              "fields": 0
+            }
+          ]
+        },
+        {
+          "turn": 100,
+          "damageEvents": 31,
+          "useEvents": 156,
+          "living": [
+            {
+              "general": "xiaoqiao",
+              "hp": 1,
+              "hand": 0,
+              "fields": 0
+            },
+            {
+              "general": "xushu",
+              "hp": 3,
+              "hand": 3,
+              "fields": 0
+            },
+            {
+              "general": "caorui",
+              "hp": 3,
+              "hand": 0,
+              "fields": 0
+            },
+            {
+              "general": "caozhang",
+              "hp": 4,
+              "hand": 7,
+              "fields": 0
+            }
+          ]
+        },
+        {
+          "turn": 100,
+          "damageEvents": 31,
+          "useEvents": 156,
+          "living": [
+            {
+              "general": "xiaoqiao",
+              "hp": 1,
+              "hand": 0,
+              "fields": 0
+            },
+            {
+              "general": "xushu",
+              "hp": 3,
+              "hand": 3,
+              "fields": 0
+            },
+            {
+              "general": "caorui",
+              "hp": 3,
+              "hand": 0,
+              "fields": 0
+            },
+            {
+              "general": "caozhang",
+              "hp": 4,
+              "hand": 7,
+              "fields": 0
+            }
+          ]
+        },
+        {
+          "turn": 100,
+          "damageEvents": 31,
+          "useEvents": 157,
+          "living": [
+            {
+              "general": "xiaoqiao",
+              "hp": 1,
+              "hand": 0,
+              "fields": 0
+            },
+            {
+              "general": "xushu",
+              "hp": 3,
+              "hand": 3,
+              "fields": 0
+            },
+            {
+              "general": "caorui",
+              "hp": 3,
+              "hand": 0,
+              "fields": 0
+            },
+            {
+              "general": "caozhang",
+              "hp": 4,
+              "hand": 6,
+              "fields": 0
+            }
+          ]
+        },
+        {
+          "turn": 200,
+          "damageEvents": 40,
+          "useEvents": 233,
+          "living": [
+            {
+              "general": "xiaoqiao",
+              "hp": 3,
+              "hand": 5,
+              "fields": 0
+            },
+            {
+              "general": "xushu",
+              "hp": 2,
+              "hand": 2,
+              "fields": 0
+            },
+            {
+              "general": "caozhang",
+              "hp": 4,
+              "hand": 1,
+              "fields": 0
+            }
+          ]
+        },
+        {
+          "turn": 200,
+          "damageEvents": 40,
+          "useEvents": 233,
+          "living": [
+            {
+              "general": "xiaoqiao",
+              "hp": 3,
+              "hand": 5,
+              "fields": 0
+            },
+            {
+              "general": "xushu",
+              "hp": 2,
+              "hand": 2,
+              "fields": 0
+            },
+            {
+              "general": "caozhang",
+              "hp": 4,
+              "hand": 1,
+              "fields": 0
+            }
+          ]
+        },
+        {
+          "turn": 200,
+          "damageEvents": 40,
+          "useEvents": 234,
+          "living": [
+            {
+              "general": "xiaoqiao",
+              "hp": 3,
+              "hand": 4,
+              "fields": 0
+            },
+            {
+              "general": "xushu",
+              "hp": 2,
+              "hand": 2,
+              "fields": 0
+            },
+            {
+              "general": "caozhang",
+              "hp": 4,
+              "hand": 1,
+              "fields": 0
+            }
+          ]
+        },
+        {
+          "turn": 300,
+          "damageEvents": 47,
+          "useEvents": 311,
+          "living": [
+            {
+              "general": "xiaoqiao",
+              "hp": 4,
+              "hand": 6,
+              "fields": 0
+            },
+            {
+              "general": "xushu",
+              "hp": 3,
+              "hand": 3,
+              "fields": 0
+            }
+          ]
+        },
+        {
+          "turn": 300,
+          "damageEvents": 47,
+          "useEvents": 312,
+          "living": [
+            {
+              "general": "xiaoqiao",
+              "hp": 4,
+              "hand": 5,
+              "fields": 0
+            },
+            {
+              "general": "xushu",
+              "hp": 3,
+              "hand": 3,
+              "fields": 0
+            }
+          ]
+        },
+        {
+          "turn": 400,
+          "damageEvents": 49,
+          "useEvents": 361,
+          "living": [
+            {
+              "general": "xiaoqiao",
+              "hp": 4,
+              "hand": 6,
+              "fields": 0
+            },
+            {
+              "general": "xushu",
+              "hp": 3,
+              "hand": 3,
+              "fields": 0
+            }
+          ]
+        },
+        {
+          "turn": 400,
+          "damageEvents": 49,
+          "useEvents": 362,
+          "living": [
+            {
+              "general": "xiaoqiao",
+              "hp": 4,
+              "hand": 5,
+              "fields": 0
+            },
+            {
+              "general": "xushu",
+              "hp": 3,
+              "hand": 3,
+              "fields": 0
+            }
+          ]
+        },
+        {
+          "turn": 500,
+          "damageEvents": 54,
+          "useEvents": 428,
+          "living": [
+            {
+              "general": "xiaoqiao",
+              "hp": 4,
+              "hand": 6,
+              "fields": 0
+            },
+            {
+              "general": "xushu",
+              "hp": 3,
+              "hand": 3,
+              "fields": 0
+            }
+          ]
+        },
+        {
+          "turn": 600,
+          "damageEvents": 54,
+          "useEvents": 477,
+          "living": [
+            {
+              "general": "xiaoqiao",
+              "hp": 4,
+              "hand": 6,
+              "fields": 0
+            },
+            {
+              "general": "xushu",
+              "hp": 3,
+              "hand": 3,
+              "fields": 0
+            }
+          ]
+        },
+        {
+          "turn": 600,
+          "damageEvents": 54,
+          "useEvents": 478,
+          "living": [
+            {
+              "general": "xiaoqiao",
+              "hp": 4,
+              "hand": 5,
+              "fields": 0
+            },
+            {
+              "general": "xushu",
+              "hp": 3,
+              "hand": 3,
+              "fields": 0
+            }
+          ]
+        }
+      ],
+      "errors": [],
+      "turns": 642,
+      "winner": "lord",
+      "status": "finishedDuringExtendedObservation"
+    },
+    {
+      "seed": 413481,
+      "roster": [
+        "taishici",
+        "wuyi",
+        "huatuo",
+        "sunjian",
+        "lvmeng",
+        "luxun",
+        "liaohua",
+        "menghuo"
+      ],
+      "damageEvents": 47,
+      "useEvents": 22258,
+      "observations": [
+        {
+          "turn": 100,
+          "damageEvents": 24,
+          "useEvents": 125,
+          "living": [
+            {
+              "general": "taishici",
+              "hp": 3,
+              "hand": 3,
+              "fields": 0
+            },
+            {
+              "general": "sunjian",
+              "hp": 3,
+              "hand": 3,
+              "fields": 0
+            },
+            {
+              "general": "lvmeng",
+              "hp": 3,
+              "hand": 30,
+              "fields": 0
+            },
+            {
+              "general": "menghuo",
+              "hp": 4,
+              "hand": 6,
+              "fields": 0
+            }
+          ]
+        },
+        {
+          "turn": 100,
+          "damageEvents": 24,
+          "useEvents": 126,
+          "living": [
+            {
+              "general": "taishici",
+              "hp": 3,
+              "hand": 3,
+              "fields": 0
+            },
+            {
+              "general": "sunjian",
+              "hp": 3,
+              "hand": 3,
+              "fields": 0
+            },
+            {
+              "general": "lvmeng",
+              "hp": 3,
+              "hand": 30,
+              "fields": 0
+            },
+            {
+              "general": "menghuo",
+              "hp": 4,
+              "hand": 5,
+              "fields": 0
+            }
+          ]
+        },
+        {
+          "turn": 100,
+          "damageEvents": 24,
+          "useEvents": 126,
+          "living": [
+            {
+              "general": "taishici",
+              "hp": 3,
+              "hand": 3,
+              "fields": 0
+            },
+            {
+              "general": "sunjian",
+              "hp": 3,
+              "hand": 3,
+              "fields": 0
+            },
+            {
+              "general": "lvmeng",
+              "hp": 3,
+              "hand": 30,
+              "fields": 0
+            },
+            {
+              "general": "menghuo",
+              "hp": 4,
+              "hand": 5,
+              "fields": 0
+            }
+          ]
+        },
+        {
+          "turn": 200,
+          "damageEvents": 40,
+          "useEvents": 249,
+          "living": [
+            {
+              "general": "taishici",
+              "hp": 4,
+              "hand": 2,
+              "fields": 0
+            },
+            {
+              "general": "sunjian",
+              "hp": 4,
+              "hand": 1,
+              "fields": 0
+            },
+            {
+              "general": "lvmeng",
+              "hp": 3,
+              "hand": 64,
+              "fields": 0
+            },
+            {
+              "general": "menghuo",
+              "hp": 3,
+              "hand": 4,
+              "fields": 0
+            }
+          ]
+        },
+        {
+          "turn": 300,
+          "damageEvents": 47,
+          "useEvents": 1005,
+          "living": [
+            {
+              "general": "taishici",
+              "hp": 5,
+              "hand": 2,
+              "fields": 0
+            },
+            {
+              "general": "sunjian",
+              "hp": 4,
+              "hand": 2,
+              "fields": 0
+            },
+            {
+              "general": "lvmeng",
+              "hp": 1,
+              "hand": 104,
+              "fields": 0
+            },
+            {
+              "general": "menghuo",
+              "hp": 4,
+              "hand": 5,
+              "fields": 0
+            }
+          ]
+        },
+        {
+          "turn": 300,
+          "damageEvents": 47,
+          "useEvents": 1006,
+          "living": [
+            {
+              "general": "taishici",
+              "hp": 5,
+              "hand": 2,
+              "fields": 0
+            },
+            {
+              "general": "sunjian",
+              "hp": 4,
+              "hand": 2,
+              "fields": 0
+            },
+            {
+              "general": "lvmeng",
+              "hp": 1,
+              "hand": 104,
+              "fields": 0
+            },
+            {
+              "general": "menghuo",
+              "hp": 4,
+              "hand": 4,
+              "fields": 0
+            }
+          ]
+        },
+        {
+          "turn": 400,
+          "damageEvents": 47,
+          "useEvents": 2255,
+          "living": [
+            {
+              "general": "taishici",
+              "hp": 5,
+              "hand": 2,
+              "fields": 0
+            },
+            {
+              "general": "sunjian",
+              "hp": 4,
+              "hand": 2,
+              "fields": 0
+            },
+            {
+              "general": "lvmeng",
+              "hp": 1,
+              "hand": 104,
+              "fields": 0
+            },
+            {
+              "general": "menghuo",
+              "hp": 4,
+              "hand": 5,
+              "fields": 0
+            }
+          ]
+        },
+        {
+          "turn": 400,
+          "damageEvents": 47,
+          "useEvents": 2256,
+          "living": [
+            {
+              "general": "taishici",
+              "hp": 5,
+              "hand": 2,
+              "fields": 0
+            },
+            {
+              "general": "sunjian",
+              "hp": 4,
+              "hand": 2,
+              "fields": 0
+            },
+            {
+              "general": "lvmeng",
+              "hp": 1,
+              "hand": 104,
+              "fields": 0
+            },
+            {
+              "general": "menghuo",
+              "hp": 4,
+              "hand": 4,
+              "fields": 0
+            }
+          ]
+        },
+        {
+          "turn": 500,
+          "damageEvents": 47,
+          "useEvents": 3505,
+          "living": [
+            {
+              "general": "taishici",
+              "hp": 5,
+              "hand": 2,
+              "fields": 0
+            },
+            {
+              "general": "sunjian",
+              "hp": 4,
+              "hand": 2,
+              "fields": 0
+            },
+            {
+              "general": "lvmeng",
+              "hp": 1,
+              "hand": 104,
+              "fields": 0
+            },
+            {
+              "general": "menghuo",
+              "hp": 4,
+              "hand": 5,
+              "fields": 0
+            }
+          ]
+        },
+        {
+          "turn": 500,
+          "damageEvents": 47,
+          "useEvents": 3506,
+          "living": [
+            {
+              "general": "taishici",
+              "hp": 5,
+              "hand": 2,
+              "fields": 0
+            },
+            {
+              "general": "sunjian",
+              "hp": 4,
+              "hand": 2,
+              "fields": 0
+            },
+            {
+              "general": "lvmeng",
+              "hp": 1,
+              "hand": 104,
+              "fields": 0
+            },
+            {
+              "general": "menghuo",
+              "hp": 4,
+              "hand": 4,
+              "fields": 0
+            }
+          ]
+        },
+        {
+          "turn": 600,
+          "damageEvents": 47,
+          "useEvents": 4755,
+          "living": [
+            {
+              "general": "taishici",
+              "hp": 5,
+              "hand": 2,
+              "fields": 0
+            },
+            {
+              "general": "sunjian",
+              "hp": 4,
+              "hand": 2,
+              "fields": 0
+            },
+            {
+              "general": "lvmeng",
+              "hp": 1,
+              "hand": 104,
+              "fields": 0
+            },
+            {
+              "general": "menghuo",
+              "hp": 4,
+              "hand": 5,
+              "fields": 0
+            }
+          ]
+        },
+        {
+          "turn": 600,
+          "damageEvents": 47,
+          "useEvents": 4756,
+          "living": [
+            {
+              "general": "taishici",
+              "hp": 5,
+              "hand": 2,
+              "fields": 0
+            },
+            {
+              "general": "sunjian",
+              "hp": 4,
+              "hand": 2,
+              "fields": 0
+            },
+            {
+              "general": "lvmeng",
+              "hp": 1,
+              "hand": 104,
+              "fields": 0
+            },
+            {
+              "general": "menghuo",
+              "hp": 4,
+              "hand": 4,
+              "fields": 0
+            }
+          ]
+        },
+        {
+          "turn": 700,
+          "damageEvents": 47,
+          "useEvents": 6005,
+          "living": [
+            {
+              "general": "taishici",
+              "hp": 5,
+              "hand": 2,
+              "fields": 0
+            },
+            {
+              "general": "sunjian",
+              "hp": 4,
+              "hand": 2,
+              "fields": 0
+            },
+            {
+              "general": "lvmeng",
+              "hp": 1,
+              "hand": 104,
+              "fields": 0
+            },
+            {
+              "general": "menghuo",
+              "hp": 4,
+              "hand": 5,
+              "fields": 0
+            }
+          ]
+        },
+        {
+          "turn": 700,
+          "damageEvents": 47,
+          "useEvents": 6006,
+          "living": [
+            {
+              "general": "taishici",
+              "hp": 5,
+              "hand": 2,
+              "fields": 0
+            },
+            {
+              "general": "sunjian",
+              "hp": 4,
+              "hand": 2,
+              "fields": 0
+            },
+            {
+              "general": "lvmeng",
+              "hp": 1,
+              "hand": 104,
+              "fields": 0
+            },
+            {
+              "general": "menghuo",
+              "hp": 4,
+              "hand": 4,
+              "fields": 0
+            }
+          ]
+        },
+        {
+          "turn": 800,
+          "damageEvents": 47,
+          "useEvents": 7255,
+          "living": [
+            {
+              "general": "taishici",
+              "hp": 5,
+              "hand": 2,
+              "fields": 0
+            },
+            {
+              "general": "sunjian",
+              "hp": 4,
+              "hand": 2,
+              "fields": 0
+            },
+            {
+              "general": "lvmeng",
+              "hp": 1,
+              "hand": 104,
+              "fields": 0
+            },
+            {
+              "general": "menghuo",
+              "hp": 4,
+              "hand": 5,
+              "fields": 0
+            }
+          ]
+        },
+        {
+          "turn": 800,
+          "damageEvents": 47,
+          "useEvents": 7256,
+          "living": [
+            {
+              "general": "taishici",
+              "hp": 5,
+              "hand": 2,
+              "fields": 0
+            },
+            {
+              "general": "sunjian",
+              "hp": 4,
+              "hand": 2,
+              "fields": 0
+            },
+            {
+              "general": "lvmeng",
+              "hp": 1,
+              "hand": 104,
+              "fields": 0
+            },
+            {
+              "general": "menghuo",
+              "hp": 4,
+              "hand": 4,
+              "fields": 0
+            }
+          ]
+        },
+        {
+          "turn": 900,
+          "damageEvents": 47,
+          "useEvents": 8505,
+          "living": [
+            {
+              "general": "taishici",
+              "hp": 5,
+              "hand": 2,
+              "fields": 0
+            },
+            {
+              "general": "sunjian",
+              "hp": 4,
+              "hand": 2,
+              "fields": 0
+            },
+            {
+              "general": "lvmeng",
+              "hp": 1,
+              "hand": 104,
+              "fields": 0
+            },
+            {
+              "general": "menghuo",
+              "hp": 4,
+              "hand": 5,
+              "fields": 0
+            }
+          ]
+        },
+        {
+          "turn": 900,
+          "damageEvents": 47,
+          "useEvents": 8506,
+          "living": [
+            {
+              "general": "taishici",
+              "hp": 5,
+              "hand": 2,
+              "fields": 0
+            },
+            {
+              "general": "sunjian",
+              "hp": 4,
+              "hand": 2,
+              "fields": 0
+            },
+            {
+              "general": "lvmeng",
+              "hp": 1,
+              "hand": 104,
+              "fields": 0
+            },
+            {
+              "general": "menghuo",
+              "hp": 4,
+              "hand": 4,
+              "fields": 0
+            }
+          ]
+        },
+        {
+          "turn": 1000,
+          "damageEvents": 47,
+          "useEvents": 9755,
+          "living": [
+            {
+              "general": "taishici",
+              "hp": 5,
+              "hand": 2,
+              "fields": 0
+            },
+            {
+              "general": "sunjian",
+              "hp": 4,
+              "hand": 2,
+              "fields": 0
+            },
+            {
+              "general": "lvmeng",
+              "hp": 1,
+              "hand": 104,
+              "fields": 0
+            },
+            {
+              "general": "menghuo",
+              "hp": 4,
+              "hand": 5,
+              "fields": 0
+            }
+          ]
+        },
+        {
+          "turn": 1000,
+          "damageEvents": 47,
+          "useEvents": 9756,
+          "living": [
+            {
+              "general": "taishici",
+              "hp": 5,
+              "hand": 2,
+              "fields": 0
+            },
+            {
+              "general": "sunjian",
+              "hp": 4,
+              "hand": 2,
+              "fields": 0
+            },
+            {
+              "general": "lvmeng",
+              "hp": 1,
+              "hand": 104,
+              "fields": 0
+            },
+            {
+              "general": "menghuo",
+              "hp": 4,
+              "hand": 4,
+              "fields": 0
+            }
+          ]
+        },
+        {
+          "turn": 1100,
+          "damageEvents": 47,
+          "useEvents": 11005,
+          "living": [
+            {
+              "general": "taishici",
+              "hp": 5,
+              "hand": 2,
+              "fields": 0
+            },
+            {
+              "general": "sunjian",
+              "hp": 4,
+              "hand": 2,
+              "fields": 0
+            },
+            {
+              "general": "lvmeng",
+              "hp": 1,
+              "hand": 104,
+              "fields": 0
+            },
+            {
+              "general": "menghuo",
+              "hp": 4,
+              "hand": 5,
+              "fields": 0
+            }
+          ]
+        },
+        {
+          "turn": 1100,
+          "damageEvents": 47,
+          "useEvents": 11006,
+          "living": [
+            {
+              "general": "taishici",
+              "hp": 5,
+              "hand": 2,
+              "fields": 0
+            },
+            {
+              "general": "sunjian",
+              "hp": 4,
+              "hand": 2,
+              "fields": 0
+            },
+            {
+              "general": "lvmeng",
+              "hp": 1,
+              "hand": 104,
+              "fields": 0
+            },
+            {
+              "general": "menghuo",
+              "hp": 4,
+              "hand": 4,
+              "fields": 0
+            }
+          ]
+        },
+        {
+          "turn": 1200,
+          "damageEvents": 47,
+          "useEvents": 12255,
+          "living": [
+            {
+              "general": "taishici",
+              "hp": 5,
+              "hand": 2,
+              "fields": 0
+            },
+            {
+              "general": "sunjian",
+              "hp": 4,
+              "hand": 2,
+              "fields": 0
+            },
+            {
+              "general": "lvmeng",
+              "hp": 1,
+              "hand": 104,
+              "fields": 0
+            },
+            {
+              "general": "menghuo",
+              "hp": 4,
+              "hand": 5,
+              "fields": 0
+            }
+          ]
+        },
+        {
+          "turn": 1200,
+          "damageEvents": 47,
+          "useEvents": 12256,
+          "living": [
+            {
+              "general": "taishici",
+              "hp": 5,
+              "hand": 2,
+              "fields": 0
+            },
+            {
+              "general": "sunjian",
+              "hp": 4,
+              "hand": 2,
+              "fields": 0
+            },
+            {
+              "general": "lvmeng",
+              "hp": 1,
+              "hand": 104,
+              "fields": 0
+            },
+            {
+              "general": "menghuo",
+              "hp": 4,
+              "hand": 4,
+              "fields": 0
+            }
+          ]
+        },
+        {
+          "turn": 1300,
+          "damageEvents": 47,
+          "useEvents": 13505,
+          "living": [
+            {
+              "general": "taishici",
+              "hp": 5,
+              "hand": 2,
+              "fields": 0
+            },
+            {
+              "general": "sunjian",
+              "hp": 4,
+              "hand": 2,
+              "fields": 0
+            },
+            {
+              "general": "lvmeng",
+              "hp": 1,
+              "hand": 104,
+              "fields": 0
+            },
+            {
+              "general": "menghuo",
+              "hp": 4,
+              "hand": 5,
+              "fields": 0
+            }
+          ]
+        },
+        {
+          "turn": 1300,
+          "damageEvents": 47,
+          "useEvents": 13506,
+          "living": [
+            {
+              "general": "taishici",
+              "hp": 5,
+              "hand": 2,
+              "fields": 0
+            },
+            {
+              "general": "sunjian",
+              "hp": 4,
+              "hand": 2,
+              "fields": 0
+            },
+            {
+              "general": "lvmeng",
+              "hp": 1,
+              "hand": 104,
+              "fields": 0
+            },
+            {
+              "general": "menghuo",
+              "hp": 4,
+              "hand": 4,
+              "fields": 0
+            }
+          ]
+        },
+        {
+          "turn": 1400,
+          "damageEvents": 47,
+          "useEvents": 14755,
+          "living": [
+            {
+              "general": "taishici",
+              "hp": 5,
+              "hand": 2,
+              "fields": 0
+            },
+            {
+              "general": "sunjian",
+              "hp": 4,
+              "hand": 2,
+              "fields": 0
+            },
+            {
+              "general": "lvmeng",
+              "hp": 1,
+              "hand": 104,
+              "fields": 0
+            },
+            {
+              "general": "menghuo",
+              "hp": 4,
+              "hand": 5,
+              "fields": 0
+            }
+          ]
+        },
+        {
+          "turn": 1400,
+          "damageEvents": 47,
+          "useEvents": 14756,
+          "living": [
+            {
+              "general": "taishici",
+              "hp": 5,
+              "hand": 2,
+              "fields": 0
+            },
+            {
+              "general": "sunjian",
+              "hp": 4,
+              "hand": 2,
+              "fields": 0
+            },
+            {
+              "general": "lvmeng",
+              "hp": 1,
+              "hand": 104,
+              "fields": 0
+            },
+            {
+              "general": "menghuo",
+              "hp": 4,
+              "hand": 4,
+              "fields": 0
+            }
+          ]
+        },
+        {
+          "turn": 1500,
+          "damageEvents": 47,
+          "useEvents": 16005,
+          "living": [
+            {
+              "general": "taishici",
+              "hp": 5,
+              "hand": 2,
+              "fields": 0
+            },
+            {
+              "general": "sunjian",
+              "hp": 4,
+              "hand": 2,
+              "fields": 0
+            },
+            {
+              "general": "lvmeng",
+              "hp": 1,
+              "hand": 104,
+              "fields": 0
+            },
+            {
+              "general": "menghuo",
+              "hp": 4,
+              "hand": 5,
+              "fields": 0
+            }
+          ]
+        },
+        {
+          "turn": 1500,
+          "damageEvents": 47,
+          "useEvents": 16006,
+          "living": [
+            {
+              "general": "taishici",
+              "hp": 5,
+              "hand": 2,
+              "fields": 0
+            },
+            {
+              "general": "sunjian",
+              "hp": 4,
+              "hand": 2,
+              "fields": 0
+            },
+            {
+              "general": "lvmeng",
+              "hp": 1,
+              "hand": 104,
+              "fields": 0
+            },
+            {
+              "general": "menghuo",
+              "hp": 4,
+              "hand": 4,
+              "fields": 0
+            }
+          ]
+        },
+        {
+          "turn": 1600,
+          "damageEvents": 47,
+          "useEvents": 17255,
+          "living": [
+            {
+              "general": "taishici",
+              "hp": 5,
+              "hand": 2,
+              "fields": 0
+            },
+            {
+              "general": "sunjian",
+              "hp": 4,
+              "hand": 2,
+              "fields": 0
+            },
+            {
+              "general": "lvmeng",
+              "hp": 1,
+              "hand": 104,
+              "fields": 0
+            },
+            {
+              "general": "menghuo",
+              "hp": 4,
+              "hand": 5,
+              "fields": 0
+            }
+          ]
+        },
+        {
+          "turn": 1600,
+          "damageEvents": 47,
+          "useEvents": 17256,
+          "living": [
+            {
+              "general": "taishici",
+              "hp": 5,
+              "hand": 2,
+              "fields": 0
+            },
+            {
+              "general": "sunjian",
+              "hp": 4,
+              "hand": 2,
+              "fields": 0
+            },
+            {
+              "general": "lvmeng",
+              "hp": 1,
+              "hand": 104,
+              "fields": 0
+            },
+            {
+              "general": "menghuo",
+              "hp": 4,
+              "hand": 4,
+              "fields": 0
+            }
+          ]
+        },
+        {
+          "turn": 1700,
+          "damageEvents": 47,
+          "useEvents": 18505,
+          "living": [
+            {
+              "general": "taishici",
+              "hp": 5,
+              "hand": 2,
+              "fields": 0
+            },
+            {
+              "general": "sunjian",
+              "hp": 4,
+              "hand": 2,
+              "fields": 0
+            },
+            {
+              "general": "lvmeng",
+              "hp": 1,
+              "hand": 104,
+              "fields": 0
+            },
+            {
+              "general": "menghuo",
+              "hp": 4,
+              "hand": 5,
+              "fields": 0
+            }
+          ]
+        },
+        {
+          "turn": 1700,
+          "damageEvents": 47,
+          "useEvents": 18506,
+          "living": [
+            {
+              "general": "taishici",
+              "hp": 5,
+              "hand": 2,
+              "fields": 0
+            },
+            {
+              "general": "sunjian",
+              "hp": 4,
+              "hand": 2,
+              "fields": 0
+            },
+            {
+              "general": "lvmeng",
+              "hp": 1,
+              "hand": 104,
+              "fields": 0
+            },
+            {
+              "general": "menghuo",
+              "hp": 4,
+              "hand": 4,
+              "fields": 0
+            }
+          ]
+        },
+        {
+          "turn": 1800,
+          "damageEvents": 47,
+          "useEvents": 19755,
+          "living": [
+            {
+              "general": "taishici",
+              "hp": 5,
+              "hand": 2,
+              "fields": 0
+            },
+            {
+              "general": "sunjian",
+              "hp": 4,
+              "hand": 2,
+              "fields": 0
+            },
+            {
+              "general": "lvmeng",
+              "hp": 1,
+              "hand": 104,
+              "fields": 0
+            },
+            {
+              "general": "menghuo",
+              "hp": 4,
+              "hand": 5,
+              "fields": 0
+            }
+          ]
+        },
+        {
+          "turn": 1800,
+          "damageEvents": 47,
+          "useEvents": 19756,
+          "living": [
+            {
+              "general": "taishici",
+              "hp": 5,
+              "hand": 2,
+              "fields": 0
+            },
+            {
+              "general": "sunjian",
+              "hp": 4,
+              "hand": 2,
+              "fields": 0
+            },
+            {
+              "general": "lvmeng",
+              "hp": 1,
+              "hand": 104,
+              "fields": 0
+            },
+            {
+              "general": "menghuo",
+              "hp": 4,
+              "hand": 4,
+              "fields": 0
+            }
+          ]
+        },
+        {
+          "turn": 1900,
+          "damageEvents": 47,
+          "useEvents": 21005,
+          "living": [
+            {
+              "general": "taishici",
+              "hp": 5,
+              "hand": 2,
+              "fields": 0
+            },
+            {
+              "general": "sunjian",
+              "hp": 4,
+              "hand": 2,
+              "fields": 0
+            },
+            {
+              "general": "lvmeng",
+              "hp": 1,
+              "hand": 104,
+              "fields": 0
+            },
+            {
+              "general": "menghuo",
+              "hp": 4,
+              "hand": 5,
+              "fields": 0
+            }
+          ]
+        },
+        {
+          "turn": 1900,
+          "damageEvents": 47,
+          "useEvents": 21006,
+          "living": [
+            {
+              "general": "taishici",
+              "hp": 5,
+              "hand": 2,
+              "fields": 0
+            },
+            {
+              "general": "sunjian",
+              "hp": 4,
+              "hand": 2,
+              "fields": 0
+            },
+            {
+              "general": "lvmeng",
+              "hp": 1,
+              "hand": 104,
+              "fields": 0
+            },
+            {
+              "general": "menghuo",
+              "hp": 4,
+              "hand": 4,
+              "fields": 0
+            }
+          ]
+        },
+        {
+          "turn": 2000,
+          "damageEvents": 47,
+          "useEvents": 22255,
+          "living": [
+            {
+              "general": "taishici",
+              "hp": 5,
+              "hand": 2,
+              "fields": 0
+            },
+            {
+              "general": "sunjian",
+              "hp": 4,
+              "hand": 2,
+              "fields": 0
+            },
+            {
+              "general": "lvmeng",
+              "hp": 1,
+              "hand": 104,
+              "fields": 0
+            },
+            {
+              "general": "menghuo",
+              "hp": 4,
+              "hand": 5,
+              "fields": 0
+            }
+          ]
+        },
+        {
+          "turn": 2000,
+          "damageEvents": 47,
+          "useEvents": 22256,
+          "living": [
+            {
+              "general": "taishici",
+              "hp": 5,
+              "hand": 2,
+              "fields": 0
+            },
+            {
+              "general": "sunjian",
+              "hp": 4,
+              "hand": 2,
+              "fields": 0
+            },
+            {
+              "general": "lvmeng",
+              "hp": 1,
+              "hand": 104,
+              "fields": 0
+            },
+            {
+              "general": "menghuo",
+              "hp": 4,
+              "hand": 4,
+              "fields": 0
+            }
+          ]
+        }
+      ],
+      "errors": [],
+      "turns": 2001,
+      "winner": "timeout",
+      "status": "stillUnresolvedAt2000"
+    },
+    {
+      "seed": 416084,
+      "roster": [
+        "xushu",
+        "xuchu",
+        "yufan",
+        "jushou",
+        "liru",
+        "zhuhuan",
+        "quanchong",
+        "jianyong"
+      ],
+      "damageEvents": 123,
+      "useEvents": 1323,
+      "observations": [
+        {
+          "turn": 100,
+          "damageEvents": 23,
+          "useEvents": 110,
+          "living": [
+            {
+              "general": "xushu",
+              "hp": 3,
+              "hand": 4,
+              "fields": 0
+            },
+            {
+              "general": "yufan",
+              "hp": 3,
+              "hand": 3,
+              "fields": 0
+            },
+            {
+              "general": "jushou",
+              "hp": 2,
+              "hand": 4,
+              "fields": 0
+            }
+          ]
+        },
+        {
+          "turn": 100,
+          "damageEvents": 23,
+          "useEvents": 111,
+          "living": [
+            {
+              "general": "xushu",
+              "hp": 3,
+              "hand": 4,
+              "fields": 0
+            },
+            {
+              "general": "yufan",
+              "hp": 3,
+              "hand": 3,
+              "fields": 0
+            },
+            {
+              "general": "jushou",
+              "hp": 3,
+              "hand": 3,
+              "fields": 0
+            }
+          ]
+        },
+        {
+          "turn": 100,
+          "damageEvents": 23,
+          "useEvents": 112,
+          "living": [
+            {
+              "general": "xushu",
+              "hp": 3,
+              "hand": 4,
+              "fields": 0
+            },
+            {
+              "general": "yufan",
+              "hp": 3,
+              "hand": 3,
+              "fields": 0
+            },
+            {
+              "general": "jushou",
+              "hp": 3,
+              "hand": 2,
+              "fields": 0
+            }
+          ]
+        },
+        {
+          "turn": 200,
+          "damageEvents": 26,
+          "useEvents": 180,
+          "living": [
+            {
+              "general": "xushu",
+              "hp": 4,
+              "hand": 4,
+              "fields": 0
+            },
+            {
+              "general": "yufan",
+              "hp": 3,
+              "hand": 5,
+              "fields": 0
+            }
+          ]
+        },
+        {
+          "turn": 200,
+          "damageEvents": 26,
+          "useEvents": 180,
+          "living": [
+            {
+              "general": "xushu",
+              "hp": 4,
+              "hand": 4,
+              "fields": 0
+            },
+            {
+              "general": "yufan",
+              "hp": 3,
+              "hand": 5,
+              "fields": 0
+            }
+          ]
+        },
+        {
+          "turn": 300,
+          "damageEvents": 42,
+          "useEvents": 270,
+          "living": [
+            {
+              "general": "xushu",
+              "hp": 4,
+              "hand": 4,
+              "fields": 0
+            },
+            {
+              "general": "yufan",
+              "hp": 3,
+              "hand": 5,
+              "fields": 0
+            }
+          ]
+        },
+        {
+          "turn": 400,
+          "damageEvents": 53,
+          "useEvents": 334,
+          "living": [
+            {
+              "general": "xushu",
+              "hp": 4,
+              "hand": 4,
+              "fields": 0
+            },
+            {
+              "general": "yufan",
+              "hp": 3,
+              "hand": 5,
+              "fields": 0
+            }
+          ]
+        },
+        {
+          "turn": 400,
+          "damageEvents": 53,
+          "useEvents": 335,
+          "living": [
+            {
+              "general": "xushu",
+              "hp": 4,
+              "hand": 4,
+              "fields": 0
+            },
+            {
+              "general": "yufan",
+              "hp": 3,
+              "hand": 4,
+              "fields": 0
+            }
+          ]
+        },
+        {
+          "turn": 400,
+          "damageEvents": 53,
+          "useEvents": 337,
+          "living": [
+            {
+              "general": "xushu",
+              "hp": 4,
+              "hand": 3,
+              "fields": 0
+            },
+            {
+              "general": "yufan",
+              "hp": 3,
+              "hand": 3,
+              "fields": 0
+            }
+          ]
+        },
+        {
+          "turn": 500,
+          "damageEvents": 56,
+          "useEvents": 403,
+          "living": [
+            {
+              "general": "xushu",
+              "hp": 4,
+              "hand": 4,
+              "fields": 0
+            },
+            {
+              "general": "yufan",
+              "hp": 3,
+              "hand": 5,
+              "fields": 0
+            }
+          ]
+        },
+        {
+          "turn": 500,
+          "damageEvents": 56,
+          "useEvents": 404,
+          "living": [
+            {
+              "general": "xushu",
+              "hp": 4,
+              "hand": 4,
+              "fields": 0
+            },
+            {
+              "general": "yufan",
+              "hp": 3,
+              "hand": 4,
+              "fields": 0
+            }
+          ]
+        },
+        {
+          "turn": 600,
+          "damageEvents": 61,
+          "useEvents": 475,
+          "living": [
+            {
+              "general": "xushu",
+              "hp": 4,
+              "hand": 4,
+              "fields": 0
+            },
+            {
+              "general": "yufan",
+              "hp": 3,
+              "hand": 5,
+              "fields": 0
+            }
+          ]
+        },
+        {
+          "turn": 700,
+          "damageEvents": 69,
+          "useEvents": 540,
+          "living": [
+            {
+              "general": "xushu",
+              "hp": 3,
+              "hand": 3,
+              "fields": 0
+            },
+            {
+              "general": "yufan",
+              "hp": 3,
+              "hand": 5,
+              "fields": 0
+            }
+          ]
+        },
+        {
+          "turn": 700,
+          "damageEvents": 69,
+          "useEvents": 541,
+          "living": [
+            {
+              "general": "xushu",
+              "hp": 3,
+              "hand": 3,
+              "fields": 0
+            },
+            {
+              "general": "yufan",
+              "hp": 3,
+              "hand": 4,
+              "fields": 0
+            }
+          ]
+        },
+        {
+          "turn": 800,
+          "damageEvents": 71,
+          "useEvents": 592,
+          "living": [
+            {
+              "general": "xushu",
+              "hp": 4,
+              "hand": 4,
+              "fields": 0
+            },
+            {
+              "general": "yufan",
+              "hp": 3,
+              "hand": 5,
+              "fields": 0
+            }
+          ]
+        },
+        {
+          "turn": 800,
+          "damageEvents": 71,
+          "useEvents": 593,
+          "living": [
+            {
+              "general": "xushu",
+              "hp": 4,
+              "hand": 4,
+              "fields": 0
+            },
+            {
+              "general": "yufan",
+              "hp": 3,
+              "hand": 4,
+              "fields": 0
+            }
+          ]
+        },
+        {
+          "turn": 900,
+          "damageEvents": 77,
+          "useEvents": 651,
+          "living": [
+            {
+              "general": "xushu",
+              "hp": 3,
+              "hand": 3,
+              "fields": 0
+            },
+            {
+              "general": "yufan",
+              "hp": 3,
+              "hand": 5,
+              "fields": 0
+            }
+          ]
+        },
+        {
+          "turn": 1000,
+          "damageEvents": 86,
+          "useEvents": 714,
+          "living": [
+            {
+              "general": "xushu",
+              "hp": 4,
+              "hand": 4,
+              "fields": 0
+            },
+            {
+              "general": "yufan",
+              "hp": 3,
+              "hand": 5,
+              "fields": 0
+            }
+          ]
+        },
+        {
+          "turn": 1000,
+          "damageEvents": 86,
+          "useEvents": 716,
+          "living": [
+            {
+              "general": "xushu",
+              "hp": 4,
+              "hand": 3,
+              "fields": 0
+            },
+            {
+              "general": "yufan",
+              "hp": 3,
+              "hand": 4,
+              "fields": 0
+            }
+          ]
+        },
+        {
+          "turn": 1100,
+          "damageEvents": 89,
+          "useEvents": 769,
+          "living": [
+            {
+              "general": "xushu",
+              "hp": 4,
+              "hand": 4,
+              "fields": 0
+            },
+            {
+              "general": "yufan",
+              "hp": 3,
+              "hand": 5,
+              "fields": 0
+            }
+          ]
+        },
+        {
+          "turn": 1100,
+          "damageEvents": 89,
+          "useEvents": 770,
+          "living": [
+            {
+              "general": "xushu",
+              "hp": 4,
+              "hand": 4,
+              "fields": 0
+            },
+            {
+              "general": "yufan",
+              "hp": 3,
+              "hand": 4,
+              "fields": 0
+            }
+          ]
+        },
+        {
+          "turn": 1100,
+          "damageEvents": 89,
+          "useEvents": 771,
+          "living": [
+            {
+              "general": "xushu",
+              "hp": 4,
+              "hand": 4,
+              "fields": 0
+            },
+            {
+              "general": "yufan",
+              "hp": 3,
+              "hand": 3,
+              "fields": 0
+            }
+          ]
+        },
+        {
+          "turn": 1200,
+          "damageEvents": 100,
+          "useEvents": 843,
+          "living": [
+            {
+              "general": "xushu",
+              "hp": 4,
+              "hand": 4,
+              "fields": 0
+            },
+            {
+              "general": "yufan",
+              "hp": 3,
+              "hand": 5,
+              "fields": 0
+            }
+          ]
+        },
+        {
+          "turn": 1200,
+          "damageEvents": 100,
+          "useEvents": 844,
+          "living": [
+            {
+              "general": "xushu",
+              "hp": 4,
+              "hand": 4,
+              "fields": 0
+            },
+            {
+              "general": "yufan",
+              "hp": 3,
+              "hand": 4,
+              "fields": 0
+            }
+          ]
+        },
+        {
+          "turn": 1300,
+          "damageEvents": 101,
+          "useEvents": 908,
+          "living": [
+            {
+              "general": "xushu",
+              "hp": 3,
+              "hand": 3,
+              "fields": 0
+            },
+            {
+              "general": "yufan",
+              "hp": 3,
+              "hand": 5,
+              "fields": 0
+            }
+          ]
+        },
+        {
+          "turn": 1400,
+          "damageEvents": 102,
+          "useEvents": 959,
+          "living": [
+            {
+              "general": "xushu",
+              "hp": 3,
+              "hand": 3,
+              "fields": 0
+            },
+            {
+              "general": "yufan",
+              "hp": 3,
+              "hand": 5,
+              "fields": 0
+            }
+          ]
+        },
+        {
+          "turn": 1400,
+          "damageEvents": 103,
+          "useEvents": 960,
+          "living": [
+            {
+              "general": "xushu",
+              "hp": 2,
+              "hand": 3,
+              "fields": 0
+            },
+            {
+              "general": "yufan",
+              "hp": 3,
+              "hand": 4,
+              "fields": 0
+            }
+          ]
+        },
+        {
+          "turn": 1500,
+          "damageEvents": 104,
+          "useEvents": 1015,
+          "living": [
+            {
+              "general": "xushu",
+              "hp": 4,
+              "hand": 4,
+              "fields": 0
+            },
+            {
+              "general": "yufan",
+              "hp": 3,
+              "hand": 5,
+              "fields": 0
+            }
+          ]
+        },
+        {
+          "turn": 1500,
+          "damageEvents": 104,
+          "useEvents": 1016,
+          "living": [
+            {
+              "general": "xushu",
+              "hp": 4,
+              "hand": 4,
+              "fields": 0
+            },
+            {
+              "general": "yufan",
+              "hp": 3,
+              "hand": 4,
+              "fields": 0
+            }
+          ]
+        },
+        {
+          "turn": 1600,
+          "damageEvents": 111,
+          "useEvents": 1084,
+          "living": [
+            {
+              "general": "xushu",
+              "hp": 4,
+              "hand": 4,
+              "fields": 0
+            },
+            {
+              "general": "yufan",
+              "hp": 3,
+              "hand": 4,
+              "fields": 0
+            }
+          ]
+        },
+        {
+          "turn": 1600,
+          "damageEvents": 111,
+          "useEvents": 1085,
+          "living": [
+            {
+              "general": "xushu",
+              "hp": 4,
+              "hand": 4,
+              "fields": 0
+            },
+            {
+              "general": "yufan",
+              "hp": 3,
+              "hand": 3,
+              "fields": 0
+            }
+          ]
+        },
+        {
+          "turn": 1700,
+          "damageEvents": 113,
+          "useEvents": 1136,
+          "living": [
+            {
+              "general": "xushu",
+              "hp": 4,
+              "hand": 4,
+              "fields": 0
+            },
+            {
+              "general": "yufan",
+              "hp": 3,
+              "hand": 5,
+              "fields": 0
+            }
+          ]
+        },
+        {
+          "turn": 1700,
+          "damageEvents": 113,
+          "useEvents": 1137,
+          "living": [
+            {
+              "general": "xushu",
+              "hp": 4,
+              "hand": 4,
+              "fields": 0
+            },
+            {
+              "general": "yufan",
+              "hp": 3,
+              "hand": 4,
+              "fields": 0
+            }
+          ]
+        },
+        {
+          "turn": 1800,
+          "damageEvents": 115,
+          "useEvents": 1198,
+          "living": [
+            {
+              "general": "xushu",
+              "hp": 4,
+              "hand": 4,
+              "fields": 0
+            },
+            {
+              "general": "yufan",
+              "hp": 3,
+              "hand": 5,
+              "fields": 0
+            }
+          ]
+        },
+        {
+          "turn": 1900,
+          "damageEvents": 121,
+          "useEvents": 1254,
+          "living": [
+            {
+              "general": "xushu",
+              "hp": 4,
+              "hand": 4,
+              "fields": 0
+            },
+            {
+              "general": "yufan",
+              "hp": 3,
+              "hand": 5,
+              "fields": 0
+            }
+          ]
+        },
+        {
+          "turn": 2000,
+          "damageEvents": 123,
+          "useEvents": 1323,
+          "living": [
+            {
+              "general": "xushu",
+              "hp": 4,
+              "hand": 4,
+              "fields": 0
+            },
+            {
+              "general": "yufan",
+              "hp": 3,
+              "hand": 5,
+              "fields": 0
+            }
+          ]
+        }
+      ],
+      "errors": [],
+      "turns": 2001,
+      "winner": "timeout",
+      "status": "stillUnresolvedAt2000"
+    }
+  ],
+  "passedPriorCasesRerun": 0
+}

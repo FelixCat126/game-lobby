@@ -148,11 +148,12 @@ test('心战：手牌多于上限时观三张取红桃', async () => {
       if (q.kind !== 'play') return undefined;
       plays += 1;
       if (plays === 1) return { type: 'skill', skill: 'xinzhan' };
+      assert.equal(q.hand.length, 7, '出牌阶段技能结算后手牌数');
       return { type: 'end' };
     }
   ]);
   assert.ok(logs.some((l) => l.includes('心战')));
-  assert.equal(st.players[0].hand.length, 7, '4+摸2+心战红桃1（弃牌未应答不减少）');
+  assert.equal(st.players[0].hand.length, st.players[0].hp, '弃牌阶段后手牌上限');
 });
 
 test('挥泪：杀死马谡的角色弃置所有的牌', async () => {
@@ -191,9 +192,10 @@ test('疑城：弃牌视为杀，手牌不少于目标则伤害+1', async () => 
 test('甘露：交换两名角色装备区的牌', async () => {
   const s = skillGame('wuguotai', { identity: 'rebel' });
   clearHands(s);
+  s.players[0].hp -= 1;
   const weapon = grab(s, 'qinglong');
   s.players[1].equips.weapon = weapon;
-  s.players[0].equips.armor = grab(s, 'bagua'); // 自己装备1件，差值1≤1
+  s.players[0].equips.armor = grab(s, 'bagua'); // 已损失1点体力，装备差值1≤1
   let plays = 0;
   const { state: st } = await myTurn(s, [
     (q) => {
@@ -427,7 +429,7 @@ test('伏枥：濒死时体力回复至存活角色数并翻面（限定一次�
     askHuman: async (q) => (q.kind === 'choice' && q.tag === 'fuli' ? 'yes' : null)
   });
   await ctx.dealDamage(s.players[1], s.players[0], 1, {});
-  assert.equal(s.players[0].hp, 8, '回复至存活角色数8');
+  assert.equal(s.players[0].hp,s.players[0].maxHp,'回复不超过体力上限');
   assert.equal(s.players[0].faceDown, true, '翻面');
   assert.ok(s.players[0].alive);
 });

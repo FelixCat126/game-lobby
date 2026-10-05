@@ -419,6 +419,8 @@ const PORTRAITS = {
 };
 
 
+// Official artwork is primary; absent legacy icons fall back to the printed name.
+const CARD_ICONS = Object.freeze({});
 const cardIconCache = new Map();
 function FACTION_THEMEByGeneral(generalId) {
   return FACTION_THEME[FACTIONS[generalId]] || FACTION_THEME.群;

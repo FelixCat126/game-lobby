@@ -3,9 +3,10 @@
 
 import { isRed, isBlack } from './cards.js';
 import {
-  lordPlayer, othersFromSeat, hasSkill, alivePlayers, inAttackRange
+  lordPlayer, othersFromSeat, hasSkill, alivePlayers, inAttackRange, distanceTo
 } from './state.js';
 import { cardUseInfo, skillUseInfo } from './moves.js';
+import { officialActive } from './official-skills.js';
 import { convertOptions } from './skills.js';
 import { GENERALS } from './generals.js';
 
@@ -171,6 +172,7 @@ export function aiAnswer(ctx, player, question) {
       default: return null;
     }
   } catch (err) {
+    ctx.io.onAIError?.({question,seat:player.seat,error:err});
     return question.kind === 'play' ? { type: 'end' } : null;
   }
 }
@@ -248,6 +250,7 @@ function aiGuicai(ctx, player, q) {
 }
 
 function aiChoice(ctx, player, q) {
+  const source=ctx.state.players[q.sourceSeat],target=ctx.state.players[q.targetSeat];
   switch (q.tag) {
     case 'ganglie':
       return player.hand.length >= 3 ? 'discard' : 'damage';
@@ -358,9 +361,9 @@ function aiChoice(ctx, player, q) {
     case 'junxing':
       return 'lose';
     case 'jiange-respond':
-      return target.hand.length >= 2 ? 'discard' : (target.hand.length ? 'discard' : 'lose');
+      return target?.hand?.length >= 2 ? 'discard' : (target?.hand?.length ? 'discard' : 'lose');
     case 'yifa-respond':
-      return target.hand.length ? 'give' : 'no';
+      return target?.hand?.length ? 'give' : 'no';
     case 'gongshi':
       return source?.hand?.length ? 'yes' : 'no';
     case 'danshou':
@@ -387,6 +390,7 @@ function aiChoice(ctx, player, q) {
 }
 
 function aiTargets(ctx, player, q) {
+  if(q.tag?.startsWith('official:')) return (q.candidates||[]).slice(0,q.max||1);
   // 秘计：牌交给队友（或自己）
   if (q.tag === 'miji-give') {
     const cands = (q.candidates || []).map((seat) => ctx.state.players[seat]).filter((p) => p && p.alive);
@@ -460,6 +464,8 @@ function useOk(ctx, player, card, targets = [], as = null) {
 
 function aiPlay(ctx, player) {
   const { state } = ctx;
+  const newSkills = officialActive(ctx,player);
+  if (newSkills.length && state.rng()<0.35) return {type:'skill',skill:newSkills[0].skill,cardIds:[],targets:[]};
   const hand = player.hand;
   const enemies = enemiesOf(ctx, player);
   const friends = friendsOf(ctx, player);
@@ -640,6 +646,7 @@ function bestStripTarget(ctx, player, candidates) {
 }
 
 function aiSkillAction(ctx, player, { enemies, friends }) {
+  const {state}=ctx;
   const hand = player.hand;
   const worst = () => hand.slice().sort((a, b) => keepValue(a) - keepValue(b))[0];
   const worstN = (n) => hand.slice().sort((a, b) => keepValue(a) - keepValue(b)).slice(0, n).map((c) => c.id);

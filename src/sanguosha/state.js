@@ -41,6 +41,7 @@ function emptyPlayer(seat, name, isHuman) {
     equips: { weapon: null, armor: null, horsePlus: null, horseMinus: null },
     judgement: [],         // 延时锦囊区
     alive: true,
+    chained:false,
     faceDown: false,       // 翻面（据守）：为真时跳过下个回合
     turnFlags: {},         // 每回合重置的技能标记
     limitFlags: {},        // 限定技（涅槃）每局一次
@@ -115,6 +116,7 @@ export function lordPlayer(state) {
 }
 
 export function hasSkill(player, skillId) {
+  if (player.lostSkills?.includes(skillId)) return false;
   if (player.skillsLost) return false; // 断肠：失去所有武将技能
   const g = findGeneral(player.general);
   if (g && g.skills.includes(skillId)) return true;
@@ -141,6 +143,9 @@ export function distanceTo(state, fromSeat, toSeat) {
   const from = state.players[fromSeat];
   const to = state.players[toSeat];
   let d = baseDistance(state, fromSeat, toSeat);
+  if (from?.turnFlags?.zhuikongDistance === toSeat) return 1;
+  if (from && hasSkill(from,'qianju')) d -= Math.max(0,from.maxHp-from.hp);
+  if (from && hasSkill(from,'benxi')) d -= from.turnFlags.benxi||0;
   if (from && hasSkill(from, 'mashu')) d -= 1;
   if (from && hasSkill(from, 'tuntian')) d -= (from.fields?.length || 0); // 屯田：距离-X
   if (from && from.equips.horseMinus) d -= 1;
@@ -154,6 +159,8 @@ export function attackRange(player) {
 
 export function inAttackRange(state, fromSeat, toSeat) {
   if (fromSeat === toSeat) return false;
+  const from=state.players[fromSeat];
+  if(from.faction==='吴' && state.players.some(p=>p.alive&&p.identity==='lord'&&p!==from&&hasSkill(p,'zhaofu')&&distanceTo(state,p.seat,toSeat)===1))return true;
   return distanceTo(state, fromSeat, toSeat) <= attackRange(state.players[fromSeat]);
 }
 

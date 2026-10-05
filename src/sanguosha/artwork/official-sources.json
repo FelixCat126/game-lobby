@@ -539,6 +539,483 @@
       "width": 574,
       "height": 761,
       "sha256": "5890d08becc65707c4abdbb38a5c1b24e0e4ba47a073822fc64afe531f21b8a6"
+    },
+    "caozhi": {
+      "name": "曹植",
+      "path": "src/sanguosha/artwork/generals/caozhi.png",
+      "page": "https://x.sanguosha.com/hero/294.html",
+      "url": "https://web.sanguosha.com/10/pc/res/assets/runtime/general/big/static/129401.png",
+      "width": 574,
+      "height": 761,
+      "sha256": "de2a396010faf1eee49adda32a6fdd1cd3aebec462107d9df25dc608f2f94e77"
+    },
+    "zhangchunhua": {
+      "name": "张春华",
+      "path": "src/sanguosha/artwork/generals/zhangchunhua.png",
+      "page": "https://x.sanguosha.com/hero/295.html",
+      "url": "https://web.sanguosha.com/10/pc/res/assets/runtime/general/big/static/129501.png",
+      "width": 574,
+      "height": 761,
+      "sha256": "1cca3cbca055384559bf491263e3fe23269adb493691acb84e0faef31b0718c4"
+    },
+    "yujin": {
+      "name": "于禁",
+      "path": "src/sanguosha/artwork/generals/yujin.png",
+      "page": "https://x.sanguosha.com/hero/296.html",
+      "url": "https://web.sanguosha.com/10/pc/res/assets/runtime/general/big/static/129601.png",
+      "width": 574,
+      "height": 761,
+      "sha256": "a3c65c06f20fbd307325cb07eff4f1ba589d5c7fc717b18f9db4e796809d777e"
+    },
+    "masu": {
+      "name": "马谡",
+      "path": "src/sanguosha/artwork/generals/masu.png",
+      "page": "https://x.sanguosha.com/hero/289.html",
+      "url": "https://web.sanguosha.com/10/pc/res/assets/runtime/general/big/static/128901.png",
+      "width": 574,
+      "height": 761,
+      "sha256": "a0470fdf6034ae70f27638e49f311ac7b78c5bd993c2c4968cf3e49edf3a0d5d"
+    },
+    "xusheng": {
+      "name": "徐盛",
+      "path": "src/sanguosha/artwork/generals/xusheng.png",
+      "page": "https://x.sanguosha.com/hero/293.html",
+      "url": "https://web.sanguosha.com/10/pc/res/assets/runtime/general/big/static/129301.png",
+      "width": 574,
+      "height": 761,
+      "sha256": "4b1a4ed4150da4f4466ea047aafa76abc2b09ecd3b749106832301192c2520fd"
+    },
+    "wuguotai": {
+      "name": "吴国太",
+      "path": "src/sanguosha/artwork/generals/wuguotai.png",
+      "page": "https://x.sanguosha.com/hero/291.html",
+      "url": "https://web.sanguosha.com/10/pc/res/assets/runtime/general/big/static/129101.png",
+      "width": 574,
+      "height": 761,
+      "sha256": "cc7ce906a49c46ef7d0f7e46b06d91cde8c8013b6ce1585ccbd682d6b5eb7a4a"
+    },
+    "chengong": {
+      "name": "陈宫",
+      "path": "src/sanguosha/artwork/generals/chengong.png",
+      "page": "https://x.sanguosha.com/hero/297.html",
+      "url": "https://web.sanguosha.com/10/pc/res/assets/runtime/general/big/static/129701.png",
+      "width": 574,
+      "height": 761,
+      "sha256": "b1d3324d25335306fce66bc8ead17644f83c16e7e637eb9f11dcbcd289ef6011"
+    },
+    "gaoshun": {
+      "name": "高顺",
+      "path": "src/sanguosha/artwork/generals/gaoshun.png",
+      "page": "https://x.sanguosha.com/hero/298.html",
+      "url": "https://web.sanguosha.com/10/pc/res/assets/runtime/general/big/static/129801.png",
+      "width": 574,
+      "height": 761,
+      "sha256": "d80a066f1b6a5269c23913b4be632bd1d262c3106685d4cd354dee0fda5507ab"
+    },
+    "xunyou": {
+      "name": "荀攸",
+      "path": "src/sanguosha/artwork/generals/xunyou.png",
+      "page": "https://x.sanguosha.com/hero/305.html",
+      "url": "https://web.sanguosha.com/10/pc/res/assets/runtime/general/big/static/130501.png",
+      "width": 574,
+      "height": 761,
+      "sha256": "779fbaeead71d70a8dfe1e0e0fa5a72f760d91f77c306951863273ba313280ed"
+    },
+    "wangyi": {
+      "name": "王异",
+      "path": "src/sanguosha/artwork/generals/wangyi.png",
+      "page": "https://x.sanguosha.com/hero/306.html",
+      "url": "https://web.sanguosha.com/10/pc/res/assets/runtime/general/big/static/130601.png",
+      "width": 574,
+      "height": 761,
+      "sha256": "80b05e3f52d20a7433667d10b7cb3110bb0d95b76615fbdc27dc096c03437c9b"
+    },
+    "caozhang": {
+      "name": "曹彰",
+      "path": "src/sanguosha/artwork/generals/caozhang.png",
+      "page": "https://x.sanguosha.com/hero/307.html",
+      "url": "https://web.sanguosha.com/10/pc/res/assets/runtime/general/big/static/130701.png",
+      "width": 574,
+      "height": 761,
+      "sha256": "14bbf4f157583092310407118780eab8bd6317264d982e1fd4e9282c2f3e735a"
+    },
+    "zhonghui": {
+      "name": "钟会",
+      "path": "src/sanguosha/artwork/generals/zhonghui.png",
+      "page": "https://x.sanguosha.com/hero/308.html",
+      "url": "https://web.sanguosha.com/10/pc/res/assets/runtime/general/big/static/130801.png",
+      "width": 574,
+      "height": 761,
+      "sha256": "e832354bddc56a5663f7803b6b4621669e96bbcd5f7c0b946fd5df7c3b28d186"
+    },
+    "liaohua": {
+      "name": "廖化",
+      "path": "src/sanguosha/artwork/generals/liaohua.png",
+      "page": "https://x.sanguosha.com/hero/300.html",
+      "url": "https://web.sanguosha.com/10/pc/res/assets/runtime/general/big/static/130001.png",
+      "width": 574,
+      "height": 761,
+      "sha256": "a5fea48dc864433778d8fb4ca8feb69abcef0b173d65887267228697cb26bdc6"
+    },
+    "guanxingzhangbao": {
+      "name": "关兴&张苞",
+      "path": "src/sanguosha/artwork/generals/guanxingzhangbao.png",
+      "page": "https://x.sanguosha.com/hero/299.html",
+      "url": "https://web.sanguosha.com/10/pc/res/assets/runtime/general/big/static/129901.png",
+      "width": 574,
+      "height": 761,
+      "sha256": "bb6fe5b975b56c436d58aa63260287dc13d9232bb2beeb387730f5532d081de3"
+    },
+    "madai": {
+      "name": "马岱",
+      "path": "src/sanguosha/artwork/generals/madai.png",
+      "page": "https://x.sanguosha.com/hero/301.html",
+      "url": "https://web.sanguosha.com/10/pc/res/assets/runtime/general/big/static/130101.png",
+      "width": 574,
+      "height": 761,
+      "sha256": "202f2d22f215fda40d209d55eeaa59715116d99c45cfbdae3de7479976cfa0dc"
+    },
+    "bulianshi": {
+      "name": "步练师",
+      "path": "src/sanguosha/artwork/generals/bulianshi.png",
+      "page": "https://x.sanguosha.com/hero/302.html",
+      "url": "https://web.sanguosha.com/10/pc/res/assets/runtime/general/big/static/130201.png",
+      "width": 574,
+      "height": 761,
+      "sha256": "700c025b276f3b7e37091dad1843b202346afd474de7a98fbfa645a9456c824a"
+    },
+    "handang": {
+      "name": "韩当",
+      "path": "src/sanguosha/artwork/generals/handang.png",
+      "page": "https://x.sanguosha.com/hero/304.html",
+      "url": "https://web.sanguosha.com/10/pc/res/assets/runtime/general/big/static/130401.png",
+      "width": 574,
+      "height": 761,
+      "sha256": "6d7753d00c1040e97c4ffa3d3a6e856bd7089c40ced5599e5df3f6aa156a506d"
+    },
+    "chengpu": {
+      "name": "程普",
+      "path": "src/sanguosha/artwork/generals/chengpu.png",
+      "page": "https://x.sanguosha.com/hero/303.html",
+      "url": "https://web.sanguosha.com/10/pc/res/assets/runtime/general/big/static/130301.png",
+      "width": 574,
+      "height": 761,
+      "sha256": "d6a08061f7a63c5273def0bc70a1e1f18054afdbc782cd8995865f5da67d3669"
+    },
+    "huaxiong": {
+      "name": "华雄",
+      "path": "src/sanguosha/artwork/generals/huaxiong.png",
+      "page": "https://x.sanguosha.com/hero/26.html",
+      "url": "https://web.sanguosha.com/10/pc/res/assets/runtime/general/big/static/102601.png",
+      "width": 574,
+      "height": 761,
+      "sha256": "dc93397e529fe6d92bb5616518a310b0dfacf6b8310a7198dc86e54ff17a7182"
+    },
+    "liubiao": {
+      "name": "刘表",
+      "path": "src/sanguosha/artwork/generals/liubiao.png",
+      "page": "https://x.sanguosha.com/hero/309.html",
+      "url": "https://web.sanguosha.com/10/pc/res/assets/runtime/general/big/static/130901.png",
+      "width": 574,
+      "height": 761,
+      "sha256": "dc446c7f4375202efcc379c478ac1f5811687597617b4074a6af41c73e73003b"
+    },
+    "caochong": {
+      "name": "曹冲",
+      "path": "src/sanguosha/artwork/generals/caochong.png",
+      "page": "https://x.sanguosha.com/hero/310.html",
+      "url": "https://web.sanguosha.com/10/pc/res/assets/runtime/general/big/static/131001.png",
+      "width": 574,
+      "height": 761,
+      "sha256": "64a4e9c7ff9583a3e7633199a2ff67f9f161587a04dc08890a6dd646800e0e03"
+    },
+    "guohuai": {
+      "name": "郭淮",
+      "path": "src/sanguosha/artwork/generals/guohuai.png",
+      "page": "https://x.sanguosha.com/hero/311.html",
+      "url": "https://web.sanguosha.com/10/pc/res/assets/runtime/general/big/static/131101.png",
+      "width": 574,
+      "height": 761,
+      "sha256": "5f9a185a54e5ba7fc0f49344310ae236c46ba9bf416f27644b42db6deaeb30bc"
+    },
+    "manchong": {
+      "name": "满宠",
+      "path": "src/sanguosha/artwork/generals/manchong.png",
+      "page": "https://x.sanguosha.com/hero/312.html",
+      "url": "https://web.sanguosha.com/10/pc/res/assets/runtime/general/big/static/131201.png",
+      "width": 574,
+      "height": 761,
+      "sha256": "67ebe0df412dde519926090602e41809d12269ec2564c69f5ab8490ef6a2ef0e"
+    },
+    "guanping": {
+      "name": "关平",
+      "path": "src/sanguosha/artwork/generals/guanping.png",
+      "page": "https://x.sanguosha.com/hero/313.html",
+      "url": "https://web.sanguosha.com/10/pc/res/assets/runtime/general/big/static/131301.png",
+      "width": 574,
+      "height": 761,
+      "sha256": "1be51997d7281933b69c9a53745016fa110ccd5be942cd1f1b4264d2ff3485bb"
+    },
+    "liufeng": {
+      "name": "刘封",
+      "path": "src/sanguosha/artwork/generals/liufeng.png",
+      "page": "https://x.sanguosha.com/hero/315.html",
+      "url": "https://web.sanguosha.com/10/pc/res/assets/runtime/general/big/static/131501.png",
+      "width": 574,
+      "height": 761,
+      "sha256": "28e75a32cddbc5b3faf1f4ff9498033bea4b97ca2e8171bd14371f91a522ffe8"
+    },
+    "jianyong": {
+      "name": "简雍",
+      "path": "src/sanguosha/artwork/generals/jianyong.png",
+      "page": "https://x.sanguosha.com/hero/314.html",
+      "url": "https://web.sanguosha.com/10/pc/res/assets/runtime/general/big/static/131401.png",
+      "width": 574,
+      "height": 761,
+      "sha256": "19950438d09bfea7abdac95a46a4cb3939b691aa0bda6d976d075fff5cbf66ea"
+    },
+    "panzhangmazhong": {
+      "name": "潘璋&马忠",
+      "path": "src/sanguosha/artwork/generals/panzhangmazhong.png",
+      "page": "https://x.sanguosha.com/hero/316.html",
+      "url": "https://web.sanguosha.com/10/pc/res/assets/runtime/general/big/static/131601.png",
+      "width": 574,
+      "height": 761,
+      "sha256": "01bbec80c39eaf1477f248a77ddc0d29e1e18b65b89d3dd92e96294e36647501"
+    },
+    "yufan": {
+      "name": "虞翻",
+      "path": "src/sanguosha/artwork/generals/yufan.png",
+      "page": "https://x.sanguosha.com/hero/317.html",
+      "url": "https://web.sanguosha.com/10/pc/res/assets/runtime/general/big/static/131701.png",
+      "width": 574,
+      "height": 761,
+      "sha256": "c6c5cd6710b4082a9cb125bb10cde1e59f3e04a27b4f70070a0e93d2084f85c3"
+    },
+    "zhuran": {
+      "name": "朱然",
+      "path": "src/sanguosha/artwork/generals/zhuran.png",
+      "page": "https://x.sanguosha.com/hero/318.html",
+      "url": "https://web.sanguosha.com/10/pc/res/assets/runtime/general/big/static/131801.png",
+      "width": 574,
+      "height": 761,
+      "sha256": "62531c05dc9a1b973bce0015e70f5cbb7e7d8063d239486a7abd8bd87b302601"
+    },
+    "fuhuanghou": {
+      "name": "伏皇后",
+      "path": "src/sanguosha/artwork/generals/fuhuanghou.png",
+      "page": "https://x.sanguosha.com/hero/319.html",
+      "url": "https://web.sanguosha.com/10/pc/res/assets/runtime/general/big/static/131901.png",
+      "width": 574,
+      "height": 761,
+      "sha256": "6ab588f4bd68a1085a79df3084fa5e5f8f072ea2500d19f2950172320b553f03"
+    },
+    "liru": {
+      "name": "李儒",
+      "path": "src/sanguosha/artwork/generals/liru.png",
+      "page": "https://x.sanguosha.com/hero/320.html",
+      "url": "https://web.sanguosha.com/10/pc/res/assets/runtime/general/big/static/132001.png",
+      "width": 574,
+      "height": 761,
+      "sha256": "06f3aa925b8f6565bc15b792292862519cb4e83e9cb336c192d5819afa98095c"
+    },
+    "chenqun": {
+      "name": "陈群",
+      "path": "src/sanguosha/artwork/generals/chenqun.png",
+      "page": "https://x.sanguosha.com/hero/323.html",
+      "url": "https://web.sanguosha.com/10/pc/res/assets/runtime/general/big/static/132301.png",
+      "width": 574,
+      "height": 761,
+      "sha256": "a0fd3f5710127baba4c372603c65c3c953084cc70a22782db161b6ca0202feb7"
+    },
+    "caozhen": {
+      "name": "曹真",
+      "path": "src/sanguosha/artwork/generals/caozhen.png",
+      "page": "https://x.sanguosha.com/hero/321.html",
+      "url": "https://web.sanguosha.com/10/pc/res/assets/runtime/general/big/static/132101.png",
+      "width": 574,
+      "height": 761,
+      "sha256": "c73949fc68753acfc364fe7325372ec669c8df2b8c3b7b48bbc9a048ae9a8795"
+    },
+    "zhongyao": {
+      "name": "钟繇",
+      "path": "src/sanguosha/artwork/generals/zhongyao.png",
+      "page": "https://x.sanguosha.com/hero/334.html",
+      "url": "https://web.sanguosha.com/10/pc/res/assets/runtime/general/big/static/133401.png",
+      "width": 574,
+      "height": 761,
+      "sha256": "3f8b01f8ad4cf571827b8cc95d3415bca3904e43c5de805fc7b26bd1b4447d74"
+    },
+    "hanhaoshihuan": {
+      "name": "韩浩&史涣",
+      "path": "src/sanguosha/artwork/generals/hanhaoshihuan.png",
+      "page": "https://x.sanguosha.com/hero/322.html",
+      "url": "https://web.sanguosha.com/10/pc/res/assets/runtime/general/big/static/132201.png",
+      "width": 574,
+      "height": 761,
+      "sha256": "103e15e56602156966c17b595836d704dfe409d1be91a2f9f739e5a138284acf"
+    },
+    "zhoucang": {
+      "name": "周仓",
+      "path": "src/sanguosha/artwork/generals/zhoucang.png",
+      "page": "https://x.sanguosha.com/hero/325.html",
+      "url": "https://web.sanguosha.com/10/pc/res/assets/runtime/general/big/static/132501.png",
+      "width": 574,
+      "height": 761,
+      "sha256": "8c0f22538372349668cecd4ac29222983578760bb3bd804136b84ed7788684ae"
+    },
+    "zhangsong": {
+      "name": "张松",
+      "path": "src/sanguosha/artwork/generals/zhangsong.png",
+      "page": "https://x.sanguosha.com/hero/326.html",
+      "url": "https://web.sanguosha.com/10/pc/res/assets/runtime/general/big/static/132601.png",
+      "width": 574,
+      "height": 761,
+      "sha256": "8d03d3a8b66789a517c2ffe87bbc71fbf78d33104eebe2483d4cdc8e1bb6becb"
+    },
+    "wuyi": {
+      "name": "吴懿",
+      "path": "src/sanguosha/artwork/generals/wuyi.png",
+      "page": "https://x.sanguosha.com/hero/324.html",
+      "url": "https://web.sanguosha.com/10/pc/res/assets/runtime/general/big/static/132401.png",
+      "width": 574,
+      "height": 761,
+      "sha256": "89c9b54d4e79342555c63d77917fc1f423fe9951f65d704bfb38c228b0f8d47d"
+    },
+    "guyong": {
+      "name": "顾雍",
+      "path": "src/sanguosha/artwork/generals/guyong.png",
+      "page": "https://x.sanguosha.com/hero/329.html",
+      "url": "https://web.sanguosha.com/10/pc/res/assets/runtime/general/big/static/132901.png",
+      "width": 574,
+      "height": 761,
+      "sha256": "e3b4825f37e07482841f8da7c03ed77019572638c0b7aa8336ce707aef4d2336"
+    },
+    "sunluban": {
+      "name": "孙鲁班",
+      "path": "src/sanguosha/artwork/generals/sunluban.png",
+      "page": "https://x.sanguosha.com/hero/327.html",
+      "url": "https://web.sanguosha.com/10/pc/res/assets/runtime/general/big/static/132701.png",
+      "width": 574,
+      "height": 761,
+      "sha256": "e6ebb9e6955f57e4b739d34580ed137843a1b96f9e779b67d406e0f72a35f954"
+    },
+    "zhuhuan": {
+      "name": "朱桓",
+      "path": "src/sanguosha/artwork/generals/zhuhuan.png",
+      "page": "https://x.sanguosha.com/hero/328.html",
+      "url": "https://web.sanguosha.com/10/pc/res/assets/runtime/general/big/static/132801.png",
+      "width": 574,
+      "height": 761,
+      "sha256": "e86b46c59425cd5b7e9cd676209c0ac2f525d69ccb90130f810491f2b18e5da5"
+    },
+    "jushou": {
+      "name": "沮授",
+      "path": "src/sanguosha/artwork/generals/jushou.png",
+      "page": "https://x.sanguosha.com/hero/330.html",
+      "url": "https://web.sanguosha.com/10/pc/res/assets/runtime/general/big/static/133001.png",
+      "width": 574,
+      "height": 761,
+      "sha256": "658ebbfb8928722c6e70e2e033d024ccbf70870d3645985efa1711fcb5aa6ae0"
+    },
+    "caifuren": {
+      "name": "蔡夫人",
+      "path": "src/sanguosha/artwork/generals/caifuren.png",
+      "page": "https://x.sanguosha.com/hero/331.html",
+      "url": "https://web.sanguosha.com/10/pc/res/assets/runtime/general/big/static/133101.png",
+      "width": 574,
+      "height": 761,
+      "sha256": "637d5cc3e42b6803441e28af2c726df2462a4298181bbb6208b90e2988d69435"
+    },
+    "caorui": {
+      "name": "曹叡",
+      "path": "src/sanguosha/artwork/generals/caorui.png",
+      "page": "https://x.sanguosha.com/hero/332.html",
+      "url": "https://web.sanguosha.com/10/pc/res/assets/runtime/general/big/static/133201.png",
+      "width": 574,
+      "height": 761,
+      "sha256": "2c1627507cb3694ec55c6b87a274dd47abe189196e1e85057d792e77eaa364c9"
+    },
+    "caoxiu": {
+      "name": "曹休",
+      "path": "src/sanguosha/artwork/generals/caoxiu.png",
+      "page": "https://x.sanguosha.com/hero/333.html",
+      "url": "https://web.sanguosha.com/10/pc/res/assets/runtime/general/big/static/133301.png",
+      "width": 574,
+      "height": 761,
+      "sha256": "7566db865aab623908ea2e1891e67fd07300597c75a8311ff164a6a503ebebfe"
+    },
+    "xiahoushi": {
+      "name": "夏侯氏",
+      "path": "src/sanguosha/artwork/generals/xiahoushi.png",
+      "page": "https://x.sanguosha.com/hero/336.html",
+      "url": "https://web.sanguosha.com/10/pc/res/assets/runtime/general/big/static/133601.png",
+      "width": 574,
+      "height": 761,
+      "sha256": "8b0284c5c9ca9c2473de1fe992d37e61bdfbe045db061da5101d1d33cb1609e9"
+    },
+    "liuchen": {
+      "name": "刘谌",
+      "path": "src/sanguosha/artwork/generals/liuchen.png",
+      "page": "https://x.sanguosha.com/hero/335.html",
+      "url": "https://web.sanguosha.com/10/pc/res/assets/runtime/general/big/static/133501.png",
+      "width": 574,
+      "height": 761,
+      "sha256": "ff5c337b7a6814a63caf82eb0c3be69bc88239eded5ccc3dc8cabd8740122d85"
+    },
+    "zhangyi": {
+      "name": "张嶷",
+      "path": "src/sanguosha/artwork/generals/zhangyi.png",
+      "page": "https://x.sanguosha.com/hero/337.html",
+      "url": "https://web.sanguosha.com/10/pc/res/assets/runtime/general/big/static/133701.png",
+      "width": 574,
+      "height": 761,
+      "sha256": "a617eae17fd15c93152341f1142f8c42faeca8eae1aa403c9a93718003d4eda5"
+    },
+    "sunxiu": {
+      "name": "孙休",
+      "path": "src/sanguosha/artwork/generals/sunxiu.png",
+      "page": "https://x.sanguosha.com/hero/338.html",
+      "url": "https://web.sanguosha.com/10/pc/res/assets/runtime/general/big/static/133801.png",
+      "width": 574,
+      "height": 761,
+      "sha256": "66b945b3b8bd4e6aa91a8e571a7ab43372c1884824511aae888a4892a4aa7766"
+    },
+    "zhuzhi": {
+      "name": "朱治",
+      "path": "src/sanguosha/artwork/generals/zhuzhi.png",
+      "page": "https://x.sanguosha.com/hero/339.html",
+      "url": "https://web.sanguosha.com/10/pc/res/assets/runtime/general/big/static/133901.png",
+      "width": 574,
+      "height": 761,
+      "sha256": "6126362bf40a1a70713fc30c25aa20bfc9aa2653c876253dae1f969a8c7b473c"
+    },
+    "quanchong": {
+      "name": "全琮",
+      "path": "src/sanguosha/artwork/generals/quanchong.png",
+      "page": "https://x.sanguosha.com/hero/340.html",
+      "url": "https://web.sanguosha.com/10/pc/res/assets/runtime/general/big/static/134001.png",
+      "width": 574,
+      "height": 761,
+      "sha256": "7d2dea31374a873ce28b598ff7b934f3ad30b34620341352fa327a45c50a98b6"
+    },
+    "gongsunshan": {
+      "name": "公孙渊",
+      "path": "src/sanguosha/artwork/generals/gongsunshan.png",
+      "page": "https://x.sanguosha.com/hero/341.html",
+      "url": "https://web.sanguosha.com/10/pc/res/assets/runtime/general/big/static/134101.png",
+      "width": 574,
+      "height": 761,
+      "sha256": "10bc0ac2edc5a027817b172de355ebeefd467ca0fa93a81404294c8e1606bd68"
+    },
+    "guotufengji": {
+      "name": "郭图&逢纪",
+      "path": "src/sanguosha/artwork/generals/guotufengji.png",
+      "page": "https://x.sanguosha.com/hero/342.html",
+      "url": "https://web.sanguosha.com/10/pc/res/assets/runtime/general/big/static/134201.png",
+      "width": 574,
+      "height": 761,
+      "sha256": "b94d09a07fa28878b84f5d81c77e291bdc6a6ed477043299400200c4b3b44d9d"
     }
   },
   "cards": {

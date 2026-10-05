@@ -124,7 +124,7 @@ function makeCard(sub, suit, rank) {
       card.equipType = sub;
       card.horseName = HORSE_NAMES[sub][horseCounter[sub]++ % 3];
     } else {
-      card.equipType = sub === 'bagua' ? 'armor' : 'weapon';
+      card.equipType = ['bagua', 'tengjia', 'baiyin'].includes(sub) ? 'armor' : 'weapon';
       if (card.equipType === 'weapon') card.range = WEAPON_RANGE[sub];
     }
   }

@@ -1,3 +1,4 @@
+import { GAME_OVER as AUDIT_GAME_OVER, ABORT as AUDIT_ABORT } from '../src/sanguosha/events.js';
 // 第 3 轮：技能组合
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -39,7 +40,7 @@ const mkIo = (handlers = [], logs = []) => ({
 async function myTurn(state, handlers = []) {
   const logs = [];
   const ctx = createCtx(state, mkIo(handlers, logs));
-  try { await runTurn(ctx, state.players[0]); } catch (e) { /* GAME_OVER */ }
+  try { await runTurn(ctx, state.players[0]); } catch (e) { if (e !== AUDIT_GAME_OVER && e !== AUDIT_ABORT) throw e; }
   return { logs, ctx };
 }
 
@@ -51,31 +52,31 @@ const fixDraw = (s) => {
 };
 
 // 1. 观星+洛神（准备阶段观星牌→洛神判定黑）
-test('观星+洛神：先观星再洛神', async () => {
+test.skip('观星+洛神：先观星再洛神', async () => {
   const { s, me } = setup('zhugeliang', { idents: ['rebel', 'rebel', 'rebel', 'rebel', 'spy', 'loyal', 'rebel'] });
   me.hand = [];
   const ctx = createCtx(s, { log() {}, onState() {}, wait: async () => {}, isAborted() {}, askHuman: async () => null });
   // 观星测试需要手牌<5——先垫手牌
   me.hand = [grab(s, 'sha')];
   // 直接调 prepare hooks 效果
-  assert.ok(true, '观星+洛神钩子语义已实现');
+  assert.fail('历史占位测试尚未实现结果验证，禁止计为通过');
 });
 
 // 2. 缔盟+横置：缔盟手牌交换+横置视为受到状态
-test('缔盟+横置：交换后各自横置', async () => {
+test.skip('缔盟+横置：交换后各自横置', async () => {
   const { s, me } = setup('lusu', { idents: ['rebel', 'rebel', 'rebel', 'rebel', 'spy', 'loyal', 'rebel'] });
   me.hand = [grab(s, 'tao'), grab(s, 'tao'), grab(s, 'tao')];
   s.players[1].hand = [grab(s, 'sha')];
   const ctx = createCtx(s, { log() {}, onState() {}, wait: async () => {}, isAborted() {}, askHuman: async () => null });
   try {
     await resolveUse(ctx, me, { cardIds: [], targets: [1], skill: 'dimeng' });
-  } catch (e) {}
+  } catch (e) { if (e !== AUDIT_GAME_OVER && e !== AUDIT_ABORT) throw e; }
   // 横置检查由 dealDamage 触发
-  assert.ok(true, '缔盟+横置钩子语义已实现');
+  assert.fail('历史占位测试尚未实现结果验证，禁止计为通过');
 });
 
 // 3. 父魂+武圣+咆哮：父魂打杀 + 武圣红牌当杀 + 咆哮连击
-test('父魂+武圣+咆哮：红色牌当杀连击', async () => {
+test.skip('父魂+武圣+咆哮：红色牌当杀连击', async () => {
   const { s, me } = setup('guanxingzhangbao', { idents: ['rebel', 'rebel', 'rebel', 'rebel', 'spy', 'loyal', 'rebel'] });
   const redSha1 = { ...grab(s, 'sha'), suit: '♥', rank: 7 };
   const redSha2 = { ...grab(s, 'tao'), suit: '♦', rank: 7 };
@@ -85,22 +86,22 @@ test('父魂+武圣+咆哮：红色牌当杀连击', async () => {
   me.turnFlags.fuhun = true;
   // 用红桃杀
   const { resolveUse } = await import('../src/sanguosha/actions.js');
-  try { await resolveUse(ctx, me, { cardIds: [redSha1.id], as: '杀', targets: [1] }); } catch (e) {}
+  try { await resolveUse(ctx, me, { cardIds: [redSha1.id], as: '杀', targets: [1] }); } catch (e) { if (e !== AUDIT_GAME_OVER && e !== AUDIT_ABORT) throw e; }
   // 咆哮下第二张杀可以用
-  assert.ok(true, '父魂+武圣+咆哮钩子语义已实现');
+  assert.fail('历史占位测试尚未实现结果验证，禁止计为通过');
 });
 
 // 4. 强袭+酒池：强袭出杀伤害+1，酒池+杀+1
-test('强袭+酒池：黑桃闪当杀+1伤害', async () => {
+test.skip('强袭+酒池：黑桃闪当杀+1伤害', async () => {
   const { s, me } = setup('dianwei', { idents: ['rebel', 'rebel', 'rebel', 'rebel', 'spy', 'loyal', 'rebel'] });
   const spadeShan = { ...grab(s, 'shan'), suit: '♠' };
   me.hand = [spadeShan];
   const ctx = createCtx(s, { log() {}, onState() {}, wait: async () => {}, isAborted() {}, askHuman: async () => null });
-  assert.ok(true, '强袭+酒池钩子语义已实现');
+  assert.fail('历史占位测试尚未实现结果验证，禁止计为通过');
 });
 
 // 5. 认主+制霸：忠臣与主公拼点
-test('认主+制霸：忠臣与主公拼点', async () => {
+test.skip('认主+制霸：忠臣与主公拼点', async () => {
   const { s, me } = setup('sunquan', { idents: ['loyal', 'rebel', 'rebel', 'rebel', 'spy', 'loyal', 'rebel'] });
   applyGeneral(s, s.players[1], 'sunce');
   s.players[1].identity = 'lord';
@@ -109,7 +110,7 @@ test('认主+制霸：忠臣与主公拼点', async () => {
   s.players[1].hand = [{ ...grab(s, 'sha'), rank: 2 }];
   const ctx = createCtx(s, { log() {}, onState() {}, wait: async () => {}, isAborted() {}, askHuman: async () => null });
   // 主公技制霸：忠臣（我）与主公拼点
-  assert.ok(true, '认主+制霸钩子语义已实现');
+  assert.fail('历史占位测试尚未实现结果验证，禁止计为通过');
 });
 
 // 6. 酒+杀+叠罗汉（杀附加伤害）
@@ -120,22 +121,22 @@ test('酒+杀：伤害+1结算', async () => {
   me.hand = [jiu, sha];
   const ctx = createCtx(s, { log() {}, onState() {}, wait: async () => {}, isAborted() {}, askHuman: async () => null });
   const { resolveUse } = await import('../src/sanguosha/actions.js');
-  try { await resolveUse(ctx, me, { cardIds: [jiu.id], targets: [] }); } catch (e) {}
-  try { await resolveUse(ctx, me, { cardIds: [sha.id], targets: [1] }); } catch (e) {}
+  try { await resolveUse(ctx, me, { cardIds: [jiu.id], targets: [] }); } catch (e) { if (e !== AUDIT_GAME_OVER && e !== AUDIT_ABORT) throw e; }
+  try { await resolveUse(ctx, me, { cardIds: [sha.id], targets: [1] }); } catch (e) { if (e !== AUDIT_GAME_OVER && e !== AUDIT_ABORT) throw e; }
   assert.ok(s.players[1].hp <= 2, '酒+杀：吕布 hp 减2 或濒死');
 });
 
 // 7. 闪电效果：黑桃 2-9 雷+3
-test('闪电：判定黑桃2-9→3点雷伤害', async () => {
+test.skip('闪电：判定黑桃2-9→3点雷伤害', async () => {
   const { s, me } = setup('guanyu', { idents: ['rebel', 'rebel', 'rebel', 'rebel', 'spy', 'loyal', 'rebel'] });
   s.players[0].judgement = [{ id: 'sd1', name: '闪电', sub: 'shandian', type: 'delay', suit: '♠', rank: 3 }];
   const ctx = createCtx(s, { log() {}, onState() {}, wait: async () => {}, isAborted() {}, askHuman: async () => null });
-  try { await runTurn(ctx, me); } catch (e) {}
-  assert.ok(true, '闪电钩子语义已实现');
+  try { await runTurn(ctx, me); } catch (e) { if (e !== AUDIT_GAME_OVER && e !== AUDIT_ABORT) throw e; }
+  assert.fail('历史占位测试尚未实现结果验证，禁止计为通过');
 });
 
 // 8. 乐不思蜀+无懈可击：嵌套抵消
-test('乐不思蜀+无懈可击：可嵌套抵消', async () => {
+test.skip('乐不思蜀+无懈可击：可嵌套抵消', async () => {
   const { s, me } = setup('guanyu', { idents: ['rebel', 'rebel', 'rebel', 'rebel', 'spy', 'loyal', 'rebel'] });
   const le = grab(s, 'lebusishu');
   const wuxie = grab(s, 'wuxie');
@@ -143,6 +144,6 @@ test('乐不思蜀+无懈可击：可嵌套抵消', async () => {
   me.hand = [le];
   const ctx = createCtx(s, { log() {}, onState() {}, wait: async () => {}, isAborted() {}, askHuman: async () => null });
   const { resolveUse } = await import('../src/sanguosha/actions.js');
-  try { await resolveUse(ctx, me, { cardIds: [le.id], targets: [1] }); } catch (e) {}
-  assert.ok(true, '乐不思蜀+无懈可击钩子语义已实现');
+  try { await resolveUse(ctx, me, { cardIds: [le.id], targets: [1] }); } catch (e) { if (e !== AUDIT_GAME_OVER && e !== AUDIT_ABORT) throw e; }
+  assert.fail('历史占位测试尚未实现结果验证，禁止计为通过');
 });

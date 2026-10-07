@@ -64,9 +64,7 @@ function baseCardUseInfo(ctx, player, card, asName = null) {
   }
 
   if (card.type === 'equip' && !asName) {
-    const slot = equipSlotOf(card);
-    const cur = player.equips[slot];
-    if (cur && cur.sub === card.sub) return { ok: false, reason: '已装备同类', targets: [], min: 0, max: 0 };
+    // 官方：装备栏已有装备时新装备替换旧装备（旧的入弃牌堆），同名也允许
     return { ok: true, targets: [], min: 0, max: 0 };
   }
 

@@ -590,3 +590,54 @@ test('延时锦囊无懈嵌套：反抵消后乐不思蜀生效', async () => {
   assert.equal(judger.turnFlags.skipPlay, true, '反抵消后乐不思蜀生效：跳过出牌');
   assert.equal(plays, 0, '出牌阶段被跳过（无出牌询问）');
 });
+
+// ===== 装备替换（官方：装备栏有新装备时总是替换旧的） =====
+
+test('装备替换：已装备 +1 马时同名新马也可替换，旧马入弃牌堆', async () => {
+  const s = setup({ idents: ['rebel', 'rebel', 'rebel', 'rebel', 'spy', 'loyal', 'rebel'] });
+  const me = s.players[0];
+  me.isHuman = true;
+  const old1 = grab(s, 'horsePlus');
+  me.equips.horsePlus = old1;
+  const fresh = grab(s, 'horsePlus');
+  me.hand = [fresh];
+  let plays = 0;
+  const ctx = createCtx(s, mkIo([
+    (q) => {
+      if (q.kind === 'play') {
+        plays++;
+        // 新马必须可出（不能被"已装备同类"挡住）
+        const hint = q.hints?.find((h) => h.cardId === fresh.id);
+        assert.ok(hint?.ok, '同名 +1 马应可打出替换');
+        return plays === 1 ? { type: 'card', cardIds: [fresh.id], targets: [] } : { type: 'end' };
+      }
+      return null;
+    }
+  ]));
+  try { await runTurn(ctx, me); } catch (e) {}
+  assert.equal(me.equips.horsePlus?.id, fresh.id, '新马已装备');
+  assert.ok(s.discardPile.some((c) => c.id === old1.id), '旧马入弃牌堆');
+});
+
+test('装备替换：武器栏换新武器，旧武器入弃牌堆', async () => {
+  const s = setup({ idents: ['rebel', 'rebel', 'rebel', 'rebel', 'spy', 'loyal', 'rebel'] });
+  const me = s.players[0];
+  me.isHuman = true;
+  const old = grab(s, 'qinglong');
+  me.equips.weapon = old;
+  const fresh = grab(s, 'guanshi');
+  me.hand = [fresh];
+  let plays = 0;
+  const ctx = createCtx(s, mkIo([
+    (q) => {
+      if (q.kind === 'play') {
+        plays++;
+        return plays === 1 ? { type: 'card', cardIds: [fresh.id], targets: [] } : { type: 'end' };
+      }
+      return null;
+    }
+  ]));
+  try { await runTurn(ctx, me); } catch (e) {}
+  assert.equal(me.equips.weapon?.sub, 'guanshi', '贯石斧已装上');
+  assert.ok(s.discardPile.some((c) => c.id === old.id), '青龙偃月刀入弃牌堆');
+});

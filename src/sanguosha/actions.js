@@ -60,7 +60,7 @@ async function setup(ctx) {
     if (!offer.length) continue;
     let pick;
     if (p.isHuman) {
-      pick = await askHumanGeneral(ctx, p, offer);
+      pick = await askHumanGeneral(ctx, p, offer, offers);
     } else {
       pick = aiChooseGeneral(ctx, p, offer);
     }
@@ -99,7 +99,8 @@ export function applyIdentityChoice(state, choice) {
 }
 
 // 人类选将：可换一批（每局 1 次，从剩余池重新发牌）
-async function askHumanGeneral(ctx, p, offer) {
+// offers：全场待选 offer 图——换一批必须排除别人手里待选的武将，否则会出现双将
+export async function askHumanGeneral(ctx, p, offer, offers = null) {
   const { state } = ctx;
   let current = offer;
   for (let guard = 0; guard < 60; guard++) {
@@ -114,8 +115,11 @@ async function askHumanGeneral(ctx, p, offer) {
       if (state.redealLeft > 0) {
         state.redealLeft -= 1;
         const taken = state.players.filter((x) => x.general).map((x) => x.general);
+        if (offers) for (const arr of offers.values()) taken.push(...arr);
+        for (const id of current) taken.push(id); // 当前这批也不再回来
         const lord = lordPlayer(state);
         current = dealOffer(state, taken, p.seat === lord.seat ? 5 : 3);
+        if (offers) offers.set(p.seat, current);
       }
       continue;
     }

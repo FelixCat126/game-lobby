@@ -2,6 +2,7 @@
 // 引擎通过 io.askHuman(question) 向人类提问，UI 渲染题板并把点击结果 resolve 回去。
 
 import { publicPiles, createActionTimeline, actionDuration } from './sanguosha/presentation.js';
+import { createAudio } from './sanguosha/audio.js';
 import { createState, distanceTo, hasSkill } from './sanguosha/state.js';
 import { runGame } from './sanguosha/actions.js';
 import { cardLabel, CARD_NAMES } from './sanguosha/cards.js';
@@ -63,6 +64,7 @@ export function createSanguoshaGame(root, options = {}) {
         </div>
         <div class="sg-top-actions">
           <label class="sg-pace-label">节奏 <select data-ref="pace" aria-label="对局节奏"><option value="0.55">快速</option><option value="1" selected>标准</option><option value="1.6">从容</option></select></label>
+          <button class="ghost-button sg-small-btn" data-ref="audioBtn" data-act="audio-toggle" title="音效开关（素材未放置时自动静默）">音效 开</button>
           <button class="ghost-button sg-small-btn" data-ref="restartBtn">重开一局</button>
         </div>
       </div>
@@ -118,7 +120,15 @@ export function createSanguoshaGame(root, options = {}) {
 
   let pace = 1;
   let spectateBoost = false; // 阵亡旁观加速：等待时长缩到 ~2%
+  let endSoundPlayed = false; // 结算音效只播一次
   let spectateChoice = null;  // 'fast' 已选加速观看（不重复弹横幅）
+  // 音效：探测已放置的授权素材（缺失静默），开关本机持久化
+  const audio = createAudio();
+  let audioOn = true;
+  try { audioOn = localStorage.getItem('sanguosha:audio') !== '0'; } catch {}
+  audio.setMuted(!audioOn);
+  refs.audioBtn.textContent = audioOn ? '音效 开' : '音效 关';
+  audio.probe(); // 异步探测，完成后可播放的键自动就绪
   try { const saved=Number(localStorage.getItem('sanguosha:pace')); if([0.55,1,1.6].includes(saved))pace=saved; } catch {}
   refs.pace.value=String(pace);
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -149,6 +159,7 @@ export function createSanguoshaGame(root, options = {}) {
     isAborted: () => destroyed,
     async askHuman(question, questionState=state) {
       await timeline.flush();
+      if (question.kind === 'play') audio.play('turn'); // 轮到你行动
       if(destroyed || questionState!==state || questionState.aborted)return null;
       return new Promise((resolve) => {
         // 关闭上一次问询的 overlay（避免旧 keep 标记残留 + 旧浮层阻挡新浮层）
@@ -409,6 +420,14 @@ export function createSanguoshaGame(root, options = {}) {
 
     // 结束覆盖层
     if (state.phase === 'gameOver' && !timeline.busy) {
+      if (!endSoundPlayed) {
+        endSoundPlayed = true;
+        const me = state.players[0];
+        const myCampWon = state.winner === 'lord' ? (me.identity === 'lord' || me.identity === 'loyal')
+          : state.winner === 'rebel' ? me.identity === 'rebel'
+          : state.winner === 'spy' ? me.identity === 'spy' : false;
+        audio.play(myCampWon ? 'win' : 'lose');
+      }
       const label = state.winner === 'lord' ? '主公与忠臣获胜' : state.winner === 'rebel' ? '反贼获胜' : state.winner === 'spy' ? '内奸获胜' : '平局';
       refs.overlay.innerHTML = `
         <div class="sg-over">
@@ -855,6 +874,13 @@ export function createSanguoshaGame(root, options = {}) {
       case 'end-confirm': answerHuman({type:'end'});return;
       case 'end-cancel': endConfirmation=false;scheduleRender();return;
       case 'decline': answerHuman(null); return;
+      case 'audio-toggle': {
+        audioOn = !audioOn;
+        audio.setMuted(!audioOn);
+        refs.audioBtn.textContent = audioOn ? '音效 开' : '音效 关';
+        try { localStorage.setItem('sanguosha:audio', audioOn ? '1' : '0'); } catch {}
+        return;
+      }
       case 'copy-log': {
         const text = logLines.map((l) => l.text).join('\n');
         navigator.clipboard?.writeText(text).then(() => {
@@ -1164,6 +1190,17 @@ export function createSanguoshaGame(root, options = {}) {
 
   function handleAction(action) {
     if (destroyed || !state) return;
+    // 音效映射（缺失素材的键静默跳过）
+    const SOUND_OF = {
+      dodge: 'dodge', heal: 'heal', dying: 'damage', death: 'death', judge: 'judge', reveal: 'judge', skill: 'trick', wugu: 'trick'
+    };
+    let soundKey = SOUND_OF[action.type] || null;
+    if (action.type === 'damage') soundKey = action.cardSub === 'shandian' ? 'thunder' : 'damage';
+    if (action.type === 'use') {
+      const EQUIP_SUBS = new Set(['gongnu','cixiong','qinggang','qinglong','zhangba','guanshi','fangtian','qilin','bagua','zhuque','guding','tengjia','baiyin','hanbing','horsePlus','horseMinus']);
+      soundKey = action.cardSub === 'sha' ? 'slash' : (EQUIP_SUBS.has(action.cardSub) ? 'equip' : 'trick');
+    }
+    if (soundKey) audio.play(soundKey);
     try {
       const color = ACTION_COLORS[action.cardSub || action.type] || ACTION_COLORS[action.type] || '#8ba3c7';
       const target = action.targetSeat != null ? state.players[action.targetSeat] : null;
@@ -1252,7 +1289,7 @@ export function createSanguoshaGame(root, options = {}) {
   function startGame(mode) {
     if (destroyed) return;
     if (mode != null) gameMode = mode; // 五/八人局切换（重开保持当前模式）
-    spectateBoost = false; spectateChoice = null;
+    spectateBoost = false; spectateChoice = null; endSoundPlayed = false;
     if (state) state.aborted = true;
     if(pending){pending.resolve(null);pending=null;}
     timeline.reset();clearAnimationTimers();inspectSeat=null;followLog=true;resetSel();refs.inspector.hidden=true;

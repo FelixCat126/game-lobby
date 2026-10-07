@@ -408,6 +408,9 @@ export function createSanguoshaGame(root, options = {}) {
     refs.roundStat.textContent = `第 ${state.turnCount} 回合 · ${state.turnSeat != null ? `行动：${esc(playerName(state.players[state.turnSeat]))}` : ''}`;
     refs.pileStat.textContent = `牌堆 ${state.drawPile.length} · 弃牌 ${state.discardPile.length}`;
 
+    // 五谷亮牌面板随渲染刷新可点态（轮到我选时卡片亮起）
+    if (wuguPanel) renderWuguPanel();
+
     // 座位（五人局隐藏未用槽位）
     const usedAreas = new Set(seatAreas().slice(0, state.players.length));
     for (const [area, slot] of Object.entries(seatSlots)) {
@@ -1023,6 +1026,9 @@ export function createSanguoshaGame(root, options = {}) {
       if (m !== gameMode && (m === 5 || m === 8)) startGame(m);
       return;
     }
+    // 五谷丰登亮牌点选
+    const wgBtn = e.target.closest('[data-wugu]');
+    if (wgBtn && pending?.question?.tag === 'wugu-pick') { answerHuman(wgBtn.dataset.wugu); return; }
     // 反间抽牌（覆盖层里的牌背）
     const fjBtn = e.target.closest('.sg-fj-back[data-card]');
     if (fjBtn) { answerHuman([fjBtn.dataset.card]); return; }
@@ -1209,6 +1215,8 @@ export function createSanguoshaGame(root, options = {}) {
   }
 
   let stageSeq=0;
+  // 五谷丰登亮牌面板状态：{cards, picked:{cardId: 选者名}}
+  let wuguPanel = null;
   function showStage(action) {
     const src=action.sourceSeat!=null?state.players[action.sourceSeat]:null;
     const sourceName=src?playerName(src):'牌堆';
@@ -1248,6 +1256,27 @@ export function createSanguoshaGame(root, options = {}) {
       el.style.transform = `translate(${to.x - from.x}px, ${to.y - from.y}px)`;
     });
     setTimeout(() => { el.remove(); }, 800);
+  }
+
+  // 五谷丰登亮牌面板：中央展示区，点选 + 标记谁选了哪张
+  function renderWuguPanel() {
+    const table = document.querySelector('.sg-table');
+    let panel = table?.querySelector('.sg-wugu-panel');
+    if (!wuguPanel) { panel?.remove(); return; }
+    if (!panel) {
+      panel = document.createElement('div');
+      panel.className = 'sg-wugu-panel';
+      table.appendChild(panel);
+    }
+    const myPick = pending?.question?.kind === 'choice' && pending.question.tag === 'wugu-pick' ? pending.question : null;
+    panel.innerHTML = wuguPanel.cards.map((c) => {
+      const pickedBy = wuguPanel.picked[c.id];
+      const clickable = !!(myPick && myPick.cards?.includes(c.id) && !pickedBy);
+      return `<button class="sg-wugu-card ${pickedBy ? 'sg-wugu-taken' : ''} ${clickable ? 'sg-wugu-pickable' : ''}" data-wugu="${c.id}" ${clickable ? '' : 'disabled'}>
+        <span class="sg-cardface ${cardFaceClass(c)}">${cardFaceInner(c)}</span>
+        ${pickedBy ? `<span class="sg-wugu-who">${esc(pickedBy)}</span>` : ''}
+      </button>`;
+    }).join('');
   }
 
   // 闪电命中：雷劈落在受击者座位 + 全桌白闪
@@ -1330,6 +1359,31 @@ export function createSanguoshaGame(root, options = {}) {
           actionShandianMove(action.sourceSeat, action.targetSeat);
           break;
         }
+        case 'heal-link': {
+          // 桃救命指向线：救命者 → 濒死者
+          if (action.sourceSeat != null && action.sourceSeat !== action.targetSeat) {
+            actionArrow(action.sourceSeat, action.targetSeat, '#3fe0bd');
+          }
+          actionBubble(action.targetSeat, `❤+${action.amount || 1}`, '#3fe0bd', 'sg-fx-bignum');
+          break;
+        }
+        case 'wugu-show': {
+          wuguPanel = { cards: action.cards || [], picked: {} };
+          renderWuguPanel();
+          break;
+        }
+        case 'wugu-pick': {
+          if (wuguPanel && action.cardId != null) {
+            wuguPanel.picked[action.cardId] = action.sourceSeat != null ? playerName(state.players[action.sourceSeat]) : '';
+            renderWuguPanel();
+          }
+          break;
+        }
+        case 'wugu-end': {
+          wuguPanel = null;
+          renderWuguPanel();
+          break;
+        }
         case 'dying': {
           actionBubble(action.targetSeat, '濒死！', '#ff5c5c', 'sg-fx-bignum');
           seatFx(action.targetSeat, 'sg-fx-dying', 2600);
@@ -1362,7 +1416,7 @@ export function createSanguoshaGame(root, options = {}) {
   function startGame(mode) {
     if (destroyed) return;
     if (mode != null) gameMode = mode; // 五/八人局切换（重开保持当前模式）
-    spectateBoost = false; spectateChoice = null; endSoundPlayed = false;
+    spectateBoost = false; spectateChoice = null; endSoundPlayed = false; wuguPanel = null; renderWuguPanel();
     audio.stopAll(); audioCues.reset();
     if (state) state.aborted = true;
     if(pending){pending.resolve(null);pending=null;}

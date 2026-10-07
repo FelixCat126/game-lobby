@@ -178,7 +178,9 @@ test('五谷丰登的用牌和展示事件只产生一次锦囊音效', async ()
   const card = f.grab('wugu');
   f.p.hand.push(card);
   await resolveUse(f.ctx, f.p, { cardIds: [card.id], targets: [] });
-  assert.deepEqual(f.events.map(e => e.type), ['use', 'wugu']);
+  const types = f.events.map(e => e.type);
+  assert.deepEqual([types[0], types[1], types.at(-1)], ['use', 'wugu-show', 'wugu-end'], '五谷事件：出牌→亮牌→（逐人选取）→结束');
+  assert.ok(types.slice(2, -1).every(t => t === 'wugu-pick'), '中间全是逐人选取');
   assert.deepEqual(f.sounds, ['trick']);
   assert.ok(f.s.players.every(p => p.hand.length === 1));
 });

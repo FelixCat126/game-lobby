@@ -1787,7 +1787,7 @@ export async function resolveUse(ctx, user, use) {
           if (c) shown.push(c);
         }
         ctx.log(`${ctx.playerName(user)} 使用【五谷丰登】，亮出 ${shown.map(cardLabel).join('、')}`, 'use');
-        ctx.emitAction({ type: 'wugu', sourceSeat: user.seat, cardName: `亮出 ${shown.length} 张` });
+        ctx.emitAction({ type: 'wugu-show', sourceSeat: user.seat, cardName: '五谷丰登', cards: shown.map((c) => ({ ...c })) });
         for (const p of aliveFromSeat(state, user.seat)) {
           if (state.phase === 'gameOver' || !p.alive || !shown.length) break;
           // 无言：徐庶的普通锦囊不能指定他人，他人的普通锦囊也不能指定徐庶
@@ -1799,13 +1799,16 @@ export async function resolveUse(ctx, user, use) {
           const options = shown.map((c) => ({ value: c.id, label: cardLabel(c) }));
           const ans = await ctx.ask(p, {
             kind: 'choice', tag: 'wugu-pick', quick: !p.isHuman,
+            cards: shown.map((c) => c.id), // UI 亮牌点选
             options, prompt: '【五谷丰登】请选择一张牌获得'
           });
           const pick = shown.find((c) => c.id === ans) || shown[0];
           shown.splice(shown.indexOf(pick), 1);
           p.hand.push(pick);
+          ctx.emitAction({ type: 'wugu-pick', sourceSeat: p.seat, cardId: pick.id, cardName: pick.name });
           ctx.log(`${ctx.playerName(p)} 从【五谷丰登】获得 ${cardLabel(pick)}`, 'use');
         }
+        ctx.emitAction({ type: 'wugu-end' });
         if (shown.length) toDiscard(state, shown);
         break;
       }

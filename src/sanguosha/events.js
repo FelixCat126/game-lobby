@@ -734,6 +734,7 @@ export async function dyingProcess(ctx, player, killer) {
       const amount = lord && player.identity === 'lord' && player.general === 'sunquan' && p !== player ? 2 : 1;
       player.hp += amount;
       acted = true;
+      ctx.emitAction({ type: 'heal-link', sourceSeat: p.seat, targetSeat: player.seat, amount }); // 救命指向线
       ctx.log(`${playerName(p)} 使用桃，${playerName(player)} 回复 ${amount} 点体力（${player.hp}/${player.maxHp}）`, 'heal');
       if (p !== player) recordBehavior(state, 'tao', p.seat, player.seat, amount);
       // 注：救主不自动明置——忠臣的隐藏价值高于反贼的自我暴露，亮了会立刻被集火

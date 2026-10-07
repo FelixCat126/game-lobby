@@ -5948,3 +5948,56 @@ button.die.held:active {
 .sg-over-group-lose { opacity: 0.55; margin-top: 8px; }
 .sg-over-group { display: flex; flex-direction: column; gap: 6px; }
 .sg-over-group .sg-over-row { border: 1px solid var(--panel-border); border-radius: 8px; padding: 5px 8px; }
+
+/* ===== 五谷丰登亮牌面板：中央点选 + 谁选了哪张 ===== */
+.sg-wugu-panel {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  translate: -50% -50%;
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  justify-content: center;
+  max-width: 74%;
+  padding: 10px;
+  border: 1px solid rgba(201, 167, 106, 0.45);
+  border-radius: 12px;
+  background: rgba(6, 12, 24, 0.92);
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.6);
+  z-index: 27;
+}
+.sg-wugu-card {
+  position: relative;
+  width: 54px;
+  padding: 0;
+  border: 2px solid transparent;
+  border-radius: 7px;
+  background: none;
+  cursor: default;
+}
+.sg-wugu-card > .sg-cardface { display: block; width: 100%; height: auto; aspect-ratio: var(--sg-card-ratio); }
+.sg-wugu-card.sg-wugu-pickable {
+  cursor: pointer;
+  border-color: #ffd97a;
+  box-shadow: 0 0 12px rgba(255, 217, 122, 0.45);
+  animation: sg-wugu-glow 1.1s ease-in-out infinite alternate;
+}
+@keyframes sg-wugu-glow {
+  from { box-shadow: 0 0 6px rgba(255, 217, 122, 0.3); }
+  to { box-shadow: 0 0 16px rgba(255, 217, 122, 0.65); }
+}
+.sg-wugu-card.sg-wugu-taken { opacity: 0.38; filter: grayscale(0.6); }
+.sg-wugu-who {
+  position: absolute;
+  left: 50%;
+  bottom: -6px;
+  translate: -50% 0;
+  white-space: nowrap;
+  font-size: 9.5px;
+  color: #ffd97a;
+  background: rgba(6, 12, 24, 0.85);
+  padding: 0 5px 1px;
+  border-radius: 5px;
+  border: 1px solid rgba(255, 217, 122, 0.4);
+}

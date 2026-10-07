@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 
 import { createState, applyGeneral } from '../src/sanguosha/state.js';
 import { createCtx, dealDamage, judge, autoReveal, flushDelayedReveals } from '../src/sanguosha/events.js';
-import { runTurn, resolveShaAt } from '../src/sanguosha/actions.js';
+import { runTurn, resolveShaAt, resolveUse } from '../src/sanguosha/actions.js';
 
 const OTHERS = ['lvbu', 'diaochan', 'zhangfei', 'caocao', 'ganning', 'guojia', 'guanyu'];
 
@@ -179,4 +179,51 @@ test('动效：闪电未命中移往下家时发射 shandian-move 动作', async
   assert.equal(mv.sourceSeat, me.seat, '来源是当前判定者');
   assert.equal(mv.targetSeat, 1, '移向下家 seat1');
   assert.ok(s.players[1].judgement.some((c) => c.sub === 'shandian'), '闪电确实移入下家判定区');
+});
+
+// 8. 五谷丰登发射 wugu-show/pick/end 序列（UI 亮牌点选面板的数据源）
+test('动效：五谷丰登发射 亮牌→逐人选取→结束 完整动作序列', async () => {
+  const s = setup();
+  const me = s.players[0];
+  const wg = (() => { const i = s.drawPile.findIndex((c) => c.sub === 'wugu'); return s.drawPile.splice(i, 1)[0]; })();
+  me.hand = [wg];
+  const actions = [];
+  const ctx = createCtx(s, mkIo(actions));
+  try { await resolveUse(ctx, me, { cardIds: [wg.id], targets: [] }); } catch (e) {}
+  const show = actions.find((a) => a.type === 'wugu-show');
+  assert.ok(show, '应有 wugu-show');
+  assert.equal(show.cards.length, 8, '亮出 8 张（8 人存活）');
+  const picks = actions.filter((a) => a.type === 'wugu-pick');
+  assert.ok(picks.length >= 7 && picks.length <= 8, `8 人各一次（AI 可能用刚到手的无懈抵消他人一份）：实际 ${picks.length}`);
+  assert.ok(picks.every((a) => a.cardId && a.sourceSeat != null), '每次选取带牌 id 与座位');
+  assert.equal(new Set(picks.map((a) => a.sourceSeat)).size, picks.length, '每人至多选一次');
+  assert.ok(actions.some((a) => a.type === 'wugu-end'), '应有 wugu-end');
+  // 顺序：show 在最前，end 在最后
+  const types = actions.map((a) => a.type);
+  assert.ok(types.indexOf('wugu-show') < types.indexOf('wugu-pick'), 'show 先于 pick');
+  assert.equal(types.lastIndexOf('wugu-end'), types.length - 1, 'end 收尾');
+});
+
+// 9. 濒死被救发射 heal-link 动作（救命指向线的数据源）
+test('动效：濒死被桃救回发射 heal-link（救命者→被救者）', async () => {
+  const s = setup({ human: false });
+  s.players.forEach((p) => { p.isHuman = false; });
+  const dying = s.players[2];
+  dying.hp = 1;
+  dying.hand = [];
+  const saver = s.players[1];
+  saver.isHuman = true;
+  saver.hand = [( () => { const i = s.drawPile.findIndex((c) => c.sub === 'tao'); return s.drawPile.splice(i, 1)[0]; })() ];
+  s.players.forEach((p) => { if (p !== saver && p !== dying) p.hand = []; });
+  const actions = [];
+  const ctx = createCtx(s, {
+    ...mkIo(actions),
+    askHuman: async (q) => (q.kind === 'respond' && q.need === 'tao' && q.options?.length ? q.options[0] : null)
+  });
+  try { await dealDamage(ctx, s.players[0], dying, 1, {}); } catch (e) {}
+  const link = actions.find((a) => a.type === 'heal-link');
+  assert.ok(link, '救回应有 heal-link 动作');
+  assert.equal(link.sourceSeat, saver.seat, '来源是救命者');
+  assert.equal(link.targetSeat, dying.seat, '目标是被救者');
+  assert.ok(dying.alive, '被救活');
 });

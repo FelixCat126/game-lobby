@@ -160,3 +160,23 @@ test('动效：南蛮入侵 use 动作带全部目标座位', async () => {
   assert.ok(use, 'AOE 应有 use 动作');
   assert.ok(Array.isArray(use.targetSeats) && use.targetSeats.length >= 7, `南蛮应带 7 个目标（实际 ${use.targetSeats?.length}）`);
 });
+
+// 7. 闪电移往下家发射 shandian-move 动作（UI 电弧跳移动效）
+test('动效：闪电未命中移往下家时发射 shandian-move 动作', async () => {
+  const s = setup();
+  const me = s.players[0];
+  me.hand = [];
+  me.judgement = [{ id: 'sd-mv', name: '闪电', sub: 'shandian', type: 'delay', suit: '♠', rank: 4 }];
+  // 判定牌设为安全牌（非黑桃2-9）
+  const i = s.drawPile.findIndex((c) => !(c.suit === '♠' && c.rank >= 2 && c.rank <= 9));
+  const [jc] = s.drawPile.splice(i, 1);
+  s.drawPile.push(jc);
+  const actions = [];
+  const ctx = createCtx(s, mkIo(actions));
+  try { await runTurn(ctx, me); } catch (e) {}
+  const mv = actions.find((a) => a.type === 'shandian-move');
+  assert.ok(mv, '闪电移动应有 shandian-move 动作');
+  assert.equal(mv.sourceSeat, me.seat, '来源是当前判定者');
+  assert.equal(mv.targetSeat, 1, '移向下家 seat1');
+  assert.ok(s.players[1].judgement.some((c) => c.sub === 'shandian'), '闪电确实移入下家判定区');
+});

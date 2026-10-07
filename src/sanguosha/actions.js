@@ -478,6 +478,7 @@ async function moveShandian(ctx, player, card) {
   if (next != null && next !== player.seat) {
     const moved = await ctx.takeCardAsync(card.id) || card;
     state.players[next].judgement.push(moved);
+    ctx.emitAction({ type: 'shandian-move', sourceSeat: player.seat, targetSeat: next, cardSub: 'shandian' });
     ctx.log(`【闪电】移至 ${ctx.playerName(state.players[next])} 的判定区`);
   } else {
     ctx.log('【闪电】无处可移，进入弃牌堆');

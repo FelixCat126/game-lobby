@@ -281,9 +281,11 @@ export function createSanguoshaGame(root, options = {}) {
     `;
   }
 
+  const PILE_ICONS = { fields: '🌾', quan: '⚖️', chun: '🍶', ni: '🗡️', buquPile: '🩹', huashenPool: '🎭' };
+
   function pileHtml(p) {
     return publicPiles(p).map(pile=>`<button class="sg-pile" data-inspect="${p.seat}" data-pile="${pile.key}" aria-label="查看${esc(p.generalName)}的${esc(pile.label)} ${pile.count} 张">
-      <span class="sg-pile-count">${pile.label}<b>${pile.count}</b></span>
+      <span class="sg-pile-count sg-pile-count-${pile.key}">${PILE_ICONS[pile.key] || ''}${pile.label}<b>${pile.count}</b></span>
       <span class="sg-pile-ranks">${pile.cards.map(c=>`<span class="${['♥','♦'].includes(c.suit)?'sg-pile-red':''}" title="${esc(cardLabel(c))}">${esc(c.suit)}${esc(rankText(c))}</span>`).join('')}${pile.active?esc(findGeneral(pile.active)?.name||''):''}</span>
     </button>`).join('');
   }
@@ -428,13 +430,25 @@ export function createSanguoshaGame(root, options = {}) {
           : state.winner === 'spy' ? me.identity === 'spy' : false;
         audio.play(myCampWon ? 'win' : 'lose');
       }
+      const winIds = state.winner === 'lord' ? ['lord', 'loyal'] : state.winner === 'rebel' ? ['rebel'] : state.winner === 'spy' ? ['spy'] : [];
       const label = state.winner === 'lord' ? '主公与忠臣获胜' : state.winner === 'rebel' ? '反贼获胜' : state.winner === 'spy' ? '内奸获胜' : '平局';
+      const isWinRow = (p) => winIds.includes(p.identity);
+      const overRow = (p) => {
+        const who = playerName(p);
+        const whoPart = who === p.generalName ? esc(who) : `${esc(who)} · ${esc(p.generalName)}`;
+        return `<div class="sg-over-row ${p.alive ? '' : 'sg-over-dead'} ${isWinRow(p) ? 'sg-over-win' : ''}"><span class="sg-over-portrait">${p.general ? generalArtHtml(p.general) : ''}</span><span>${whoPart} · <span class="sg-seal sg-seal-${p.identity}">${IDENTITY_LABEL[p.identity]}</span> · ${p.alive ? '存活' : '阵亡'}</span></div>`;
+      };
+      const winners = state.players.filter(isWinRow);
+      const losers = state.players.filter((p) => !isWinRow(p));
       refs.overlay.innerHTML = `
-        <div class="sg-over">
+        <div class="sg-over sg-over-${state.winner || 'draw'}">
+          <div class="sg-over-crown">${state.winner ? '🏆' : '🤝'}</div>
           <div class="sg-over-title">${esc(label)}</div>
-          <div class="sg-over-list">
-            ${state.players.map((p) => `<div class="sg-over-row ${p.alive ? '' : 'sg-over-dead'}"><span class="sg-over-portrait">${p.general ? generalArtHtml(p.general) : ''}</span><span>${esc(playerName(p))} · ${esc(p.generalName)} · <span class="sg-seal sg-seal-${p.identity}">${IDENTITY_LABEL[p.identity]}</span> · ${p.alive ? '存活' : '阵亡'}</span></div>`).join('')}
+          <div class="sg-over-stats">共 ${state.turnCount} 回合 · 阵亡 ${state.players.filter((p) => !p.alive).length} 人 · 存活 ${state.players.filter((p) => p.alive).length} 人</div>
+          <div class="sg-over-group sg-over-group-win">
+            ${winners.map(overRow).join('')}
           </div>
+          ${losers.length ? `<div class="sg-over-group sg-over-group-lose">${losers.map(overRow).join('')}</div>` : ''}
           <button class="sg-primary-btn" data-act="restart">再来一局</button>
         </div>`;
       refs.overlay.classList.add('sg-show');
@@ -1171,6 +1185,24 @@ export function createSanguoshaGame(root, options = {}) {
     refs.stage.scrollLeft=refs.stage.scrollWidth;
   }
 
+  // 闪电移动：电弧从当前判定者跳到下家（外层飞行 + 内层摆动）
+  function actionShandianMove(fromSeat, toSeat) {
+    const table = fxLayer(fromSeat);
+    const from = seatCenter(fromSeat);
+    const to = seatCenter(toSeat);
+    if (!table || !from || !to) return;
+    const el = document.createElement('div');
+    el.className = 'sg-fx-bolt-hop';
+    el.style.left = from.x + 'px';
+    el.style.top = from.y + 'px';
+    el.innerHTML = '<span class="sg-fx-bolt-hop-in">⚡</span>';
+    table.appendChild(el);
+    requestAnimationFrame(() => {
+      el.style.transform = `translate(${to.x - from.x}px, ${to.y - from.y}px)`;
+    });
+    setTimeout(() => { el.remove(); }, 800);
+  }
+
   // 闪电命中：雷劈落在受击者座位 + 全桌白闪
   function actionLightningStrike(seat) {
     const table = fxLayer(seat);
@@ -1255,6 +1287,10 @@ export function createSanguoshaGame(root, options = {}) {
         }
         case 'dodge': {
           actionBubble(action.sourceSeat, '闪！', '#3fe0bd', 'sg-fx-dodge-pop');
+          break;
+        }
+        case 'shandian-move': {
+          actionShandianMove(action.sourceSeat, action.targetSeat);
           break;
         }
         case 'dying': {

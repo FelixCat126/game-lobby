@@ -996,9 +996,10 @@ export async function spendResponseCards(ctx, player, ans) {
   }
   if (spent.length) {
     toDiscard(ctx.state, spent);
+    const responseId = `response:${ctx.responseSequence = (ctx.responseSequence || 0) + 1}`;
     // 响应牌（闪/杀/桃/无懈）也发到桌面中央（UI 飞牌动效）
     for (const c of spent) {
-      ctx.emitAction({ type: 'use', sourceSeat: owner.seat, cardName: ans.as || c.name, cardSub: c.sub, cards:[{...c}], response:true, targetSeats: [] });
+      ctx.emitAction({ type: 'use', sourceSeat: owner.seat, responseForSeat: player.seat, responseId, cardName: ans.as || c.name, cardSub: c.sub, cards:[{...c}], response:true, targetSeats: [] });
     }
   }
   await tuntianCheck(ctx, owner);
@@ -1113,8 +1114,9 @@ export async function finalizeResponse(ctx, player, ans, need) {
           if (card) spent.push(card);
         }
         toDiscard(ctx.state, spent);
+        const responseId = `response:${ctx.responseSequence = (ctx.responseSequence || 0) + 1}`;
         for (const c of spent) {
-          ctx.emitAction({ type: 'use', sourceSeat: owner.seat, cardName: a.as || c.name, cardSub: c.sub, cards:[{...c}], response:true, targetSeats: [] });
+          ctx.emitAction({ type: 'use', sourceSeat: owner.seat, responseForSeat: player.seat, responseId, cardName: a.as || c.name, cardSub: c.sub, cards:[{...c}], response:true, targetSeats: [] });
         }
         ctx.log(`${playerName(owner)} 响应【${skillNameTxt}】打出${need === 'sha' ? '杀' : '闪'}`, 'skill');
         return { via: skillNameTxt, providerSeat: owner.seat, cardIds: [] };

@@ -499,6 +499,10 @@ export const OFFICIAL_ART = {
       "name": "桃园结义",
       "path": "./src/sanguosha/artwork/cards/taoyuan.png?v=06995f0d1bd2"
     },
+    "wugu": {
+      "name": "五谷丰登",
+      "path": "./src/sanguosha/artwork/cards/wugu.png?v=f256efb8ee5cd"
+    },
     "nanman": {
       "name": "南蛮入侵",
       "path": "./src/sanguosha/artwork/cards/nanman.png?v=6a58d11e42dc"

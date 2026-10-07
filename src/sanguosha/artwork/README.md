@@ -1,6 +1,6 @@
 # 官方原画与自定义美术资源
 
-当前默认使用游卡官方原画：113 名武将、34 类游戏牌，并按具体名称匹配 6 匹坐骑。
+当前默认使用游卡官方原画：113 名武将、35 类游戏牌（包含五谷丰登），并按具体名称匹配 6 匹坐骑。
 
 - 武将：三国杀一将成名官网经典形象；马良来自三国杀 OL 官网。
 - 游戏牌：三国杀国战官网；青龙偃月刀、方天画戟来自官方势备篇专题；古锭刀使用军争篇实体卡牌图的百科镜像，来源清单明确标注，非官网直链。
@@ -46,7 +46,7 @@
 牌名叠在底部渐变遮罩上，左上角保留花色点数：
 
 - 基本牌：`sha`（杀）`shan`（闪）`tao`（桃）
-- 锦囊：`wuzhong` `chai` `shunshou` `juedou` `jiedao` `wuxie` `nanman` `wanjian` `taoyuan`
+- 锦囊：`wuzhong` `chai` `shunshou` `juedou` `jiedao` `wuxie` `nanman` `wanjian` `taoyuan` `wugu`
 - 延时：`lebusishu` `shandian`
 - 装备：`gongnu` `cixiong` `qinggang` `qinglong` `zhangba` `guanshi` `fangtian` `qilin` `bagua` `horsePlus` `horseMinus`
 

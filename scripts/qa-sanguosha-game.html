@@ -1,0 +1,231 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <base href="/">
+  <title>三国杀官方素材与音效验证桌</title>
+  <link rel="stylesheet" href="src/style.css?v=20261007-official-audio-v12">
+  <style>
+    body { display:block; padding:12px; overflow:auto; }
+    .qa-shell { max-width:1400px; margin:auto; }
+    .qa-toolbar { display:flex; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:8px; }
+    .qa-note { margin:6px 0; color:#b9c9de; font-size:13px; }
+    #qa-game { height:740px; min-height:640px; border:1px solid #304761; border-radius:16px; overflow:hidden; }
+    #qa-status { white-space:pre-wrap; font-size:12px; line-height:1.6; padding:10px; background:#101a29; border-radius:8px; }
+    #qa-media { white-space:pre-wrap; font-size:11px; max-height:230px; overflow:auto; }
+    .qa-shell button:disabled { opacity:.4; }
+    @media(max-width:600px) { body{padding:6px} #qa-game{height:910px;min-height:910px} }
+  </style>
+</head>
+<body>
+  <main class="qa-shell">
+    <div class="qa-toolbar">
+      <strong>固定八人局 · 原生 UI / 真实引擎验证桌</strong>
+      <button class="ghost-button" id="qa-wait">进入 AI 等待阶段</button>
+      <button class="ghost-button" id="qa-continue">继续玩家出牌</button>
+      <button class="ghost-button" id="qa-win">制造胜利结算</button>
+      <button class="ghost-button" id="qa-leave">离开游戏 destroy</button>
+    </div>
+    <p class="qa-note">场景控制只固定初始状态与切换阶段；选牌、五谷分牌、出牌结算、静音、重开均使用产品组件。请先在游戏内点击一次解锁音效。结束出牌会停在 AI 等待，点击“继续玩家出牌”开始下一回合。</p>
+    <div id="qa-game"></div>
+    <pre id="qa-status" aria-label="音效与游戏验证状态"></pre>
+    <details open><summary>真实 HTMLAudioElement 媒体事件（最新 30 条）</summary><pre id="qa-media"></pre></details>
+  </main>
+  <script type="module">
+    import { createSanguoshaGame } from '/src/sanguoshaGame.js?v=20261007-official-audio-v12';
+    import { createAudio } from '/src/sanguosha/audio.js?v=20261007-official-audio-v12';
+    import { createState, applyGeneral } from '/src/sanguosha/state.js';
+    import { createCtx, checkVictory, ABORT, GAME_OVER } from '/src/sanguosha/events.js';
+    import { buildPlayQuestion, resolveUse } from '/src/sanguosha/actions.js';
+    import { cardUseInfo } from '/src/sanguosha/moves.js';
+
+    const root = document.querySelector('#qa-game');
+    const status = document.querySelector('#qa-status');
+    const mediaStatus = document.querySelector('#qa-media');
+    const buttons = Object.fromEntries(['wait','continue','win','leave'].map(k => [k,document.querySelector(`#qa-${k}`)]));
+    const NativeAudio = window.Audio;
+    const elements = [], mediaEvents = [], attempts = {}, successes = {};
+    let audio, game, control, generation = 0, stopCalls = 0, destroyCalls = 0, left = false;
+    let lastAudioState = {}, lastAction = '', lastError = '';
+
+    function record(event, element, extra = '') {
+      const source = element?.currentSrc || element?.src || '';
+      const name = source.startsWith('data:') ? '静音解锁' : source.split('/').at(-1) || '(已清除)';
+      mediaEvents.push(`${new Date().toLocaleTimeString('zh-CN')} ${event} ${name}${extra ? ` ${extra}` : ''}`);
+      if (mediaEvents.length > 100) mediaEvents.shift();
+      renderStatus();
+    }
+
+    function TrackedAudio() {
+      const element = new NativeAudio();
+      elements.push(element);
+      for (const event of ['loadedmetadata','canplay','play','playing','pause','ended','error','emptied']) {
+        element.addEventListener(event, () => record(event, element,
+          event === 'error' ? `code=${element.error?.code || 0}` : ''));
+      }
+      return element;
+    }
+
+    function trackedAudio(options) {
+      const player = createAudio({ ...options, Audio:TrackedAudio, onChange(value) {
+        lastAudioState = value;
+        options.onChange?.(value);
+        renderStatus();
+      } });
+      const methods = {
+        play(key) {
+          attempts[key] = (attempts[key] || 0) + 1;
+          renderStatus();
+          return player.play(key).then(ok => {
+            if (ok) successes[key] = (successes[key] || 0) + 1;
+            renderStatus();
+            return ok;
+          });
+        },
+        stopAll() { stopCalls++; player.stopAll(); renderStatus(); },
+        destroy() { destroyCalls++; player.destroy(); renderStatus(); }
+      };
+      audio = new Proxy(player, { get(target,key) { return methods[key] || Reflect.get(target,key,target); } });
+      return audio;
+    }
+
+    function renderStatus() {
+      const audible = elements.filter(el => !el.paused && !el.ended && el.volume > 0 && !el.src.startsWith('data:'));
+      const counts = Object.keys(attempts).map(key => `${key}: 请求 ${attempts[key]} / 成功 ${successes[key] || 0}`).join(' | ') || '暂无播放请求';
+      status.textContent = [
+        `场景第 ${generation} 局 | ${left ? '已离开游戏' : control?.mode || '初始化'} | 等待问题：${control?.question || '无 pending'} | turnCount=${control?.state.turnCount ?? 0}`,
+        `音频：ready=${audio?.ready || false} muted=${audio?.muted || false} blocked=${audio?.blocked || false} destroyed=${audio?.destroyed || false} available=${audio?.availableKeys().length || 0}`,
+        `真实活动声道=${audible.length} | stopAll 调用=${stopCalls} | destroy 调用=${destroyCalls} | 游戏根元素=${root.children.length}`,
+        counts,
+        `最后动作：${lastAction || '无'}${lastError ? `\n错误：${lastError}` : ''}`
+      ].join('\n');
+      mediaStatus.textContent = mediaEvents.slice(-30).join('\n');
+      const idleOrPlay = control && !left && control.state.phase !== 'gameOver' && (!control.question || control.question === 'play');
+      buttons.wait.disabled = !idleOrPlay || control.mode === 'waiting';
+      buttons.win.disabled = !idleOrPlay;
+      buttons.continue.disabled = !control || left || control.mode !== 'waiting';
+      buttons.leave.disabled = left;
+      // Data attributes mirror the visible metrics for simple DOM-only QA reads.
+      status.dataset.activeVoices = String(audible.length);
+      status.dataset.destroyed = String(!!audio?.destroyed);
+      status.dataset.turnRequests = String(attempts.turn || 0);
+      status.dataset.pending = control?.question || '';
+    }
+
+    function initialState() {
+      control?.wake?.();
+      generation++;
+      const s = createState({ seed:7100701 });
+      s.phase = 'running'; s.activePhase = 'play'; s.turnSeat = 0; s.turnCount = 1;
+      const generals = ['dengai','zhonghui','chengpu','liufeng','zhoutai','zhaoyun','guanyu','sunquan'];
+      const identities = ['lord','loyal','rebel','rebel','loyal','rebel','rebel','spy'];
+      s.players.forEach((p,i) => {
+        p.isHuman = i === 0; p.identity = identities[i]; p.identityRevealed = i === 0;
+        applyGeneral(s,p,generals[i]);
+      });
+      function grab(sub) {
+        const index = s.drawPile.findIndex(c => c.sub === sub);
+        if (index < 0) throw new Error(`QA 缺少牌 ${sub}`);
+        return s.drawPile.splice(index,1)[0];
+      }
+      const me = s.players[0];
+      me.hp = me.maxHp - 2;
+      me.hand = ['wugu','tao','jiu','bagua','sha','shan','wuzhong'].map(grab);
+      me.fields = [grab('sha'),grab('shan')];
+      s.players[1].quan = [grab('sha'),grab('shan')];
+      s.players[2].chun = [grab('sha')];
+      s.players[3].ni = [grab('sha')];
+      for (const p of s.players.slice(1)) p.hand = [grab('sha'),grab('shan')];
+      return s;
+    }
+
+    async function run(state, io) {
+      const current = { state, mode:'play', requestedMode:null, question:null, wake:null };
+      control = current;
+      const ctx = createCtx(state, { ...io,
+        onAction(event) { lastAction = `${event.type} ${event.cardName || ''}`; io.onAction(event); renderStatus(); },
+        async askHuman(question) {
+          current.question = question.kind;
+          renderStatus();
+          try { return await io.askHuman(question); }
+          finally { current.question = null; renderStatus(); }
+        }
+      });
+      ctx.log('QA 固定场景：七张手牌、八名存活武将；使用真实出牌询问和结算。');
+      try {
+        while (!state.aborted && !io.isAborted() && state.phase !== 'gameOver') {
+          if (current.mode === 'win') {
+            for (const p of state.players) if (['rebel','spy'].includes(p.identity)) p.alive = false;
+            state.winner = checkVictory(state);
+            state.phase = 'gameOver';
+            ctx.log('QA 场景控制：主公与忠臣胜利，检验产品结算和声音。','gameover');
+            renderStatus();
+            break;
+          }
+          if (current.mode === 'waiting') {
+            state.turnSeat = 1; state.activePhase = 'play';
+            ctx.notify(); renderStatus();
+            await new Promise(resolve => current.wake = resolve);
+            current.wake = null;
+            continue;
+          }
+          state.turnSeat = 0; state.activePhase = 'play';
+          ctx.notify(); renderStatus();
+          const player = state.players[0];
+          const answer = await ctx.ask(player, buildPlayQuestion(ctx,player));
+          if (state.aborted || io.isAborted()) break;
+          if (!answer || answer.type === 'end') {
+            current.mode = current.requestedMode || 'waiting';
+            current.requestedMode = null;
+            continue;
+          }
+          if (answer.type !== 'card') { ctx.log('QA 场景请使用手牌进行验证。'); continue; }
+          const cards = answer.cardIds.map(id => player.hand.find(c => c.id === id)).filter(Boolean);
+          const info = cards.length === 1 ? cardUseInfo(ctx,player,cards[0],answer.as || null) : null;
+          if (!info?.ok || answer.targets.length < (info.min || 0) || answer.targets.length > (info.max || 0)
+            || answer.targets.some(seat => !info.targets.includes(seat))) {
+            ctx.log('QA：无效出牌，请重新选择。','warn'); continue;
+          }
+          await resolveUse(ctx,player,{cardIds:answer.cardIds,as:answer.as || null,targets:answer.targets});
+        }
+      } catch (error) {
+        if (error !== ABORT && error !== GAME_OVER) {
+          lastError = error?.stack || String(error); renderStatus(); throw error;
+        }
+      }
+      return { winner:state.winner, aborted:state.aborted };
+    }
+
+    function requestMode(mode) {
+      if (!control || left) return;
+      if (control.question === 'play') {
+        control.requestedMode = mode;
+        // Use the real UI answer path so no private pending promise remains.
+        root.querySelector('[data-act="cancel"]')?.click();
+        root.querySelector('[data-act="end"]')?.click();
+      } else if (!control.question) {
+        control.mode = mode;
+        control.wake?.();
+      }
+      renderStatus();
+    }
+
+    buttons.wait.addEventListener('click', () => requestMode('waiting'));
+    buttons.win.addEventListener('click', () => requestMode('win'));
+    buttons.continue.addEventListener('click', () => {
+      if (!control || control.mode !== 'waiting') return;
+      control.state.turnCount++;
+      control.state.players[0].turnFlags = {};
+      control.mode = 'play'; control.wake?.(); renderStatus();
+    });
+    buttons.leave.addEventListener('click', () => {
+      if (left) return;
+      left = true; game.destroy(); control?.wake?.(); renderStatus();
+    });
+    game = createSanguoshaGame(root,{createInitialState:initialState,run,createAudio:trackedAudio});
+    renderStatus();
+    window.addEventListener('pagehide', () => { if (!left) { left=true; game.destroy(); control?.wake?.(); } },{once:true});
+  </script>
+</body>
+</html>

@@ -6,7 +6,8 @@ import {
 } from './state.js';
 import { targetFilter } from './skills.js';
 
-const NO_TARGET_CARDS = new Set(['wuzhong', 'nanman', 'wanjian', 'taoyuan', 'shandian']);
+const GLOBAL_TRICKS = new Set(['nanman', 'wanjian', 'taoyuan', 'wugu']);
+const NO_TARGET_CARDS = new Set(['wuzhong', ...GLOBAL_TRICKS, 'shandian']);
 const DISTANCE_ONE = new Set(['shunshou']);
 
 // 一名角色对某张牌的使用信息
@@ -19,7 +20,9 @@ export function cardUseInfo(ctx,player,card,asName=null) {
   if(player.turnFlags.qiaoshuo==='lose'&&['trick','delay'].includes(type))return blocked('巧说：拼点未赢，本回合不能使用锦囊');
   const effective={...card,type};
   const info=baseCardUseInfo(ctx,player,effective,asName);
-  if(player.turnFlags.zhuikong && ['nanman','wanjian','taoyuan'].includes(card.sub))return blocked('惴恐：不能指定其他角色');
+  const globalTrick = GLOBAL_TRICKS.has(asName ? subOfName(asName) : card.sub);
+  if(player.turnFlags.zhuikong && globalTrick)return blocked('惴恐：不能指定其他角色');
+  if(player.turnFlags.zishou && globalTrick)return blocked('自守：本回合不能对其他角色使用牌');
   if(player.turnFlags.zhuikong){info.targets=info.targets.filter(s=>s===player.seat);if(info.min>info.targets.length)info.ok=false;}
   if(player.turnFlags.qiaoshuo==='win'&&['basic','trick'].includes(type)&&info.ok){
     const name=asName||card.name;const add=othersFromSeat(ctx.state,player.seat).filter(t=>!targetFilter(ctx,player,name,t)&&!info.targets.includes(t.seat));
@@ -54,7 +57,7 @@ function baseCardUseInfo(ctx, player, card, asName = null) {
     if (sub === 'shandian' && isBlack(card) && hasSkill(player, 'weimu')) {
       return { ok: false, reason: '帷幕：黑色锦囊对你无效', targets: [], min: 0, max: 0 };
     }
-    if ((sub === 'nanman' || sub === 'wanjian' || sub === 'taoyuan') && wuyanUser) {
+    if (GLOBAL_TRICKS.has(sub) && wuyanUser) {
       return { ok: false, reason: '无言：锦囊不能指定其他角色', targets: [], min: 0, max: 0 };
     }
     return { ok: true, targets: [], min: 0, max: 0 };

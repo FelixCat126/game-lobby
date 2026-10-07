@@ -2,6 +2,8 @@
 
 全部官方原画的页面、图片地址、尺寸和校验值见 [official-sources.json](official-sources.json)。武将默认取官网经典形象，卡面取官网卡牌介绍及势备篇专题。图片版权归原权利人。
 
+五谷丰登：来自[三国杀国战官网卡牌介绍](https://guozhan.sanguosha.com/a/kapaiyilan/youxipai/jinnanpai/2013/0128/110.html)，[官网原图](https://guozhan.sanguosha.com/uploads/allimg/130128/1-13012Q45R62E.png)保留为 `cards/wugu.png`（240×337，未改画面）。
+
 以下是仍保留作加载失败回退的旧人物图片来源，并非当前默认图片。
 
 # 美术版权出处（CREDITS）

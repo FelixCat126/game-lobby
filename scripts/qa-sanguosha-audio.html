@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>三国杀官方音效验收</title>
+<style>body{font:16px system-ui;background:#101c2a;color:#e4ebf4;padding:24px;max-width:1100px;margin:auto}button{font:inherit;padding:10px;margin:4px;border-radius:8px}pre{white-space:pre-wrap;background:#17283b;padding:16px}li{margin:6px 0}.ok{color:#8ce8b3}.fail{color:#ff8a8a}</style>
+<h1>三国杀官方音效验收</h1>
+<p>点击后用实际 HTMLAudioElement 逐项检查 playing → ended。此页仅用于开发验收，不随生产包发布。</p>
+<button id="run">验证全部 14 项</button><button id="stress">验证 4 声道上限</button><button id="mute">播放中静音检查</button><button id="destroy">播放中销毁检查</button>
+<pre id="status">初始化</pre><ol id="results"></ol>
+<script type="module">
+import {createAudio,SOUND_MANIFEST} from '/src/sanguosha/audio.js';
+const media=[],results=document.querySelector('#results'),status=document.querySelector('#status');
+let player,busy=false,played=0,ended=0,errors=0;
+function NativeAudio(){const el=new Audio();media.push(el);for(const name of ['playing','ended','error','pause'])el.addEventListener(name,()=>{if(name==='playing')played++;if(name==='ended')ended++;if(name==='error')errors++;draw();});return el;}
+function draw(){status.textContent=JSON.stringify({ready:player?.ready,available:player?.availableKeys().length,unlocked:player?.unlocked,blocked:player?.blocked,muted:player?.muted,destroyed:player?.destroyed,voices:media.length,active:media.filter(el=>!el.paused&&!el.ended).length,played,ended,errors,busy},null,2);}
+function record(label,ok,extra=''){const li=document.createElement('li');li.className=ok?'ok':'fail';li.textContent=`${ok?'PASS':'FAIL'} ${label} ${extra}`;results.append(li);draw();}
+const delay=ms=>new Promise(r=>setTimeout(r,ms));
+async function waitUntil(fn,ms=5000){const deadline=Date.now()+ms;while(!fn()&&Date.now()<deadline)await delay(25);return fn();}
+async function reset(){player?.destroy();media.length=0;played=ended=errors=0;player=createAudio({base:'/src/sanguosha/audio/',Audio:NativeAudio,volume:.65,onChange:draw});await player.probe();draw();}
+async function prepare(){if(busy)return false;busy=true;draw();if(player.destroyed){await reset();}player.setMuted(false);return true;}
+document.querySelector('#run').onclick=async()=>{if(!await prepare())return;try{record('首手势静音预热',await player.unlock());for(const key of Object.keys(SOUND_MANIFEST)){const before=ended,err=errors;const ok=await player.play(key);const complete=await waitUntil(()=>ended>before||errors>err);record(key,ok&&complete&&ended>before&&errors===err,`playing=${ok}, ended=${ended>before}`);}record('全部资源解码',errors===0&&player.availableKeys().length===14);}finally{busy=false;draw();}};
+document.querySelector('#stress').onclick=async()=>{if(!await prepare())return;try{await player.unlock();const starts=await Promise.all(Array.from({length:20},()=>player.play('win')));record('20 次并发只占 4 声道',starts.filter(Boolean).length===4&&media.length===4,`成功 ${starts.filter(Boolean).length} / 元素 ${media.length}`);player.stopAll();record('stopAll 无残留',media.every(el=>el.paused));}finally{busy=false;draw();}};
+document.querySelector('#mute').onclick=async()=>{if(!await prepare())return;try{await player.unlock();const ok=await player.play('win');await delay(150);player.setMuted(true);record('播放中立即静音',ok&&media.every(el=>el.paused));record('静音后拒绝新声音',await player.play('slash')===false);}finally{busy=false;draw();}};
+document.querySelector('#destroy').onclick=async()=>{if(!await prepare())return;try{await player.unlock();const ok=await player.play('win');player.destroy();await delay(50);record('销毁停止并释放全部声道',ok&&media.every(el=>el.paused&&!el.getAttribute('src'))&&player.destroyed);}finally{busy=false;draw();}};
+await reset();
+</script></html>

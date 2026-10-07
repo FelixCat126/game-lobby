@@ -1118,6 +1118,15 @@
       "height": 337,
       "sha256": "06995f0d1bd21023998d98720387497fbe5d4279132e758f7405b63ba494a864"
     },
+    "wugu": {
+      "name": "五谷丰登",
+      "path": "src/sanguosha/artwork/cards/wugu.png",
+      "page": "https://guozhan.sanguosha.com/a/kapaiyilan/youxipai/jinnanpai/2013/0128/110.html",
+      "url": "https://guozhan.sanguosha.com/uploads/allimg/130128/1-13012Q45R62E.png",
+      "width": 240,
+      "height": 337,
+      "sha256": "f256efb8ee5cdbbc19cefa471d81ce294f0e71d6ed9367258947014178e3a94a"
+    },
     "nanman": {
       "name": "南蛮入侵",
       "path": "src/sanguosha/artwork/cards/nanman.png",

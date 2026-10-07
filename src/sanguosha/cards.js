@@ -63,6 +63,10 @@ const SHA_SPEC = [
   ['♦', 2], ['♦', 2], ['♦', 3], ['♦', 3], ['♦', 4], ['♦', 5]
 ];
 
+// 军争属性杀（官方军争篇：火杀×5、雷杀×9）
+const FIRE_SHA_SPEC = [['♥', 4], ['♥', 7], ['♥', 10], ['♦', 4], ['♦', 5]];
+const THUNDER_SHA_SPEC = [['♠', 5], ['♠', 6], ['♠', 8], ['♠', 9], ['♣', 6], ['♣', 7], ['♣', 8], ['♣', 9], ['♣', 10]];
+
 const SHAN_SPEC = [
   ['♦', 2], ['♦', 2], ['♦', 3], ['♦', 3], ['♦', 4], ['♦', 4], ['♦', 5],
   ['♦', 5], ['♦', 6], ['♦', 6], ['♦', 7], ['♦', 8], ['♦', 9], ['♦', 10], ['♦', 13]
@@ -110,15 +114,16 @@ const EQUIP_SPEC = [
 let uid = 0;
 const horseCounter = { horseMinus: 0, horsePlus: 0 };
 
-function makeCard(sub, suit, rank) {
+function makeCard(sub, suit, rank, opts = {}) {
   const type = CARD_TYPES[sub];
   const card = {
     id: `c${++uid}`,
     sub,
-    name: CARD_NAMES[sub],
+    name: opts.name || CARD_NAMES[sub],
     suit,
     rank,
-    type
+    type,
+    ...(opts.nature ? { nature: opts.nature } : {})
   };
   if (type === 'equip') {
     if (sub === 'horseMinus' || sub === 'horsePlus') {
@@ -151,6 +156,8 @@ export function buildDeck() {
   const deck = [];
   JIU_SPEC.forEach(([s, r]) => deck.push(makeCard('jiu', s, r)));
   SHA_SPEC.forEach(([s, r]) => deck.push(makeCard('sha', s, r)));
+  FIRE_SHA_SPEC.forEach(([s, r]) => deck.push(makeCard('sha', s, r, { name: '火杀', nature: 'fire' })));
+  THUNDER_SHA_SPEC.forEach(([s, r]) => deck.push(makeCard('sha', s, r, { name: '雷杀', nature: 'thunder' })));
   SHAN_SPEC.forEach(([s, r]) => deck.push(makeCard('shan', s, r)));
   TAO_SPEC.forEach(([s, r]) => deck.push(makeCard('tao', s, r)));
   TRICK_SPEC.forEach(([sub, list]) => list.forEach(([s, r]) => deck.push(makeCard(sub, s, r))));

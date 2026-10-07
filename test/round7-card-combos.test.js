@@ -444,3 +444,66 @@ test('决斗 + 无双（吕布）：需 2 张杀响应', async () => {
   try { await resolveUse(ctx, me, { cardIds: [jd.id], targets: [1] }); } catch (e) { if (e !== AUDIT_GAME_OVER && e !== AUDIT_ABORT) throw e; }
   assert.ok(s.players[1].hp <= 3, '吕布无双需 2 张杀响应');
 });
+
+// ===== 军争属性杀（火杀/雷杀） =====
+
+test('火杀对藤甲：火焰伤害+1（2 点）', async () => {
+  const s = setup({ idents: ['rebel', 'rebel', 'rebel', 'rebel', 'spy', 'loyal', 'rebel'] });
+  const me = s.players[0];
+  const target = s.players[1];
+  target.equips.armor = grab(s, 'tengjia');
+  target.hand = [];
+  const fireSha = { ...grab(s, 'sha'), name: '火杀', nature: 'fire' };
+  me.hand = [fireSha];
+  const ctx = createCtx(s, mkIo([], []));
+  try { await resolveShaAt(ctx, me, fireSha, target, 0); } catch (e) { if (e !== AUDIT_GAME_OVER && e !== AUDIT_ABORT) throw e; }
+  assert.equal(target.hp, target.maxHp - 2, '火杀对藤甲 2 点伤害（火焰+1）');
+});
+
+test('雷杀对藤甲：正常 1 点伤害（藤甲只挡普通杀）', async () => {
+  const s = setup({ idents: ['rebel', 'rebel', 'rebel', 'rebel', 'spy', 'loyal', 'rebel'] });
+  const me = s.players[0];
+  const target = s.players[1];
+  target.equips.armor = grab(s, 'tengjia');
+  target.hand = [];
+  const thunderSha = { ...grab(s, 'sha'), name: '雷杀', nature: 'thunder' };
+  me.hand = [thunderSha];
+  const ctx = createCtx(s, mkIo([], []));
+  try { await resolveShaAt(ctx, me, thunderSha, target, 0); } catch (e) { if (e !== AUDIT_GAME_OVER && e !== AUDIT_ABORT) throw e; }
+  assert.equal(target.hp, target.maxHp - 1, '雷杀对藤甲正常 1 点伤害');
+});
+
+test('火杀命中横置目标：火焰伤害沿铁索传导', async () => {
+  const s = setup({ idents: ['rebel', 'rebel', 'rebel', 'rebel', 'spy', 'loyal', 'rebel'] });
+  const me = s.players[0];
+  const a = s.players[1];
+  const b = s.players[2];
+  a.chained = true;
+  b.chained = true;
+  a.hand = [];
+  const fireSha = { ...grab(s, 'sha'), name: '火杀', nature: 'fire' };
+  me.hand = [fireSha];
+  const hpA = a.hp;
+  const hpB = b.hp;
+  const ctx = createCtx(s, mkIo([], []));
+  try { await resolveShaAt(ctx, me, fireSha, a, 0); } catch (e) { if (e !== AUDIT_GAME_OVER && e !== AUDIT_ABORT) throw e; }
+  assert.equal(a.hp, hpA - 1, '起点受火杀伤害');
+  assert.equal(b.hp, hpB - 1, '火焰沿铁索传导');
+});
+
+test('朱雀羽扇：普通杀可变火杀（对藤甲 2 点）', async () => {
+  const s = setup({ idents: ['rebel', 'rebel', 'rebel', 'rebel', 'spy', 'loyal', 'rebel'] });
+  const me = s.players[0];
+  me.isHuman = true;
+  me.equips.weapon = grab(s, 'zhuque');
+  const target = s.players[1];
+  target.equips.armor = grab(s, 'tengjia');
+  target.hand = [];
+  const sha = grab(s, 'sha'); // 普通杀
+  me.hand = [sha];
+  const ctx = createCtx(s, mkIo([
+    (q) => (q.kind === 'choice' ? (q.options.find((o) => o.value === 'yes')?.value ?? q.options[0].value) : null)
+  ]));
+  try { await resolveShaAt(ctx, me, sha, target, 0); } catch (e) { if (e !== AUDIT_GAME_OVER && e !== AUDIT_ABORT) throw e; }
+  assert.equal(target.hp, target.maxHp - 2, '朱雀羽扇：普通杀转火杀，对藤甲 2 点');
+});

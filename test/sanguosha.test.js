@@ -18,16 +18,16 @@ const SILENT_IO = { log() {}, onState() {}, wait: async () => {}, isAborted: () 
 
 // ---------- 牌堆 ----------
 
-test('牌堆共 129 张（标准 106 含五谷丰登×2 + 军争 23）且 id 唯一', () => {
+test('牌堆共 143 张（标准 106 含五谷×2 + 军争 37 含火杀5雷杀9）且 id 唯一', () => {
   const deck = buildDeck();
-  assert.equal(deck.length, 129);
-  assert.equal(new Set(deck.map((c) => c.id)).size, 129);
+  assert.equal(deck.length, 143);
+  assert.equal(new Set(deck.map((c) => c.id)).size, 143);
 });
 
 test('关键牌张数与标准版一致', () => {
   const deck = buildDeck();
   const count = (sub) => deck.filter((c) => c.sub === sub).length;
-  assert.equal(count('sha'), 30);
+  assert.equal(count('sha'), 44); // 标准 30 + 军争火杀 5 + 雷杀 9
   assert.equal(count('shan'), 15);
   assert.equal(count('tao'), 8);
   assert.equal(count('wuxie'), 4);

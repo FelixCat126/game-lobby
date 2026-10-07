@@ -77,6 +77,7 @@ export function createSanguoshaGame(root, options = {}) {
           </div>
         </div>
         <div class="sg-side">
+          <div class="sg-log-head"><span>战报</span><button class="ghost-button sg-small-btn" data-act="copy-log" title="复制全部战报">复制</button><button class="ghost-button sg-small-btn" data-act="hand-sort" data-ref="handSortBtn" title="切换手牌排序">排序</button></div>
           <div class="sg-log" data-ref="log" tabindex="0" aria-label="对局记录"></div><button class="sg-log-latest ghost-button" data-ref="logLatest" data-log-latest hidden>回到最新 ↓</button>
         </div>
       </div>
@@ -110,10 +111,14 @@ export function createSanguoshaGame(root, options = {}) {
   let inspectSeat = null;
   let followLog = true;
   let endConfirmation = false;
+  let handSortMode = false; // 手牌按类型/花色排序（默认获得顺序）
+  try { handSortMode = localStorage.getItem('sanguosha:handSort') === '1'; } catch {}
 
   // ----- io 桥 -----
 
   let pace = 1;
+  let spectateBoost = false; // 阵亡旁观加速：等待时长缩到 ~2%
+  let spectateChoice = null;  // 'fast' 已选加速观看（不重复弹横幅）
   try { const saved=Number(localStorage.getItem('sanguosha:pace')); if([0.55,1,1.6].includes(saved))pace=saved; } catch {}
   refs.pace.value=String(pace);
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -127,7 +132,7 @@ export function createSanguoshaGame(root, options = {}) {
       animationTimers.set(id,()=>{clearTimeout(id);resolve();});});
   }
   function clearAnimationTimers(){for(const cancel of animationTimers.values())cancel();animationTimers.clear();}
-  const timeline=createActionTimeline({present:handleAction,wait:action=>wait(actionDuration(action,pace,reducedMotion)),onIdle:scheduleRender});
+  const timeline=createActionTimeline({present:handleAction,wait:action=>wait(actionDuration(action,spectateBoost?0.05:pace,reducedMotion)),onIdle:scheduleRender});
   refs.pace.addEventListener('change',()=>{pace=Number(refs.pace.value)||1;try{localStorage.setItem('sanguosha:pace',String(pace));}catch{}});
   refs.log.addEventListener('scroll',()=>{followLog=refs.log.scrollHeight-refs.log.scrollTop-refs.log.clientHeight<24;refs.logLatest.hidden=followLog;});
 
@@ -140,7 +145,7 @@ export function createSanguoshaGame(root, options = {}) {
     },
     onState() { scheduleRender(); },
     onAction(action) { timeline.enqueue(action); },
-    async wait(ms) { const current=state; await timeline.flush(); if(current!==state||destroyed)return; await wait(Math.min(ms, 400) * pace); },
+    async wait(ms) { const current=state; await timeline.flush(); if(current!==state||destroyed)return; await wait(Math.min(ms, 400) * pace * (spectateBoost ? 0.02 : 1)); },
     isAborted: () => destroyed,
     async askHuman(question, questionState=state) {
       await timeline.flush();
@@ -486,7 +491,13 @@ export function createSanguoshaGame(root, options = {}) {
       return;
     }
     const handScroll=refs.hand.scrollLeft;
-    refs.hand.innerHTML = me.hand.map((c) => handCardHtml(c)).join('');
+    const cards = handSortMode
+      ? me.hand.slice().sort((a, b) => {
+          const typeRank = { basic: 0, equip: 1, trick: 2, delay: 3 };
+          return (typeRank[a.type] - typeRank[b.type]) || String(a.suit).localeCompare(String(b.suit)) || ((a.rank || 0) - (b.rank || 0));
+        })
+      : me.hand;
+    refs.hand.innerHTML = cards.map((c) => handCardHtml(c)).join('');
     refs.hand.scrollLeft=handScroll;
   }
 
@@ -495,6 +506,15 @@ export function createSanguoshaGame(root, options = {}) {
     const prompt = refs.prompt;
     const skillbar = refs.skillbar;
     if (!q) {
+      const meDead = state && !state.players[0].alive && state.phase === 'running';
+      if (meDead && !spectateChoice && !spectateBoost) {
+        // 阵亡旁观：给两个选择——加速观看或直接快进到结局
+        prompt.innerHTML = `<span class="sg-prompt-text">你已阵亡</span>`;
+        skillbar.innerHTML = `<button class="sg-primary-btn" data-act="spectate-fast">加速观看</button>`
+          + `<button class="ghost-button" data-act="spectate-skip">跳过旁观，直接看结果</button>`;
+        refs.guidance.textContent = '';
+        return;
+      }
       prompt.textContent = state?.phase === 'gameOver' ? '本局已结束' : timeline.busy?'正在结算场上行动…':`${state.turnSeat!=null?playerName(state.players[state.turnSeat]):'其他角色'}正在行动…`;
       refs.guidance.textContent='';
       skillbar.innerHTML = '';
@@ -835,6 +855,34 @@ export function createSanguoshaGame(root, options = {}) {
       case 'end-confirm': answerHuman({type:'end'});return;
       case 'end-cancel': endConfirmation=false;scheduleRender();return;
       case 'decline': answerHuman(null); return;
+      case 'copy-log': {
+        const text = logLines.map((l) => l.text).join('\n');
+        navigator.clipboard?.writeText(text).then(() => {
+          logLines.push({ text: '战报已复制到剪贴板', kind: 'info' });
+          scheduleRender();
+        }).catch(() => {});
+        return;
+      }
+      case 'hand-sort': {
+        handSortMode = !handSortMode;
+        try { localStorage.setItem('sanguosha:handSort', handSortMode ? '1' : '0'); } catch {}
+        if (refs.handSortBtn) refs.handSortBtn.classList.toggle('sg-active', handSortMode);
+        scheduleRender();
+        return;
+      }
+      case 'spectate-fast': {
+        spectateChoice = 'fast';
+        pace = 0.55;
+        refs.pace.value = '0.55';
+        try { localStorage.setItem('sanguosha:pace', '0.55'); } catch {}
+        scheduleRender();
+        return;
+      }
+      case 'spectate-skip': {
+        spectateBoost = true;
+        scheduleRender();
+        return;
+      }
       case 'cancel-zb': sel.respondOpt = null; sel.cards = []; scheduleRender(); return;
       case 'confirm-zb': answerHuman({ special: 'zhangba', cardIds: sel.cards.slice(), via: '丈八蛇矛', as: '杀' }); return;
       case 'confirm-targets':
@@ -1124,7 +1172,7 @@ export function createSanguoshaGame(root, options = {}) {
       switch (action.type) {
         case 'use': {
           const names = { sha: '杀', shan: '闪', tao: '桃', juedou: '决斗', chai: '拆', shunshou: '顺', wuxie: '无懈',
-            nanman: '南蛮', wanjian: '万箭', taoyuan: '桃园', lebusishu: '乐', shandian: '闪电', wuzhong: '无中', jiedao: '借刀',
+            nanman: '南蛮', wanjian: '万箭', taoyuan: '桃园', wugu: '五谷', lebusishu: '乐', shandian: '闪电', wuzhong: '无中', jiedao: '借刀',
             huogong: '火攻', tiesuo: '铁索', bingliang: '兵粮', jiu: '酒',
             gongnu: '连弩', cixiong: '雌雄', qinggang: '青釭', qinglong: '青龙', zhangba: '丈八', guanshi: '贯石',
             fangtian: '方天', qilin: '麒麟', bagua: '八卦', zhuque: '朱雀', guding: '古锭', tengjia: '藤甲', baiyin: '白银',
@@ -1180,6 +1228,7 @@ export function createSanguoshaGame(root, options = {}) {
         case 'death': {
           actionBubble(action.targetSeat, `阵亡·${action.cardName || ''}`, '#ff5c5c', 'sg-fx-death');
           seatFx(action.targetSeat, 'sg-fx-death-fade', 1500);
+          seatFx(action.targetSeat, 'sg-fx-death-flip', 900); // 身份牌翻转揭晓
           break;
         }
         case 'reveal': {
@@ -1203,6 +1252,7 @@ export function createSanguoshaGame(root, options = {}) {
   function startGame(mode) {
     if (destroyed) return;
     if (mode != null) gameMode = mode; // 五/八人局切换（重开保持当前模式）
+    spectateBoost = false; spectateChoice = null;
     if (state) state.aborted = true;
     if(pending){pending.resolve(null);pending=null;}
     timeline.reset();clearAnimationTimers();inspectSeat=null;followLog=true;resetSel();refs.inspector.hidden=true;

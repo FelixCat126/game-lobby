@@ -1776,6 +1776,38 @@ export async function resolveUse(ctx, user, use) {
           if (p.hp < p.maxHp) ctx.heal(p, 1);
         }
         break;
+      case 'wugu': {
+        // 五谷丰登：亮出存活角色数的牌，从使用者开始按座次各选一张（每份可被无懈）
+        const alive = alivePlayers(state);
+        const shown = [];
+        for (let i = 0; i < alive.length; i++) {
+          refillDrawPile(state);
+          const c = state.drawPile.pop();
+          if (c) shown.push(c);
+        }
+        ctx.log(`${ctx.playerName(user)} 使用【五谷丰登】，亮出 ${shown.map(cardLabel).join('、')}`, 'use');
+        ctx.emitAction({ type: 'wugu', sourceSeat: user.seat, cardName: `亮出 ${shown.length} 张` });
+        for (const p of aliveFromSeat(state, user.seat)) {
+          if (state.phase === 'gameOver' || !p.alive || !shown.length) break;
+          // 无言：徐庶的普通锦囊不能指定他人，他人的普通锦囊也不能指定徐庶
+          if (p !== user && (hasSkill(p, 'wuyan') || hasSkill(user, 'wuyan'))) continue;
+          if (await ctx.askWuxie(cards[0], p, user)) {
+            ctx.log(`【五谷丰登】对 ${ctx.playerName(p)} 的发牌被无懈可击抵消`, 'skill');
+            continue;
+          }
+          const options = shown.map((c) => ({ value: c.id, label: cardLabel(c) }));
+          const ans = await ctx.ask(p, {
+            kind: 'choice', tag: 'wugu-pick', quick: !p.isHuman,
+            options, prompt: '【五谷丰登】请选择一张牌获得'
+          });
+          const pick = shown.find((c) => c.id === ans) || shown[0];
+          shown.splice(shown.indexOf(pick), 1);
+          p.hand.push(pick);
+          ctx.log(`${ctx.playerName(p)} 从【五谷丰登】获得 ${cardLabel(pick)}`, 'use');
+        }
+        if (shown.length) toDiscard(state, shown);
+        break;
+      }
       case 'lebusishu':
         if (targets[0]) {
           // 延时锦囊置入判定区时不可被无懈（判定阶段生效前才能无懈抵消）

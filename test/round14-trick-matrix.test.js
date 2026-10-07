@@ -294,3 +294,69 @@ test('铁索连环重铸：弃置铁索摸 1 张牌', async () => {
   try { await runTurn(ctx, me); } catch (e) {}
   assert.ok(!me.hand.some((c) => c.id === tiesuo.id), '铁索已弃置重铸');
 });
+
+// ===== 五谷丰登 =====
+
+test('五谷丰登：亮出存活数张牌，从使用者开始按座次各选一张', async () => {
+  const s = setup();
+  const me = s.players[0];
+  const wg = grab(s, 'wugu');
+  me.hand = [wg];
+  const picks = new Map();
+  const logs = [];
+  const ctx = createCtx(s, mkIo([
+    (q) => {
+      if (q.kind === 'choice' && q.tag === 'wugu-pick') {
+        const id = q.options[Math.floor(Math.random() * q.options.length)].value;
+        picks.set(q.seat, id);
+        return id;
+      }
+      return null;
+    }
+  ], logs));
+  const before = new Map(s.players.map((p) => [p.seat, p.hand.length]));
+  try { await resolveUse(ctx, me, { cardIds: [wg.id], targets: [] }); } catch (e) {}
+  for (const p of s.players) {
+    if (p.seat === me.seat) assert.equal(p.hand.length, 1, '使用者打出五谷后自己也选得一张');
+    else assert.equal(p.hand.length, before.get(p.seat) + 1, `seat${p.seat} 各得一张`);
+  }
+  const allPicks = [...picks.values()];
+  assert.equal(new Set(allPicks).size, allPicks.length, '每人拿到的牌互不相同');
+  assert.ok(logs.some((l) => l.includes('五谷丰登') && l.includes('亮出')), '亮牌日志');
+});
+
+test('五谷丰登：某人的那份可被无懈可击抵消', async () => {
+  const s = setup();
+  const me = s.players[0];
+  const wg = grab(s, 'wugu');
+  me.hand = [wg];
+  const blocker = s.players[2];
+  blocker.isHuman = true;
+  blocker.hand = [grab(s, 'wuxie')];
+  const blockerHand = blocker.hand.length;
+  const ctx = createCtx(s, mkIo([
+    (q) => {
+      if (q.kind === 'wuxie' && q.targetSeat === blocker.seat) return q.options[0];
+      if (q.kind === 'choice' && q.tag === 'wugu-pick') return q.options[0].value;
+      return null;
+    }
+  ]));
+  try { await resolveUse(ctx, me, { cardIds: [wg.id], targets: [] }); } catch (e) {}
+  assert.equal(blocker.hand.length, blockerHand - 1, '被无懈：不得牌（只消耗了无懈）');
+  assert.equal(s.players[1].hand.length, 1, '其他角色正常得牌');
+});
+
+test('五谷丰登：无言徐庶不能被五谷指定（他人也不得牌给他）', async () => {
+  const s = setup();
+  const me = s.players[0];
+  applyGeneral(s, s.players[2], 'xushu');
+  const xushu = s.players[2];
+  xushu.hand = [];
+  const wg = grab(s, 'wugu');
+  me.hand = [wg];
+  const ctx = createCtx(s, mkIo([
+    (q) => (q.kind === 'choice' && q.tag === 'wugu-pick' ? q.options[0].value : null)
+  ]));
+  try { await resolveUse(ctx, me, { cardIds: [wg.id], targets: [] }); } catch (e) {}
+  assert.equal(xushu.hand.length, 0, '无言：徐庶不得五谷的牌');
+});

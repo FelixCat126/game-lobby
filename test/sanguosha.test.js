@@ -18,10 +18,10 @@ const SILENT_IO = { log() {}, onState() {}, wait: async () => {}, isAborted: () 
 
 // ---------- 牌堆 ----------
 
-test('牌堆共 127 张（标准 104 + 军争 23）且 id 唯一', () => {
+test('牌堆共 129 张（标准 106 含五谷丰登×2 + 军争 23）且 id 唯一', () => {
   const deck = buildDeck();
-  assert.equal(deck.length, 127);
-  assert.equal(new Set(deck.map((c) => c.id)).size, 127);
+  assert.equal(deck.length, 129);
+  assert.equal(new Set(deck.map((c) => c.id)).size, 129);
 });
 
 test('关键牌张数与标准版一致', () => {

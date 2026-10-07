@@ -139,7 +139,14 @@ test('毅重：无防具时黑色杀无效，红色杀正常', async () => {
 test('心战：手牌多于上限时观三张取红桃', async () => {
   const s = skillGame('masu', { identity: 'rebel' });
   clearHands(s);
-  s.drawPile.push({ ...grab(s, 'tao'), suit: '♥', rank: 4 }, grab(s, 'sha'), grab(s, 'shan')); // 顶三张
+  // 显式钉死全部相关牌（不依赖洗牌序）：摸牌阶段摸走第1/2张，心战观看第3/4/5张
+  s.drawPile.push(
+    { ...grab(s, 'tao'), suit: '♥', rank: 4 },   // 第5张（心战观看第3张）
+    { ...grab(s, 'sha'), suit: '♠', rank: 2 },   // 第4张（心战观看第2张）
+    { ...grab(s, 'tao'), suit: '♥', rank: 9 },   // 第3张（心战观看第1张）
+    { ...grab(s, 'shan'), suit: '♦', rank: 5 },  // 第2张（摸牌阶段摸走）
+    { ...grab(s, 'sha'), suit: '♣', rank: 7 }    // 第1张（摸牌阶段摸走）
+  );
   const c1 = grab(s, 'tao'); const c2 = grab(s, 'shan'); const c3 = grab(s, 'chai'); const c4 = grab(s, 'tao');
   s.players[0].hand = [c1, c2, c3, c4];
   let plays = 0;
@@ -148,7 +155,7 @@ test('心战：手牌多于上限时观三张取红桃', async () => {
       if (q.kind !== 'play') return undefined;
       plays += 1;
       if (plays === 1) return { type: 'skill', skill: 'xinzhan' };
-      assert.equal(q.hand.length, 7, '出牌阶段技能结算后手牌数');
+      assert.equal(q.hand.length, 8, '出牌阶段技能结算后手牌数：4+摸2+心战取2红桃=8');
       return { type: 'end' };
     }
   ]);

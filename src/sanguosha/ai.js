@@ -610,6 +610,10 @@ function aiPlay(ctx, player) {
     if (player.hp <= 2 || woundedFriends > woundedEnemies) return cardAns(taoyuan);
   }
 
+  // 9.5 五谷丰登：我手牌少或友方不少于敌方时用（全场发牌，收益看阵营人数）
+  const wugu = hand.find((c) => c.sub === 'wugu');
+  if (wugu && useOk(ctx, player, wugu) && (hand.length <= 3 || friends.length >= enemies.length)) return cardAns(wugu);
+
   // 10. 闪电
   const shandian = hand.find((c) => c.sub === 'shandian');
   if (shandian && player.hp >= 3 && useOk(ctx, player, shandian)) return cardAns(shandian);

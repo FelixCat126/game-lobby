@@ -5885,3 +5885,25 @@ button.die.held:active {
 
 /* ===== 选将列表：固定每行一张卡（不再随宽度一/两行漂移） ===== */
 .sg-gen-list { grid-template-columns: 1fr; }
+
+/* ===== 战报头部（复制/排序按钮） ===== */
+.sg-log-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 4px 8px;
+  color: var(--muted);
+  font-size: 12px;
+  border-bottom: 1px solid var(--panel-border);
+}
+.sg-log-head .sg-small-btn { padding: 2px 8px; font-size: 11px; }
+
+/* ===== 阵亡翻牌：座位卡绕 Y 轴翻转揭晓身份 ===== */
+.sg-fx-death-flip { animation: sg-fx-death-flip 0.9s ease; transform-style: preserve-3d; }
+@keyframes sg-fx-death-flip {
+  0% { transform: rotateY(0deg); }
+  45% { transform: rotateY(90deg); }
+  55% { transform: rotateY(90deg); }
+  100% { transform: rotateY(0deg); }
+}

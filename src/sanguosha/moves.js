@@ -170,7 +170,7 @@ export function subOfName(name) {
   return {
     '杀': 'sha', '闪': 'shan', '桃': 'tao', '无中生有': 'wuzhong', '过河拆桥': 'chai',
     '顺手牵羊': 'shunshou', '决斗': 'juedou', '借刀杀人': 'jiedao', '无懈可击': 'wuxie',
-    '南蛮入侵': 'nanman', '万箭齐发': 'wanjian', '桃园结义': 'taoyuan',
+    '南蛮入侵': 'nanman', '万箭齐发': 'wanjian', '桃园结义': 'taoyuan', '五谷丰登': 'wugu',
     '乐不思蜀': 'lebusishu', '闪电': 'shandian',
     '酒': 'jiu', '火攻': 'huogong', '铁索连环': 'tiesuo', '兵粮寸断': 'bingliang'
   }[name] || name;

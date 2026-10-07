@@ -1064,10 +1064,7 @@ function validatePlayAnswer(ctx, player, ans) {
     if (!ids.length) return null;
     const as = ans.as || null;
     const first = ids[0];
-    const info = cardUseInfo(ctx, player, first, as);
-    if(!info.ok)return null;
-    if(as && ids.length===1){const allowed=activeSkills(ctx,player).some(d=>d.mode==='convert'&&d.as===as&&d.filter?.(first));if(!allowed)return null;}
-    // 丈八/多张杀
+    // 丈八/多张杀优先：双牌当杀要先于单牌合法性判断（单牌自身可能不可出，如满血的桃）
     if (ids.length === 2) {
       if (player.equips.weapon?.sub !== 'zhangba') return null;
       const killInfo = cardUseInfo(ctx, player, { ...first, name: '杀', sub: 'sha' }, '杀');
@@ -1075,6 +1072,9 @@ function validatePlayAnswer(ctx, player, ans) {
       return { use: { cardIds: ids.map((c) => c.id), as: '杀', targets } };
     }
     if (ids.length > 2) return null;
+    const info = cardUseInfo(ctx, player, first, as);
+    if(!info.ok)return null;
+    if(as && ids.length===1){const allowed=activeSkills(ctx,player).some(d=>d.mode==='convert'&&d.as===as&&d.filter?.(first));if(!allowed)return null;}
     const effInfo = as ? cardUseInfo(ctx, player, first, as) : info;
     if (targets.length < (effInfo.min || 0) || targets.length > (effInfo.max || 0)) return null;
     for (const t of targets) {

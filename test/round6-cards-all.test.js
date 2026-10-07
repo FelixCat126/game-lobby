@@ -641,3 +641,30 @@ test('装备替换：武器栏换新武器，旧武器入弃牌堆', async () =>
   assert.equal(me.equips.weapon?.sub, 'guanshi', '贯石斧已装上');
   assert.ok(s.discardPile.some((c) => c.id === old.id), '青龙偃月刀入弃牌堆');
 });
+
+test('丈八蛇矛：任意两张手牌当杀（主动出牌）', async () => {
+  const s = setup({ idents: ['rebel', 'rebel', 'rebel', 'rebel', 'spy', 'loyal', 'rebel'] });
+  const me = s.players[0];
+  me.isHuman = true;
+  me.equips.weapon = grab(s, 'zhangba');
+  const c1 = grab(s, 'tao');
+  const c2 = grab(s, 'wuxie');
+  me.hand = [c1, c2];
+  const target = s.players[1];
+  target.hand = [];
+  const hp = target.hp;
+  let plays = 0;
+  const ctx = createCtx(s, mkIo([
+    (q) => {
+      if (q.kind === 'play') {
+        plays++;
+        return plays === 1 ? { type: 'card', cardIds: [c1.id, c2.id], targets: [1] } : { type: 'end' };
+      }
+      return null;
+    }
+  ]));
+  try { await runTurn(ctx, me); } catch (e) {}
+  assert.equal(target.hp, hp - 1, '丈八：两张手牌当杀命中');
+  assert.equal(me.hand.length, 2, '摸牌阶段摸的 2 张保留，丈八的 2 张已消耗');
+  assert.ok(!me.hand.some((c) => c.id === c1.id || c.id === c2.id), '当杀的两张已离手');
+});

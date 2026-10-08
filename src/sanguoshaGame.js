@@ -669,11 +669,6 @@ export function createSanguoshaGame(root, options = {}) {
         buttons.push('<button class="ghost-button" data-act="cancel">取消选择</button>');
       }
       buttons.push(endConfirmation?'<button class="ghost-button sg-end-confirm" data-act="end-confirm">确认结束出牌</button><button class="ghost-button" data-act="end-cancel">继续选择</button>':'<button class="ghost-button" data-act="end">结束出牌</button>');
-      // 丈八蛇矛：装备后手牌≥2 时给「两张当杀」技能按钮（走 UI 技能模式，发动时按普通牌答案提交）
-      if (me.equips.weapon?.sub === 'zhangba' && me.hand.length >= 2) {
-        const active = sel.skill === 'zhangba';
-        buttons.push(`<button class="ghost-button sg-skill-btn ${active ? 'sg-active' : ''}" data-skill="zhangba">丈八蛇矛：两张手牌当杀</button>`);
-      }
       for (const s of q.skills || []) {
         if (s.skill === 'chongzhu') continue; // 重铸由「选中铁索/梅花牌后的直发按钮」承担，不再单独占位
         const active = sel.skill === s.skill;
@@ -735,7 +730,7 @@ export function createSanguoshaGame(root, options = {}) {
 
   function canConfirmPlay() {
     if (!pending || pending.question.kind !== 'play') return false;
-    const { q, def, info, first, hint } = playContext();
+    const { q, def, info, first, hint, me } = playContext();
     if (sel.skill) {
       if (!def) return false;
       if (def.mode === 'official') return true;
@@ -764,6 +759,11 @@ export function createSanguoshaGame(root, options = {}) {
         return true;
       }
     }
+    // 丈八蛇矛双牌当杀：2 张手牌 + 杀射程内 1 目标（牌本身是否可单出不重要）
+    if (sel.cards.length === 2 && me.equips.weapon?.sub === 'zhangba') {
+      return sel.targets.length === 1 && sel.allowedTargets.includes(sel.targets[0]);
+    }
+    if (sel.cards.length === 2) return false; // 非丈八不能双选
     if (!first || !hint || !hint.ok) return false;
     const needMax = hint.max || 0;
     const needMin = hint.min || 0;
@@ -869,6 +869,30 @@ export function createSanguoshaGame(root, options = {}) {
     }
     const hint = q.hints.find((h) => h.cardId === cardId);
     if (!hint) return;
+    const me = state.players[0];
+    const zb = me.equips.weapon?.sub === 'zhangba' && me.hand.length >= 2;
+    if (zb) {
+      // 丈八蛇矛：可双选任意手牌当杀；点已选=取消该张
+      if (sel.cards.includes(cardId)) {
+        sel.cards = sel.cards.filter((c) => c !== cardId);
+      } else if (sel.cards.length < 2) {
+        sel.cards.push(cardId);
+      }
+      if (sel.cards.length === 2) {
+        // 双牌齐 → 目标切换为杀射程（武器范围 3），出牌按钮转为可用
+        const range = me.equips.weapon?.range || 3;
+        sel.needTargets = true;
+        sel.allowedTargets = state.players
+          .filter((t) => t.alive && t.seat !== me.seat && distanceTo(state, me.seat, t.seat) <= range)
+          .map((t) => t.seat);
+      } else {
+        sel.targets = [];
+        sel.needTargets = hint.ok && (hint.max || 0) > 0;
+        sel.allowedTargets = hint.targets.slice();
+      }
+      scheduleRender();
+      return;
+    }
     if (sel.cards[0] === cardId) {
       sel.cards = []; sel.targets = []; sel.needTargets = false;
     } else {
@@ -882,7 +906,7 @@ export function createSanguoshaGame(root, options = {}) {
   }
 
   function confirmPlay() {
-    const { q, def, info } = playContext();
+    const { q, def, info, me } = playContext();
     if (!canConfirmPlay()) return;
     if (sel.skill === 'zhangba') {
       // 引擎 validatePlayAnswer 的丈八双牌路径：type card + 2 张牌 + 1 目标
@@ -898,6 +922,11 @@ export function createSanguoshaGame(root, options = {}) {
       return;
     }
     const first = state.cardMap.get(sel.cards[0]);
+    if (sel.cards.length === 2 && me.equips.weapon?.sub === 'zhangba') {
+      // 引擎丈八双牌路径：type card + 2 张 + 1 目标（引擎内部按杀结算）
+      answerHuman({ type: 'card', cardIds: sel.cards.slice(0, 2), targets: sel.targets.slice(0, 1) });
+      return;
+    }
     const as = sel.skill ? (q.skillInfo?.[sel.skill]?.as || null) : null;
     answerHuman({ type: 'card', cardIds: sel.cards.slice(), as, targets: sel.targets.slice() });
   }

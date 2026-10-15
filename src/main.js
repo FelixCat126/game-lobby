@@ -38,6 +38,8 @@ import { createWaterSortGame } from './waterSortGame.js';
 import { createWhackGame } from './whackGame.js';
 import { createXiangqiGame } from './xiangqiGame.js';
 import { createYahtzeeGame } from './yahtzeeGame.js';
+import { recordResult, getProgress, isUnlocked } from './achievements.js';
+import { mountAchievementsUi } from './achievementsUi.js';
 
 const gameList = document.querySelector('#game-list');
 const gameFilters = document.querySelector('#game-filters');
@@ -632,6 +634,14 @@ function mountGame(gameId) {
   }
 
   if (activeInstance && typeof activeInstance.destroy === 'function') {
+    try {
+      if (activeGameId) {
+        const stats = activeInstance.getResultStats ? activeInstance.getResultStats() : {};
+        recordResult(activeGameId, { ...stats, timeMs: stats.timeMs ?? Date.now() - (window.__lobbyStart || Date.now()), won: stats.won ?? false });
+      }
+    } catch (err) {
+      // 静默失败
+    }
     activeInstance.destroy();
   }
 
@@ -741,4 +751,5 @@ if (gameCount) {
 
 renderFilters();
 renderGameList();
+mountAchievementsUi(root);
 mountGame(activeGameId);

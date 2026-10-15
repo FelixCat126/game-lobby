@@ -3627,6 +3627,237 @@ button.die.held:active {
 }
 
 /* ============================================================
+   成就墙
+   ============================================================ */
+
+.achievements-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-variant-numeric: tabular-nums;
+}
+
+.ach-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: grid;
+  place-items: center;
+  background: rgba(4, 8, 18, 0.78);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  padding: 20px;
+  animation: overlay-fade 220ms ease;
+}
+
+.ach-modal.hidden {
+  display: none;
+}
+
+.ach-modal-panel {
+  width: min(960px, 100%);
+  max-height: 90vh;
+  background: linear-gradient(180deg, rgba(20, 30, 50, 0.96), rgba(8, 14, 30, 0.96));
+  border-radius: 22px;
+  border: 1px solid rgba(126, 178, 224, 0.18);
+  box-shadow: 0 30px 70px rgba(0, 0, 0, 0.5);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.ach-modal-header {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 12px;
+  padding: 16px 20px;
+  border-bottom: 1px solid rgba(126, 178, 224, 0.14);
+}
+
+.ach-modal-header h2 {
+  margin: 0;
+  font-size: 18px;
+  letter-spacing: 1px;
+  background: var(--accent-gradient);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.ach-progress {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.ach-progress-bar {
+  position: relative;
+  width: 220px;
+  height: 8px;
+  border-radius: 999px;
+  background: rgba(126, 178, 224, 0.15);
+  overflow: hidden;
+}
+
+.ach-progress-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 0;
+  background: var(--accent-gradient);
+  border-radius: 999px;
+  transition: width 320ms cubic-bezier(0.32, 0.9, 0.36, 1);
+  box-shadow: 0 0 12px rgba(53, 226, 197, 0.4);
+}
+
+.ach-progress span {
+  font-size: 12px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  min-width: 60px;
+  text-align: right;
+}
+
+.ach-close {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border-radius: 8px;
+  font-size: 18px;
+  display: grid;
+  place-items: center;
+}
+
+.ach-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 12px;
+  padding: 16px 20px 20px;
+  overflow-y: auto;
+}
+
+.ach-card {
+  position: relative;
+  display: grid;
+  grid-template-rows: 56px auto auto auto;
+  gap: 4px;
+  padding: 12px;
+  border-radius: 16px;
+  border: 1px solid rgba(126, 178, 224, 0.14);
+  background: linear-gradient(180deg, rgba(20, 30, 50, 0.6), rgba(8, 14, 30, 0.7));
+  transition: transform 160ms ease, border-color 160ms ease, background 160ms ease;
+}
+
+.ach-card.locked {
+  opacity: 0.55;
+  filter: grayscale(0.8);
+}
+
+.ach-card.unlocked {
+  border-color: rgba(53, 226, 197, 0.45);
+  background: linear-gradient(180deg, rgba(53, 226, 197, 0.12), rgba(74, 168, 255, 0.08)), rgba(20, 30, 50, 0.7);
+  box-shadow: 0 6px 18px rgba(53, 226, 197, 0.15);
+}
+
+.ach-card:hover {
+  transform: translateY(-2px);
+}
+
+.ach-icon {
+  font-size: 36px;
+  line-height: 56px;
+  text-align: center;
+}
+
+.ach-name {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text);
+  text-align: center;
+}
+
+.ach-desc {
+  font-size: 11.5px;
+  color: var(--muted);
+  line-height: 1.5;
+  text-align: center;
+  min-height: 32px;
+}
+
+.ach-time {
+  font-size: 10.5px;
+  color: var(--accent);
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.ach-card.locked .ach-time {
+  color: var(--muted-2);
+}
+
+/* 解锁飞入提示 */
+.ach-toast {
+  position: fixed;
+  top: 90px;
+  right: 24px;
+  z-index: 90;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 18px 12px 14px;
+  border-radius: 14px;
+  background: linear-gradient(180deg, rgba(53, 226, 197, 0.18), rgba(74, 168, 255, 0.12));
+  border: 1px solid rgba(53, 226, 197, 0.5);
+  box-shadow:
+    0 0 0 2px rgba(53, 226, 197, 0.25),
+    0 18px 36px rgba(0, 0, 0, 0.4);
+  opacity: 0;
+  transform: translateX(40px) scale(0.92);
+  transition: opacity 280ms ease, transform 380ms cubic-bezier(0.2, 0.9, 0.3, 1.2);
+  pointer-events: none;
+}
+
+.ach-toast.show {
+  opacity: 1;
+  transform: translateX(0) scale(1);
+}
+
+.ach-toast-icon {
+  font-size: 32px;
+  line-height: 1;
+}
+
+.ach-toast-title {
+  font-size: 10.5px;
+  color: var(--muted);
+  letter-spacing: 1px;
+  text-transform: uppercase;
+}
+
+.ach-toast-name {
+  font-size: 15px;
+  font-weight: 700;
+  margin-top: 2px;
+}
+
+@media (max-width: 640px) {
+  .ach-toast {
+    top: auto;
+    bottom: 12px;
+    right: 12px;
+    left: 12px;
+  }
+
+  .ach-modal-header h2 {
+    font-size: 16px;
+  }
+
+  .ach-progress-bar {
+    width: 140px;
+  }
+}
+
+/* ============================================================
    渲染走查改进
    ============================================================ */
 

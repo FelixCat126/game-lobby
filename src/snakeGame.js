@@ -293,6 +293,14 @@ export function createSnakeGame(root) {
     },
     resize() {
       sizeBoard();
+    },
+    getResultStats() {
+      return {
+        won: state.status === 'gameover',
+        score: state.score,
+        perfect: false,
+        timeMs: state.startTime ? performance.now() - state.startTime : 0
+      };
     }
   };
 }

@@ -15,6 +15,10 @@ function createEdges(rows, cols) {
   return Array.from({ length: rows }, () => Array(cols).fill(null));
 }
 
+function availableEdgesFor(state, side) {
+  return availableEdges(state);
+}
+
 function availableEdges(state) {
   const result = [];
   for (let y = 0; y <= BOXES; y += 1) {
@@ -61,20 +65,80 @@ function completesBox(state, edge) {
   return edgeNeighborBoxes(edge).some(([x, y]) => inBounds(x, y) && boxEdgeCount(state, x, y) === 3);
 }
 
+function countSafeEdges(state) {
+  return availableEdges(state).filter((edge) => !givesAwayBox(state, edge)).length;
+}
+
 function chooseAiEdge(state) {
   const edges = availableEdges(state);
   if (edges.length === 0) {
     return null;
   }
 
+  // 1) 能直接补格 → 必下
   const completing = edges.filter((edge) => completesBox(state, edge));
   if (completing.length > 0) {
     return completing[0];
   }
 
   const safe = edges.filter((edge) => !givesAwayBox(state, edge));
-  const pool = safe.length > 0 ? safe : edges;
-  return pool[Math.floor(Math.random() * pool.length)];
+  if (safe.length === 0) {
+    // 全要送格：选后续链路最短的（少送一格算一格）
+    edges.sort((a, b) => {
+      const scoreA = simulateGiveAwayChain(state, a);
+      const scoreB = simulateGiveAwayChain(state, b);
+      return scoreA - scoreB;
+    });
+    return edges[0];
+  }
+
+  // 2) 安全边中：选"对手后续被迫开第三条边"概率最低的
+  // 启发：如果当前只剩 N 条安全边，对手很快会逼你送格
+  //      选那条让对手选择最少的
+  safe.sort((a, b) => {
+    const sA = countOpponentOptionsAfter(state, a);
+    const sB = countOpponentOptionsAfter(state, b);
+    return sA - sB;
+  });
+  return safe[0];
+}
+
+function simulateGiveAwayChain(state, edge) {
+  // 模拟下 edge（必然送格）后，对手吃掉 chain 还会迫使我方再送的边数
+  const test = cloneState(state);
+  test.current = other(test.current);
+  applyEdge(test, edge, test.current);
+  let chain = 0;
+  let guard = 0;
+  while (!isFinished(test) && guard < 30) {
+    const oppMoves = availableEdges(test).filter((e) => completesBox(test, e));
+    if (oppMoves.length === 0) break;
+    applyEdge(test, oppMoves[0], test.current);
+    chain += 1;
+    test.current = other(test.current);
+  }
+  return chain;
+}
+
+function countOpponentOptionsAfter(state, edge) {
+  const test = cloneState(state);
+  applyEdge(test, edge, test.current);
+  const opp = other(test.current);
+  // 对手有多少可选边
+  return availableEdgesFor(test, opp).length;
+}
+
+function cloneState(state) {
+  return {
+    hEdges: state.hEdges.map((row) => row.slice()),
+    vEdges: state.vEdges.map((row) => row.slice()),
+    boxes: state.boxes.map((row) => row.slice()),
+    current: state.current,
+    pending: state.pending,
+    turn: state.turn,
+    pass: state.pass,
+    winner: state.winner
+  };
 }
 
 const PLAYERS = {

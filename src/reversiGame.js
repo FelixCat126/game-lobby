@@ -1,8 +1,27 @@
+/**
+ * 黑白棋 / 奥赛罗（Othello）
+ * - 8×8 棋盘，4 子开局（黑白交叉）。无合法步时自动跳过。
+ * - AI：位置权重表（角>边>中央）+ 翻子数 + 终局子数，alpha-beta 深度 4 搜索。
+ * - 模式：人机对战（黑/白可选）/ 本地双人。
+ */
+
 const SIZE = 8;
 const DIRECTIONS = [
   [-1, -1], [-1, 0], [-1, 1],
   [0, -1],           [0, 1],
   [1, -1],  [1, 0],  [1, 1]
+];
+
+// 位置权重（角 > 边 > 危险 C 位 > 中央空地）
+const POSITION_WEIGHTS = [
+  [100, -20, 10,  5,  5, 10, -20, 100],
+  [-20, -50, -2, -2, -2, -2, -50, -20],
+  [ 10,  -2,  8,  1,  1,  8,  -2,  10],
+  [  5,  -2,  1,  1,  1,  1,  -2,   5],
+  [  5,  -2,  1,  1,  1,  1,  -2,   5],
+  [ 10,  -2,  8,  1,  1,  8,  -2,  10],
+  [-20, -50, -2, -2, -2, -2, -50, -20],
+  [100, -20, 10,  5,  5, 10, -20, 100]
 ];
 
 function createBoard() {
@@ -26,24 +45,20 @@ function getFlips(board, row, col, player) {
   if (!inBounds(row, col) || board[row][col]) {
     return [];
   }
-
   const flips = [];
   for (const [dy, dx] of DIRECTIONS) {
     const line = [];
     let nextRow = row + dy;
     let nextCol = col + dx;
-
     while (inBounds(nextRow, nextCol) && board[nextRow][nextCol] === opponent(player)) {
       line.push([nextRow, nextCol]);
       nextRow += dy;
       nextCol += dx;
     }
-
     if (line.length > 0 && inBounds(nextRow, nextCol) && board[nextRow][nextCol] === player) {
       flips.push(...line);
     }
   }
-
   return flips;
 }
 
@@ -60,16 +75,137 @@ function getValidMoves(board, player) {
   return moves;
 }
 
-function countPieces(board) {
-  let black = 0;
-  let white = 0;
-  for (const row of board) {
-    for (const cell of row) {
-      if (cell === 'black') black += 1;
-      if (cell === 'white') white += 1;
+function applyMove(board, move) {
+  board[move.row][move.col] = 'temp';
+  for (const [r, c] of move.flips) {
+    board[r][c] = 'temp';
+  }
+  for (let r = 0; r < SIZE; r += 1) {
+    for (let c = 0; c < SIZE; c += 1) {
+      if (board[r][c] === 'temp') {
+        // 区分：是 move 落点还是 flip
+      }
     }
   }
-  return { black, white };
+  // 直接覆盖更清晰
+  for (let r = 0; r < SIZE; r += 1) {
+    for (let c = 0; c < SIZE; c += 1) {
+      if (board[r][c] === 'temp') {
+        board[r][c] = null;
+      }
+    }
+  }
+  board[move.row][move.col] = move.player;
+  for (const [r, c] of move.flips) {
+    board[r][c] = opponent(move.player);
+  }
+}
+
+function cloneBoard(board) {
+  return board.map((row) => row.slice());
+}
+
+function evaluate(board, player) {
+  const opp = opponent(player);
+  let myScore = 0;
+  let oppScore = 0;
+  let myMobility = 0;
+  let oppMobility = 0;
+  for (let r = 0; r < SIZE; r += 1) {
+    for (let c = 0; c < SIZE; c += 1) {
+      if (board[r][c] === player) {
+        myScore += POSITION_WEIGHTS[r][c];
+        if (isCorner(r, c)) myScore += 30; // 角额外加权
+      } else if (board[r][c] === opp) {
+        oppScore += POSITION_WEIGHTS[r][c];
+        if (isCorner(r, c)) oppScore += 30;
+      }
+    }
+  }
+  myMobility = getValidMoves(board, player).length;
+  oppMobility = getValidMoves(board, opp).length;
+  // 终局
+  if (myMobility === 0 && oppMobility === 0) {
+    const myCount = countPieces(board, player);
+    const oppCount = countPieces(board, opp);
+    return myCount > oppCount ? 10000 + (myCount - oppCount) : -10000 - (oppCount - myCount);
+  }
+  return (myScore - oppScore) + (myMobility - oppMobility) * 2;
+}
+
+function countPieces(board, player) {
+  let n = 0;
+  for (let r = 0; r < SIZE; r += 1) {
+    for (let c = 0; c < SIZE; c += 1) {
+      if (board[r][c] === player) n += 1;
+    }
+  }
+  return n;
+}
+
+function isCorner(r, c) {
+  return (r === 0 || r === SIZE - 1) && (c === 0 || c === SIZE - 1);
+}
+
+function alphaBeta(board, player, depth, alpha, beta, maxPlayer, startTime) {
+  // 超时保护
+  if (performance.now() - startTime > 800) {
+    return evaluate(board, maxPlayer);
+  }
+  const moves = getValidMoves(board, player);
+  if (depth === 0 || moves.length === 0) {
+    const oppMoves = getValidMoves(board, opponent(player));
+    if (oppMoves.length === 0 || depth === 0) {
+      return evaluate(board, maxPlayer);
+    }
+    return alphaBeta(board, opponent(player), depth - 1, alpha, beta, maxPlayer, startTime);
+  }
+
+  let best;
+  if (player === maxPlayer) {
+    best = -Infinity;
+    for (const move of moves) {
+      const next = cloneBoard(board);
+      applyMove(next, { ...move, player });
+      const score = alphaBeta(next, opponent(player), depth - 1, alpha, beta, maxPlayer, startTime);
+      best = Math.max(best, score);
+      alpha = Math.max(alpha, score);
+      if (beta <= alpha) break;
+    }
+  } else {
+    best = Infinity;
+    for (const move of moves) {
+      const next = cloneBoard(board);
+      applyMove(next, { ...move, player });
+      const score = alphaBeta(next, opponent(player), depth - 1, alpha, beta, maxPlayer, startTime);
+      best = Math.min(best, score);
+      beta = Math.min(beta, score);
+      if (beta <= alpha) break;
+    }
+  }
+  return best;
+}
+
+function aiMove(board, player) {
+  const startTime = performance.now();
+  const moves = getValidMoves(board, player);
+  if (moves.length === 0) return null;
+  // 终局暴力搜
+  const emptyCount = SIZE * SIZE - moves.reduce((s, m) => s + 0, 0) - countPieces(board, 'black') - countPieces(board, 'white');
+  const depth = emptyCount <= 12 ? 8 : 4;
+  let best = -Infinity;
+  let bestMove = null;
+  for (const move of moves) {
+    const next = cloneBoard(board);
+    applyMove(next, { ...move, player });
+    const score = alphaBeta(next, opponent(player), depth - 1, -Infinity, Infinity, player, startTime);
+    if (score > best) {
+      best = score;
+      bestMove = move;
+    }
+    if (performance.now() - startTime > 1000) break;
+  }
+  return bestMove;
 }
 
 export function createReversiGame(root) {
@@ -86,17 +222,23 @@ export function createReversiGame(root) {
         </div>
         <div class="stat-card">
           <span class="label">状态</span>
-          <strong data-role="status" class="status-badge">黑方回合</strong>
+          <strong data-role="status" class="status-badge">黑方</strong>
         </div>
       </section>
 
       <div class="actions">
+        <div class="difficulty-chips" data-role="mode" role="radiogroup" aria-label="游戏模式">
+          <button type="button" role="radio" aria-checked="true" class="difficulty-chip active" data-mode="ai-black">人 vs AI（你黑）</button>
+          <button type="button" role="radio" aria-checked="false" class="difficulty-chip" data-mode="ai-white">人 vs AI（你白）</button>
+          <button type="button" role="radio" aria-checked="false" class="difficulty-chip" data-mode="pvp">本地双人</button>
+        </div>
+        <span class="actions-spacer"></span>
         <button data-action="reset" type="button">重新开局</button>
       </div>
 
       <div class="reversi-board" data-role="board"></div>
 
-      <p class="help">本地双人对战。落子后会自动翻转被夹住的对方棋子；无合法步时会自动跳过。</p>
+      <p class="help">点空位落子翻转被夹住的对方棋子；4 角 > 边 > 中央，无合法步自动跳过。</p>
     </section>
   `;
 
@@ -105,106 +247,165 @@ export function createReversiGame(root) {
   const whiteCountEl = root.querySelector('[data-role="white-count"]');
   const statusEl = root.querySelector('[data-role="status"]');
   const resetButton = root.querySelector('[data-action="reset"]');
+  const modeEl = root.querySelector('[data-role="mode"]');
 
   let board = createBoard();
+  let mode = 'ai-black';
   let current = 'black';
-  let validMoves = getValidMoves(board, current);
   let ended = false;
+  let skipped = false;
+  let busy = false;
 
-  function refreshTurn() {
-    validMoves = getValidMoves(board, current);
-    const otherMoves = getValidMoves(board, opponent(current));
-
-    if (validMoves.length === 0 && otherMoves.length === 0) {
-      ended = true;
-      const { black, white } = countPieces(board);
-      if (black > white) {
-        statusEl.textContent = '黑方获胜';
-      } else if (white > black) {
-        statusEl.textContent = '白方获胜';
-      } else {
-        statusEl.textContent = '平局';
-      }
-      document.body.dataset.status = 'gameover';
-      return;
-    }
-
-    if (validMoves.length === 0) {
-      current = opponent(current);
-      validMoves = getValidMoves(board, current);
-      statusEl.textContent = current === 'black' ? '黑方回合（白方无步）' : '白方回合（黑方无步）';
-    } else {
-      statusEl.textContent = current === 'black' ? '黑方回合' : '白方回合';
-    }
-    document.body.dataset.status = 'running';
+  function currentHuman() {
+    if (mode === 'pvp') return true;
+    if (mode === 'ai-black') return current === 'black';
+    if (mode === 'ai-white') return current === 'white';
+    return true;
   }
 
   function render() {
-    const counts = countPieces(board);
-    blackCountEl.textContent = String(counts.black);
-    whiteCountEl.textContent = String(counts.white);
-
-    const moveMap = new Set(validMoves.map((move) => `${move.row},${move.col}`));
-    boardEl.innerHTML = board.map((row, rowIndex) => row.map((cell, colIndex) => `
-      <button class="reversi-cell ${moveMap.has(`${rowIndex},${colIndex}`) ? 'hint' : ''}" type="button" data-row="${rowIndex}" data-col="${colIndex}">
-        ${cell ? `<span class="reversi-piece ${cell}"></span>` : ''}
-      </button>
-    `).join('')).join('');
-  }
-
-  function resetGame() {
-    board = createBoard();
-    current = 'black';
-    ended = false;
-    refreshTurn();
-    render();
-  }
-
-  function play(row, col) {
+    const moves = getValidMoves(board, current);
+    const blackCount = countPieces(board, 'black');
+    const whiteCount = countPieces(board, 'white');
+    blackCountEl.textContent = String(blackCount);
+    whiteCountEl.textContent = String(whiteCount);
     if (ended) {
+      const winner = blackCount > whiteCount ? '黑方胜！' : blackCount < whiteCount ? '白方胜！' : '平局';
+      statusEl.textContent = winner;
+      document.body.dataset.status = 'gameover';
+    } else if (busy) {
+      statusEl.textContent = 'AI 思考中…';
+      document.body.dataset.status = 'running';
+    } else if (moves.length === 0) {
+      statusEl.textContent = `${current === 'black' ? '黑方' : '白方'} 无子可走，自动跳过`;
+      document.body.dataset.status = 'running';
+    } else {
+      statusEl.textContent = `${current === 'black' ? '黑方' : '白方'} 落子`;
+      document.body.dataset.status = 'running';
+    }
+
+    const cells = [];
+    for (let r = 0; r < SIZE; r += 1) {
+      for (let c = 0; c < SIZE; c += 1) {
+        const isPlayerValid = moves.some((m) => m.row === r && m.col === c) && currentHuman();
+        const isPlayerHint = isPlayerValid && (isCorner(r, c) || true);
+        const cellClass = `reversi-cell ${isCorner(r, c) ? 'corner' : ''}`;
+        const isHint = isPlayerValid ? 'valid-hint' : '';
+        cells.push(`
+          <button
+            type="button"
+            class="${cellClass} ${isHint}"
+            data-row="${r}" data-col="${c}"
+            ${isPlayerValid ? '' : 'disabled'}
+            aria-label="第${r + 1}行第${c + 1}列${board[r][c] ? ' ' + (board[r][c] === 'black' ? '黑' : '白') : ''}"
+          >
+            ${board[r][c] ? `<span class="reversi-piece ${board[r][c]}"></span>` : ''}
+          </button>
+        `);
+      }
+    }
+    boardEl.innerHTML = cells.join('');
+  }
+
+  function aiLoop() {
+    if (ended || mode === 'pvp') return;
+    if (currentHuman()) {
+      render();
       return;
     }
-    const flips = getFlips(board, row, col, current);
-    if (flips.length === 0) {
-      return;
-    }
-    board[row][col] = current;
-    flips.forEach(([flipRow, flipCol]) => {
-      board[flipRow][flipCol] = current;
-    });
-    current = opponent(current);
-    refreshTurn();
+    busy = true;
     render();
+    window.setTimeout(() => {
+      const move = aiMove(board, current);
+      busy = false;
+      if (!move) {
+        // 跳过
+        current = opponent(current);
+        if (getValidMoves(board, current).length === 0) {
+          ended = true;
+        }
+        render();
+        return;
+      }
+      applyMove(board, { ...move, player: current });
+      current = opponent(current);
+      if (getValidMoves(board, current).length === 0) {
+        // 对面也跳过
+        if (getValidMoves(board, opponent(current)).length === 0) {
+          ended = true;
+        } else {
+          current = opponent(current);
+        }
+      }
+      if (getValidMoves(board, current).length === 0) ended = true;
+      render();
+      if (!ended) aiLoop();
+    }, 120);
   }
 
   function onBoardClick(event) {
-    const target = event.target;
-    if (!(target instanceof HTMLElement)) {
-      return;
+    if (ended || busy) return;
+    if (!currentHuman()) return;
+    const cell = event.target.closest('.reversi-cell');
+    if (!(cell instanceof HTMLElement)) return;
+    const r = Number(cell.dataset.row);
+    const c = Number(cell.dataset.col);
+    if (Number.isNaN(r) || Number.isNaN(c)) return;
+    const moves = getValidMoves(board, current);
+    const move = moves.find((m) => m.row === r && m.col === c);
+    if (!move) return;
+    applyMove(board, { ...move, player: current });
+    current = opponent(current);
+    let passCount = 0;
+    while (getValidMoves(board, current).length === 0) {
+      passCount += 1;
+      if (passCount > 1) {
+        ended = true;
+        break;
+      }
+      current = opponent(current);
     }
-    const cell = target.closest('.reversi-cell');
-    if (!(cell instanceof HTMLButtonElement)) {
-      return;
-    }
-    const row = Number(cell.dataset.row);
-    const col = Number(cell.dataset.col);
-    if (!Number.isNaN(row) && !Number.isNaN(col)) {
-      play(row, col);
-    }
+    if (!ended) aiLoop();
+    render();
   }
 
   function onReset() {
-    resetGame();
+    board = createBoard();
+    current = 'black';
+    ended = false;
+    busy = false;
+    document.body.dataset.status = 'running';
+    render();
+    aiLoop();
   }
 
-  boardEl?.addEventListener('click', onBoardClick);
-  resetButton?.addEventListener('click', onReset);
-  resetGame();
+  function onModeClick(event) {
+    const chip = event.target.closest('[data-mode]');
+    if (!(chip instanceof HTMLElement)) return;
+    const next = chip.dataset.mode;
+    if (next === mode) return;
+    mode = next;
+    modeEl.querySelectorAll('.difficulty-chip').forEach((el) => {
+      if (el instanceof HTMLElement) {
+        el.classList.toggle('active', el.dataset.mode === mode);
+        el.setAttribute('aria-checked', String(el.dataset.mode === mode));
+      }
+    });
+    onReset();
+  }
+
+  boardEl.addEventListener('click', onBoardClick);
+  resetButton.addEventListener('click', onReset);
+  modeEl.addEventListener('click', onModeClick);
+
+  render();
+  aiLoop();
 
   return {
     destroy() {
-      boardEl?.removeEventListener('click', onBoardClick);
-      resetButton?.removeEventListener('click', onReset);
+      boardEl.removeEventListener('click', onBoardClick);
+      resetButton.removeEventListener('click', onReset);
+      modeEl.removeEventListener('click', onModeClick);
       root.innerHTML = '';
     },
     resize() {}

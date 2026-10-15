@@ -1,23 +1,28 @@
 import { create2048Game } from './game2048.js';
+import { createBaseballGame } from './baseballGame.js';
 import { createBattleshipGame } from './battleshipGame.js';
 import { createBlackjackGame } from './blackjackGame.js';
 import { createBreakoutGame } from './breakoutGame.js';
 import { createBridgeGame } from './bridgeGame.js';
+import { createCheckersGame } from './checkersGame.js';
+import { createDominoGame } from './dominoGame.js';
 import { createDotsGame } from './dotsGame.js';
+import { createFreecellGame } from './freecellGame.js';
 import { createGuessNumberGame } from './guessNumberGame.js';
 import { createGuandanGame } from './guandanGame.js';
 import { createIdiomGame } from './idiomGame.js';
 import { createKlotskiGame } from './klotskiGame.js';
 import { createLinkGame } from './linkGame.js';
 import { createLightsGame } from './lightsGame.js';
+import { createLudoGame } from './ludoGame.js';
 import { createMazeGame } from './mazeGame.js';
 import { createMemoryGame } from './memoryGame.js';
 import { createMinesweeperGame } from './minesweeperGame.js';
+import { createMonopolyGame } from './monopolyGame.js';
 import { createPegSolitaireGame } from './pegSolitaireGame.js';
 import { createPuzzle15Game } from './puzzle15Game.js';
 import { createReactionGame } from './reactionGame.js';
 import { createReversiGame } from './reversiGame.js';
-import { createSanguoshaGame } from './sanguoshaGame.js?v=20261009-card-audit-v18';
 import { createSimonGame } from './simonGame.js';
 import { createSnakeGame } from './snakeGame.js';
 import { createSnakesLaddersGame } from './snakesLaddersGame.js';
@@ -25,7 +30,9 @@ import { createSokobanGame } from './sokobanGame.js';
 import { createSolitaireGame } from './solitaireGame.js';
 import { createSpiderGame } from './spiderGame.js';
 import { createSudokuGame } from './sudokuGame.js';
-import { createTicTacToeGame } from './tictactoeGame.js';import { createWaterSortGame } from './waterSortGame.js';
+import { createTicTacToeGame } from './tictactoeGame.js';
+import { createTwentyFourGame } from './twentyFourGame.js';
+import { createWaterSortGame } from './waterSortGame.js';
 import { createWhackGame } from './whackGame.js';
 import { createXiangqiGame } from './xiangqiGame.js';
 import { createYahtzeeGame } from './yahtzeeGame.js';
@@ -313,17 +320,6 @@ const games = [
     isNew: true
   },
   {
-    id: 'sanguosha',
-    name: '三国杀',
-    icon: '🗡️',
-    tag: '桌游',
-    category: '纸牌桌游',
-    keywords: ['三国', '身份', '主公', '反贼', '内奸', '桌游', '杀'],
-    summary: '标准版+风林火山包+一将成名2011-2015，113 将身份局（五人/八人可选），含军争牌，主公忠臣反贼内奸勾心斗角。',
-    mount: createSanguoshaGame,
-    isNew: true
-  },
-  {
     id: 'guandan',
     name: '掼蛋',
     icon: '🃏',
@@ -343,6 +339,83 @@ const games = [
     keywords: ['蜘蛛', '接龙', '纸牌', '牌堆'],
     summary: '入门单花色起步，带提示与撤销的休闲蜘蛛接龙。',
     mount: createSpiderGame,
+    isNew: true
+  },
+  {
+    id: 'freecell',
+    name: '空当接龙',
+    icon: '🃏',
+    tag: '纸牌',
+    category: '纸牌桌游',
+    keywords: ['空当接龙', 'FreeCell', '接龙', '花色堆'],
+    summary: '经典空当接龙：4 个回收格 + 4 个花色堆，自动收集 + 悔棋。',
+    mount: createFreecellGame,
+    isNew: true
+  },
+  {
+    id: 'domino',
+    name: '多米诺',
+    icon: '🁢',
+    tag: '骨牌',
+    category: '纸牌桌游',
+    keywords: ['多米诺', '接龙', '骨牌', '双6'],
+    summary: '双 6 骨牌经典接龙：人机对战，摸底/过牌/精确拼连。',
+    mount: createDominoGame,
+    isNew: true
+  },
+  {
+    id: 'checkers',
+    name: '跳棋',
+    icon: '🔴',
+    tag: '跳棋',
+    category: '纸牌桌游',
+    keywords: ['跳棋', 'checkers', '斜跳', '成王'],
+    summary: '8×8 西洋跳棋：斜跳吃子 + 强制连吃 + 到底线升王。',
+    mount: createCheckersGame,
+    isNew: true
+  },
+  {
+    id: 'twenty-four',
+    name: '24 点',
+    icon: '🔢',
+    tag: '计算',
+    category: '益智谜题',
+    keywords: ['24点', '算术', '口算', '凑数'],
+    summary: '4 张牌用 + - × ÷ 凑 24，提示解法、自动换题。',
+    mount: createTwentyFourGame,
+    isNew: true
+  },
+  {
+    id: 'ludo',
+    name: '飞行棋',
+    icon: '🛫',
+    tag: '骰子',
+    category: '骰子桌游',
+    keywords: ['飞行棋', 'Ludo', '骰子', '赛跑'],
+    summary: '4 色经典飞行棋：骰出 6 起飞 + 撞飞对手 + 精确归巢。',
+    mount: createLudoGame,
+    isNew: true
+  },
+  {
+    id: 'baseball',
+    name: '9 人棒球',
+    icon: '⚾',
+    tag: '体育',
+    category: '骰子桌游',
+    keywords: ['棒球', '投打', '9 局', '垒包'],
+    summary: '简化 9 局棒球：投打撞撞，3 outs 换边，9 局高者胜。',
+    mount: createBaseballGame,
+    isNew: true
+  },
+  {
+    id: 'monopoly',
+    name: '大富翁',
+    icon: '🏘️',
+    tag: '经营',
+    category: '纸牌桌游',
+    keywords: ['大富翁', 'Monopoly', '投骰', '买地', '收租'],
+    summary: '人机 2 人经营：投骰走 16 格跑道，购地收租，破产出局。',
+    mount: createMonopolyGame,
     isNew: true
   },
   {

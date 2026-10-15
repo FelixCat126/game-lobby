@@ -5,6 +5,7 @@ import { createBlackjackGame } from './blackjackGame.js';
 import { createBreakoutGame } from './breakoutGame.js';
 import { createBridgeGame } from './bridgeGame.js';
 import { createCheckersGame } from './checkersGame.js';
+import { createChineseCheckersGame } from './chineseCheckersGame.js';
 import { createDominoGame } from './dominoGame.js';
 import { createDotsGame } from './dotsGame.js';
 import { createFreecellGame } from './freecellGame.js';
@@ -30,6 +31,7 @@ import { createSokobanGame } from './sokobanGame.js';
 import { createSolitaireGame } from './solitaireGame.js';
 import { createSpiderGame } from './spiderGame.js';
 import { createSudokuGame } from './sudokuGame.js';
+import { createTetrisGame } from './tetrisGame.js';
 import { createTicTacToeGame } from './tictactoeGame.js';
 import { createTwentyFourGame } from './twentyFourGame.js';
 import { createWaterSortGame } from './waterSortGame.js';
@@ -339,6 +341,50 @@ const games = [
     keywords: ['蜘蛛', '接龙', '纸牌', '牌堆'],
     summary: '入门单花色起步，带提示与撤销的休闲蜘蛛接龙。',
     mount: createSpiderGame,
+    isNew: true
+  },
+  {
+    id: 'tetris',
+    name: '俄罗斯方块',
+    icon: '🟦',
+    tag: '街机',
+    category: '街机动作',
+    keywords: ['俄罗斯方块', 'Tetris', '消行', '方块'],
+    summary: '经典 7-bag 出牌 + SRS 旋转 + 硬降/软降 + 暂存 + 等级。',
+    mount: createTetrisGame,
+    isNew: true
+  },
+  {
+    id: 'p15-upgrade',
+    name: '数字拼图',
+    icon: '🔢',
+    tag: '滑块',
+    category: '益智谜题',
+    keywords: ['拼图', '15puzzle', '滑块', '数字'],
+    summary: '4×4 滑动数字拼图：合法洗牌 + 错位高亮 + 步数计时。',
+    mount: createPuzzle15Game,
+    isNew: true
+  },
+  {
+    id: 'chinese-checkers',
+    name: '中国跳棋',
+    icon: '🔺',
+    tag: '跳棋',
+    category: '棋盘策略',
+    keywords: ['中国跳棋', '六角星', '跳棋', '连跳'],
+    summary: '6 角星形棋盘 + 普通走/跳走 + AI 对手，全部归位即胜。',
+    mount: createChineseCheckersGame,
+    isNew: true
+  },
+  {
+    id: 'memory-upgrade',
+    name: '记忆翻牌',
+    icon: '🃁',
+    tag: '记忆',
+    category: '益智谜题',
+    keywords: ['记忆', '翻牌', '配对', '3 档难度', '3 种主题'],
+    summary: '4×4 / 5×4 / 6×6 三档，emoji/字母/数字 主题，记录最佳步数。',
+    mount: createMemoryGame,
     isNew: true
   },
   {

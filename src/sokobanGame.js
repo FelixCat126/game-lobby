@@ -99,6 +99,7 @@ export function createSokobanGame(root) {
       <div class="actions">
         <button data-action="prev" type="button">上一关</button>
         <button data-action="reset" type="button">重置本关</button>
+        <button data-action="undo" type="button">悔一步 (Z)</button>
         <button data-action="next" type="button">下一关</button>
       </div>
 
@@ -123,17 +124,20 @@ export function createSokobanGame(root) {
   const statusEl = root.querySelector('[data-role="status"]');
   const prevButton = root.querySelector('[data-action="prev"]');
   const resetButton = root.querySelector('[data-action="reset"]');
+  const undoButton = root.querySelector('[data-action="undo"]');
   const nextButton = root.querySelector('[data-action="next"]');
   const controlsEl = root.querySelector('.controls');
 
   let levelIndex = 0;
   let moves = 0;
   let state = parseLevel(LEVELS[levelIndex]);
+  let history = [];
 
   function loadLevel(index) {
     levelIndex = (index + LEVELS.length) % LEVELS.length;
     moves = 0;
     state = parseLevel(LEVELS[levelIndex]);
+    history = [];
     render();
   }
 
@@ -186,8 +190,16 @@ export function createSokobanGame(root) {
     }
 
     nextState.player = { row: nextRow, col: nextCol };
+    history.push(state);
+    if (history.length > 200) history.shift();
     state = nextState;
     moves += 1;
+    render();
+  }
+
+  function undo() {
+    if (history.length === 0) return;
+    state = history.pop();
     render();
   }
 
@@ -196,6 +208,11 @@ export function createSokobanGame(root) {
       ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right',
       w: 'up', s: 'down', a: 'left', d: 'right'
     };
+    if (event.key === 'z' || event.key === 'Z') {
+      event.preventDefault();
+      undo();
+      return;
+    }
     const direction = map[event.key];
     if (!direction) return;
     event.preventDefault();
@@ -224,6 +241,7 @@ export function createSokobanGame(root) {
 
   prevButton?.addEventListener('click', onPrev);
   resetButton?.addEventListener('click', onReset);
+  undoButton?.addEventListener('click', undo);
   nextButton?.addEventListener('click', onNext);
   controlsEl?.addEventListener('click', onControlsClick);
   window.addEventListener('keydown', onKeydown);
@@ -233,6 +251,7 @@ export function createSokobanGame(root) {
     destroy() {
       prevButton?.removeEventListener('click', onPrev);
       resetButton?.removeEventListener('click', onReset);
+      undoButton?.removeEventListener('click', undo);
       nextButton?.removeEventListener('click', onNext);
       controlsEl?.removeEventListener('click', onControlsClick);
       window.removeEventListener('keydown', onKeydown);

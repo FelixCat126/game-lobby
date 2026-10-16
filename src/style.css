@@ -156,7 +156,7 @@ body {
   width: min(100%, 1480px);
   height: calc(100dvh - 28px);
   display: grid;
-  grid-template-columns: 300px minmax(0, 1fr);
+  grid-template-columns: var(--sidebar-w, 320px) minmax(0, 1fr);
   gap: 18px;
 }
 

@@ -30,6 +30,7 @@ export function mountAchievementsUi(root) {
   trigger.className = 'ghost-button achievements-trigger';
   trigger.textContent = '🏆 成就';
   trigger.setAttribute('aria-label', '查看成就');
+  trigger.hidden = false;
   sidebarFoot.appendChild(trigger);
 
   // 监听解锁事件

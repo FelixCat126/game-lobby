@@ -424,7 +424,13 @@ function mountGame(gameId) {
   gameSubtitle.textContent = nextGame.summary;
   gameTag.textContent = nextGame.tag;
   gameShell.innerHTML = '';
-  activeInstance = nextGame.mount(gameShell);
+  try {
+    activeInstance = nextGame.mount(gameShell);
+  } catch (err) {
+    gameShell.innerHTML = `<div class="mount-error" style="padding:20px;color:#ff8a6b;">加载游戏失败：${err.message}</div>`;
+    console.error("[mount error]", gameId, err);
+    return;
+  }
   renderGameList();
   markPlayed(gameId);
   updateRecent();

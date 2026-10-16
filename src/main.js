@@ -424,12 +424,22 @@ function mountGame(gameId) {
   gameTitle.textContent = `${nextGame.icon} ${nextGame.name}`;
   gameSubtitle.textContent = nextGame.summary;
   gameTag.textContent = nextGame.tag;
+  const previousHtml = gameShell.innerHTML;
   gameShell.innerHTML = '';
   try {
     activeInstance = nextGame.mount(gameShell);
   } catch (err) {
-    gameShell.innerHTML = `<div class="mount-error" style="padding:20px;color:#ff8a6b;">加载游戏失败：${err.message}</div>`;
-    console.error("[mount error]", gameId, err);
+    console.error("[Game Lobby] mount failed:", gameId, err);
+    gameShell.innerHTML = `
+      <div class="mount-error" style="padding:20px;border-radius:14px;background:rgba(255,90,90,0.12);border:1px solid rgba(255,90,90,0.4);color:#ffd0d0;margin:14px;">
+        <h3 style="margin:0 0 8px 0;">⚠️ 游戏加载失败</h3>
+        <p style="margin:0 0 8px 0;">${nextGame.name} 启动时出错：<code>${String(err && err.message || err)}</code></p>
+        <button data-action="retry" type="button" style="padding:6px 12px;border-radius:8px;background:rgba(255,255,255,0.12);border:1px solid rgba(255,255,255,0.2);color:#fff;cursor:pointer;">重试</button>
+        <pre style="margin-top:10px;white-space:pre-wrap;font-size:11px;opacity:0.7;max-height:200px;overflow:auto;">${(err && err.stack || String(err)).replace(/</g, '&lt;')}</pre>
+      </div>
+    `;
+    // 绑定重试
+    gameShell.querySelector('[data-action="retry"]')?.addEventListener('click', () => mountGame(gameId));
     return;
   }
   renderGameList();

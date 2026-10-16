@@ -374,14 +374,15 @@ export function createUnoGame(root) {
     newGame();
   }
 
+  function onPlayClick() {
+    if (current !== 0 || busy || winner >= 0) return;
+    if (selected) playCard(0, selected);
+  }
   discardEl.addEventListener('click', onCardClick);
   handEl.addEventListener('click', onCardClick);
   drawButton.addEventListener('click', onDraw);
   restartButton.addEventListener('click', onRestart);
-  playButton.addEventListener('click', () => {
-    if (current !== 0 || busy || winner >= 0) return;
-    if (selected) playCard(0, selected);
-  });
+  playButton.addEventListener('click', onPlayClick);
   colorsEl.addEventListener('click', onColorPick);
 
   newGame();
@@ -392,7 +393,7 @@ export function createUnoGame(root) {
       handEl.removeEventListener('click', onCardClick);
       drawButton.removeEventListener('click', onDraw);
       restartButton.removeEventListener('click', onRestart);
-      playButton.removeEventListener('click', arguments.callee);
+      playButton?.removeEventListener('click', onPlayClick);
       colorsEl.removeEventListener('click', onColorPick);
       root.innerHTML = '';
     },

@@ -6241,6 +6241,102 @@ button.die.held:active {
   --sidebar-collapsed-w: 0px;
 }
 
+/* 移动端游戏卡用网格（2 列）让卡片变方 */
+.game-nav-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+}
+
+.game-nav-grid .game-nav-item {
+  display: grid;
+  grid-template-columns: 1fr;
+  grid-template-rows: 44px auto;
+  padding: 10px 10px 10px 10px;
+  text-align: center;
+  justify-items: center;
+  align-items: center;
+  gap: 4px;
+}
+
+.game-nav-grid .game-nav-icon {
+  grid-row: 1;
+  grid-column: 1;
+  width: 40px;
+  height: 40px;
+  font-size: 22px;
+}
+
+.game-nav-grid .game-nav-name {
+  grid-row: 2;
+  grid-column: 1;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.game-nav-grid .game-fav-pin {
+  /* 网格模式下角标放右上 */
+  top: 4px;
+  right: 4px;
+  width: 22px;
+  height: 22px;
+  font-size: 12px;
+}
+
+@media (max-width: 640px) {
+  .game-nav-group {
+    display: grid !important;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px;
+  }
+
+  .game-nav-item {
+    grid-template-columns: 1fr !important;
+    grid-template-rows: 56px auto auto !important;
+    padding: 10px 10px 10px 10px !important;
+    text-align: center !important;
+    justify-items: center !important;
+  }
+
+  .game-nav-icon {
+    grid-row: 1 !important;
+    grid-column: 1 !important;
+    width: 44px !important;
+    height: 44px !important;
+    font-size: 26px !important;
+    margin: 0 auto;
+  }
+
+  .game-nav-body {
+    grid-row: 2 / span 2 !important;
+    grid-column: 1 !important;
+    align-items: center;
+  }
+
+  .game-nav-head {
+    justify-content: center;
+    gap: 4px;
+    height: auto;
+  }
+
+  .game-nav-name {
+    font-size: 12.5px;
+  }
+
+  .game-nav-tag {
+    font-size: 9px;
+  }
+
+  .game-nav-summary {
+    font-size: 10.5px;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    line-clamp: 2;
+    overflow: hidden;
+  }
+}
+
 /* 紧凑模式：侧栏折叠成图标条 */
 body.sidebar-collapsed {
   --sidebar-w: 0px;

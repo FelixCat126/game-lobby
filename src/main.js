@@ -413,29 +413,23 @@ function renderGameList() {
         return `
           <section class="game-nav-group">
             <header class="game-nav-group-title">${cat.label} <small>${items.length}</small></header>
-            ${items.map(renderNavItem).join('')}
+            <div class="game-nav-grid">${items.map(renderNavItem).join('')}</div>
           </section>
         `;
       })
       .join('');
   } else {
-    gameList.innerHTML = `<section class="game-nav-group">${sorted.map(renderNavItem).join('')}</section>`;
+    gameList.innerHTML = `<section class="game-nav-group"><div class="game-nav-grid">${sorted.map(renderNavItem).join('')}</div></section>`;
   }
 }
 
 function renderNavItem(game) {
   const fav = isFavorite(game.id);
   return `
-    <button type="button" class="game-nav-item ${game.id === activeGameId ? 'active' : ''}" data-game-id="${game.id}">
+    <button type="button" class="game-nav-item ${game.id === activeGameId ? 'active' : ''}" data-game-id="${game.id}" title="${game.name}">
       <button class="game-fav-pin" data-fav-id="${game.id}" aria-label="收藏" aria-pressed="${fav}">${fav ? '★' : '☆'}</button>
       <span class="game-nav-icon" aria-hidden="true">${game.icon}</span>
-      <span class="game-nav-body">
-        <span class="game-nav-head">
-          <span class="game-nav-name">${game.name}</span>
-          <span class="game-nav-tag">${game.tag}</span>
-        </span>
-        <span class="game-nav-summary">${game.summary}</span>
-      </span>
+      <span class="game-nav-name">${game.name}</span>
     </button>
   `;
 }

@@ -80,6 +80,56 @@ const categoryLabelMap = {
   '纸牌桌游': 'card'
 };
 
+// 集中映射 id → mount 函数（避免在 games 数组里手写每个 mount）
+function mountFor(id) {
+  switch (id) {
+    case 'snake': return createSnakeGame;
+    case 'reaction': return createReactionGame;
+    case 'whack': return createWhackGame;
+    case 'breakout': return createBreakoutGame;
+    case 'maze': return createMazeGame;
+    case 'sokoban': return createSokobanGame;
+    case 'ping-pong': return createPingPongGame;
+    case 'memory': return createMemoryGame;
+    case 'lights': return createLightsGame;
+    case 'sudoku': return createSudokuGame;
+    case 'puzzle15': return createPuzzle15Game;
+    case 'killer-sudoku': return createKillerSudokuGame;
+    case 'nonogram': return createNonogramGame;
+    case 'klotski': return createKlotskiGame;
+    case 'link': return createLinkGame;
+    case '2048': return create2048Game;
+    case 'guess': return createGuessNumberGame;
+    case 'simon': return createSimonGame;
+    case 'water-sort': return createWaterSortGame;
+    case 'idiom': return createIdiomGame;
+    case 'peg': return createPegSolitaireGame;
+    case 'minesweeper': return createMinesweeperGame;
+    case 'tictactoe': return createTicTacToeGame;
+    case 'reversi': return createReversiGame;
+    case 'xiangqi': return createXiangqiGame;
+    case 'chinese-checkers': return createChineseCheckersGame;
+    case 'jungle': return createJungleGame;
+    case 'dots': return createDotsGame;
+    case 'spider': return createSpiderGame;
+    case 'freecell': return createFreecellGame;
+    case 'domino': return createDominoGame;
+    case 'uno': return createUnoGame;
+    case 'blackjack': return createBlackjackGame;
+    case 'bridge': return createBridgeGame;
+    case 'guandan': return createGuandanGame;
+    case 'solitaire': return createSolitaireGame;
+    case 'monopoly': return createMonopolyGame;
+    case 'twenty-four': return createTwentyFourGame;
+    case 'ludo': return createLudoGame;
+    case 'snakes-ladders': return createSnakesLaddersGame;
+    case 'yahtzee': return createYahtzeeGame;
+    case 'baseball': return createBaseballGame;
+    case 'tetris': return createTetrisGame;
+    default: return null;
+  }
+}
+
 const games = [
   { id: 'snake', name: '经典贪吃蛇', icon: '🐍', tag: '街机', category: '街机动作', keywords: ['蛇', '方向键', '生存', '滑动'], summary: '经典生存吃分，手机上直接滑动操控。' },
   { id: 'reaction', name: '反应挑战', icon: '⚡', tag: '手速', category: '街机动作', keywords: ['点击', '反应', '限时'], summary: '20 秒内尽可能多地点击目标。' },
@@ -126,7 +176,7 @@ const games = [
   { id: 'tetris', name: '俄罗斯方块', icon: '🟦', tag: '街机', category: '街机动作', keywords: ['俄罗斯方块', 'Tetris', '消行', '方块'], summary: '经典 7-bag 出牌 + SRS 旋转 + 硬降/软降 + 暂存 + 等级。' }
 ];
 
-const gameById = new Map(games.map((g) => [g.id, g]));
+const gameById = new Map(games.map((g) => [g.id, { ...g, mount: mountFor(g.id) }]));
 
 /* ============ 存储 ============ */
 

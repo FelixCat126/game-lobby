@@ -7243,3 +7243,37 @@ body.sidebar-collapsed .sidebar {
     font-size: 18px;
   }
 }
+
+/* fav-tile 取消按钮 */
+.fav-tile {
+  position: relative;
+}
+
+.fav-tile-remove {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: rgba(126, 178, 224, 0.18);
+  color: var(--muted-2);
+  font-size: 12px;
+  line-height: 1;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  border: 0;
+  padding: 0;
+  opacity: 0;
+  transition: opacity 140ms ease, background 140ms ease, color 140ms ease;
+}
+
+.fav-tile:hover .fav-tile-remove {
+  opacity: 1;
+}
+
+.fav-tile-remove:hover {
+  background: rgba(255, 111, 111, 0.25);
+  color: #fff;
+}

@@ -228,6 +228,7 @@ function updateFavorites() {
       <button class="fav-tile" data-game-id="${g.id}" title="${g.name}">
         <span class="fav-tile-icon">${g.icon}</span>
         <span class="fav-tile-name">${g.name}</span>
+        <span class="fav-tile-remove" data-remove-id="${g.id}" title="取消收藏">×</span>
       </button>
     `
     )
@@ -509,6 +510,16 @@ gameList?.addEventListener('click', (event) => {
 });
 
 favoritesGrid?.addEventListener('click', (event) => {
+  const remove = event.target.closest('.fav-tile-remove');
+  if (remove instanceof HTMLElement) {
+    event.stopPropagation();
+    const id = remove.dataset.removeId;
+    if (id) {
+      toggleFavorite(id);
+      flashHeart();
+    }
+    return;
+  }
   const btn = event.target.closest('[data-game-id]');
   if (!(btn instanceof HTMLElement)) return;
   mountGame(btn.dataset.gameId);

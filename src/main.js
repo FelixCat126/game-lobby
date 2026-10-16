@@ -751,5 +751,5 @@ if (gameCount) {
 
 renderFilters();
 renderGameList();
-mountAchievementsUi(root);
+mountAchievementsUi(document);
 mountGame(activeGameId);

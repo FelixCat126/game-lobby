@@ -1,3 +1,14 @@
+/**
+ * 游戏大厅主控制器（v2 — 收藏 + 最近玩 + 智能搜索）
+ *
+ * 数据存储：
+ *  - lobby:favorites = ["gameId", ...]        用户收藏（localStorage）
+ *  - lobby:recent     = [{id, ts}, ...]        最近 5 局
+ *
+ * 排序：收藏 → 最近玩 → 字母
+ * 筛选：搜索文本 + 当前分类 + 收藏过滤
+ */
+
 import { create2048Game } from './game2048.js';
 import { createBaseballGame } from './baseballGame.js';
 import { createBattleshipGame } from './battleshipGame.js';
@@ -12,6 +23,8 @@ import { createFreecellGame } from './freecellGame.js';
 import { createGuessNumberGame } from './guessNumberGame.js';
 import { createGuandanGame } from './guandanGame.js';
 import { createIdiomGame } from './idiomGame.js';
+import { createJungleGame } from './jungleGame.js';
+import { createKillerSudokuGame } from './killerSudokuGame.js';
 import { createKlotskiGame } from './klotskiGame.js';
 import { createLinkGame } from './linkGame.js';
 import { createLightsGame } from './lightsGame.js';
@@ -20,7 +33,9 @@ import { createMazeGame } from './mazeGame.js';
 import { createMemoryGame } from './memoryGame.js';
 import { createMinesweeperGame } from './minesweeperGame.js';
 import { createMonopolyGame } from './monopolyGame.js';
+import { createNonogramGame } from './nonogramGame.js';
 import { createPegSolitaireGame } from './pegSolitaireGame.js';
+import { createPingPongGame } from './pingPongGame.js';
 import { createPuzzle15Game } from './puzzle15Game.js';
 import { createReactionGame } from './reactionGame.js';
 import { createReversiGame } from './reversiGame.js';
@@ -34,546 +49,299 @@ import { createSudokuGame } from './sudokuGame.js';
 import { createTetrisGame } from './tetrisGame.js';
 import { createTicTacToeGame } from './tictactoeGame.js';
 import { createTwentyFourGame } from './twentyFourGame.js';
+import { createUnoGame } from './unoGame.js';
 import { createWaterSortGame } from './waterSortGame.js';
 import { createWhackGame } from './whackGame.js';
 import { createXiangqiGame } from './xiangqiGame.js';
 import { createYahtzeeGame } from './yahtzeeGame.js';
-import { recordResult, getProgress, isUnlocked } from './achievements.js';
+import { recordResult } from './achievements.js';
 import { mountAchievementsUi } from './achievementsUi.js';
 
-const gameList = document.querySelector('#game-list');
-const gameFilters = document.querySelector('#game-filters');
-const gameSearch = document.querySelector('#game-search');
-const gameTitle = document.querySelector('#game-title');
-const gameSubtitle = document.querySelector('#game-subtitle');
-const gameTag = document.querySelector('#game-tag');
-const gameShell = document.querySelector('#game-shell');
-const gameCount = document.querySelector('#game-count');
-const stage = document.querySelector('.stage');
+const FAV_KEY = 'lobby:favorites';
+const RECENT_KEY = 'lobby:recent';
+const CATEGORY_KEY = 'lobby:lastCategory';
+
+const categoryOrder = [
+  { key: 'all', label: '全部' },
+  { key: 'favorites', label: '★ 收藏' },
+  { key: 'recent', label: '⏱ 最近' },
+  { key: 'arcade', label: '街机' },
+  { key: 'puzzle', label: '益智' },
+  { key: 'board', label: '棋盘' },
+  { key: 'dice', label: '骰子' },
+  { key: 'card', label: '纸牌' }
+];
+
+const categoryLabelMap = {
+  '街机动作': 'arcade',
+  '益智谜题': 'puzzle',
+  '棋盘策略': 'board',
+  '骰子桌游': 'dice',
+  '纸牌桌游': 'card'
+};
+
+const games = [
+  { id: 'snake', name: '经典贪吃蛇', icon: '🐍', tag: '街机', category: '街机动作', keywords: ['蛇', '方向键', '生存', '滑动'], summary: '经典生存吃分，手机上直接滑动操控。' },
+  { id: 'reaction', name: '反应挑战', icon: '⚡', tag: '手速', category: '街机动作', keywords: ['点击', '反应', '限时'], summary: '20 秒内尽可能多地点击目标。' },
+  { id: 'whack', name: '打地鼠', icon: '🔨', tag: '反应', category: '街机动作', keywords: ['点击', '反应', '目标'], summary: '在限时内尽量多击中冒出的目标。' },
+  { id: 'breakout', name: '打砖块', icon: '🧱', tag: '街机', category: '街机动作', keywords: ['弹球', '砖块', '挡板', '触屏'], summary: '手指拖动挡板反弹小球，击碎全部砖块通关。' },
+  { id: 'maze', name: '迷宫脱出', icon: '🌀', tag: '闯关', category: '街机动作', keywords: ['迷宫', '迷雾', '探索', '方向键'], summary: '迷雾迷宫：只看清周围一格，凭记忆找到出口。' },
+  { id: 'sokoban', name: '推箱子', icon: '📦', tag: '闯关', category: '街机动作', keywords: ['箱子', '关卡', '移动', '悔棋'], summary: '把箱子逐个推进目标点，支持键盘和屏幕按钮 + 悔棋。' },
+  { id: 'ping-pong', name: '乒乓球', icon: '🏓', tag: '对抗', category: '街机动作', keywords: ['Pong', '乒乓', '球拍', 'AI'], summary: '史上最早电子游戏：左右移动球拍把球打回去。' },
+  { id: 'memory', name: '纹章翻牌', icon: '🎴', tag: '益智', category: '益智谜题', keywords: ['配对', '翻牌', '记忆'], summary: '20 张纹章翻牌配对，尽量用更少步数清空牌面。' },
+  { id: 'lights', name: '熄灯谜阵', icon: '💡', tag: '逻辑', category: '益智谜题', keywords: ['开关', '逻辑', '点灯'], summary: '点击切换灯阵，把全盘熄灭。' },
+  { id: 'sudoku', name: '数独', icon: '9️⃣', tag: '数字', category: '益智谜题', keywords: ['数字', '九宫格', '填数'], summary: '动态生成 + 唯一解校验、3 档难度持久化。' },
+  { id: 'puzzle15', name: '数字拼图', icon: '🔢', tag: '滑块', category: '益智谜题', keywords: ['拼图', '15puzzle', '滑块', '数字'], summary: '4×4 滑动数字拼图：合法洗牌 + 错位高亮 + 步数计时。' },
+  { id: 'killer-sudoku', name: '杀手数独', icon: '🔪', tag: '数独', category: '益智谜题', keywords: ['杀手', '数独', '虚线笼', '加法'], summary: '数独变体：虚线笼内数字不重复且和等于笼提示。' },
+  { id: 'nonogram', name: '数织', icon: '🧩', tag: '逻辑画图', category: '益智谜题', keywords: ['数织', 'Nonogram', '黑白画', '逻辑'], summary: '按行/列提示填涂格子，逐步绘出隐藏的像素画。' },
+  { id: 'klotski', name: '华容道', icon: '🧩', tag: '滑块', category: '益智谜题', keywords: ['华容道', '曹操', '滑块', '横刀立马'], summary: '经典「横刀立马」开局，送曹操逃出出口。' },
+  { id: 'link', name: '连连看', icon: '🔗', tag: '经典', category: '益智谜题', keywords: ['配对', '消除', '图块'], summary: '10x12 图块阵列，两次转折内连通相同图块即可消除。' },
+  { id: '2048', name: '数字合并', icon: '🔢', tag: '合成', category: '益智谜题', keywords: ['2048', '数字', '滑动'], summary: '滑动数字方块，合成更大的数字，手机上滑屏即玩。' },
+  { id: 'guess', name: '猜数字', icon: '🎯', tag: '轻松', category: '益智谜题', keywords: ['数字', '猜谜', '区间'], summary: '在 1 到 100 之间猜出隐藏数字。' },
+  { id: 'simon', name: '记忆音序', icon: '🎵', tag: '记忆', category: '益智谜题', keywords: ['记忆', '顺序', '色块'], summary: '5x5 记忆阵列，按系统闪烁顺序逐步复现。' },
+  { id: 'water-sort', name: '水排序', icon: '🧪', tag: '休闲', category: '益智谜题', keywords: ['颜色', '试管', '排序'], summary: '把不同颜色液体倒回各自试管，全部归位即可通关。' },
+  { id: 'idiom', name: '猜成语', icon: '🀄', tag: '文字', category: '益智谜题', keywords: ['成语', '文字', 'Wordle', '猜词'], summary: '成语版 Wordle：6 次机会，按颜色提示锁定四字答案。' },
+  { id: 'peg', name: '孔明棋', icon: '⚪', tag: '单人棋', category: '益智谜题', keywords: ['孔明棋', '独立钻石', '跳棋', '单身贵族'], summary: '十字棋盘跳子吃子，挑战只剩一颗且位居中心。' },
+  { id: 'minesweeper', name: '扫雷', icon: '💣', tag: '策略', category: '棋盘策略', keywords: ['雷区', '旗帜', '推理', '长按'], summary: '20x20 雷区，手机长按或插旗模式标记地雷。' },
+  { id: 'tictactoe', name: '五子棋', icon: '⚫', tag: '双人', category: '棋盘策略', keywords: ['棋盘', '五连', '对战'], summary: '15x15 标准棋盘，黑白双方轮流落子，先连成 5 子获胜。' },
+  { id: 'reversi', name: '黑白棋', icon: '🌓', tag: '策略', category: '棋盘策略', keywords: ['翻转', '棋子', '对战'], summary: '8x8 本地双人对战，alpha-beta 剪枝 AI。' },
+  { id: 'xiangqi', name: '中国象棋', icon: '🐴', tag: '棋类', category: '棋盘策略', keywords: ['象棋', '楚河汉界', '将帅', 'AI'], summary: '完整规则人机对弈，点子走棋带合法落点提示。' },
+  { id: 'chinese-checkers', name: '中国跳棋', icon: '🔺', tag: '跳棋', category: '棋盘策略', keywords: ['中国跳棋', '六角星', '跳棋', '连跳'], summary: '6 角星形棋盘 + 普通走/跳走 + AI 对手，全部归位即胜。' },
+  { id: 'jungle', name: '斗兽棋', icon: '🐘', tag: '兽棋', category: '棋盘策略', keywords: ['斗兽棋', '鼠象', '象河', '8x7'], summary: '8x7 横越河界，兽吃兽按等级，鼠可入水/象不可入水。' },
+  { id: 'dots', name: '点格棋', icon: '✏️', tag: '对战', category: '棋盘策略', keywords: ['点格', '连线', '占地', '人机'], summary: '连线围格占地盘，支持人机对战和双人同屏。' },
+  { id: 'spider', name: '蜘蛛纸牌', icon: '🕷️', tag: '卡牌', category: '纸牌桌游', keywords: ['蜘蛛', '接龙', '纸牌', '牌堆'], summary: '入门单花色起步，带提示与撤销的休闲蜘蛛接龙。' },
+  { id: 'freecell', name: '空当接龙', icon: '🃏', tag: '纸牌', category: '纸牌桌游', keywords: ['空当接龙', 'FreeCell', '接龙', '花色堆'], summary: '经典空当接龙：4 个回收格 + 4 个花色堆，自动收集 + 悔棋。' },
+  { id: 'domino', name: '多米诺', icon: '🁢', tag: '骨牌', category: '纸牌桌游', keywords: ['多米诺', '接龙', '骨牌', '双6'], summary: '双 6 骨牌经典接龙：人机对战，摸底/过牌/精确拼连。' },
+  { id: 'uno', name: 'UNO 牌', icon: '🟥', tag: '聚会', category: '纸牌桌游', keywords: ['UNO', '颜色', '接龙', '功能牌'], summary: '经典 UNO：出牌+反转+跳过+万能，2-4 人 AI 对战。' },
+  { id: 'blackjack', name: '二十一点', icon: '🃏', tag: '卡牌', category: '纸牌桌游', keywords: ['21点', '庄家', '要牌'], summary: '要牌或停牌，和庄家比谁更接近 21 点。' },
+  { id: 'bridge', name: '五张梭哈', icon: '♣️', tag: '卡牌', category: '纸牌桌游', keywords: ['扑克', '牌型', '开牌'], summary: '发五张牌后可换最多 3 张，按牌型高低开牌决胜。' },
+  { id: 'guandan', name: '掼蛋', icon: '🃏', tag: '卡牌', category: '纸牌桌游', keywords: ['掼蛋', '逢人配', '升级', '2v2'], summary: '江苏休闲规则人机 2v2，能压可不压，逢人配变牌、进贡升级。' },
+  { id: 'solitaire', name: '纸牌接龙', icon: '♠️', tag: '卡牌', category: '纸牌桌游', keywords: ['扑克', '接龙', '基础堆'], summary: '经典单人接龙，抽牌、移牌并把牌送入基础堆。' },
+  { id: 'monopoly', name: '大富翁', icon: '🏘️', tag: '经营', category: '纸牌桌游', keywords: ['大富翁', 'Monopoly', '投骰', '买地', '收租'], summary: '人机 2 人经营：投骰走 16 格跑道，购地收租，破产出局。' },
+  { id: 'twenty-four', name: '24 点', icon: '🔢', tag: '计算', category: '益智谜题', keywords: ['24点', '算术', '口算', '凑数'], summary: '4 张牌用 + - × ÷ 凑 24，提示解法、自动换题。' },
+  { id: 'ludo', name: '飞行棋', icon: '🛫', tag: '骰子', category: '骰子桌游', keywords: ['飞行棋', 'Ludo', '骰子', '赛跑'], summary: '4 色经典飞行棋：骰出 6 起飞 + 撞飞对手 + 精确归巢。' },
+  { id: 'snakes-ladders', name: '蛇梯棋', icon: '🪜', tag: '骰子', category: '骰子桌游', keywords: ['蛇梯棋', '梯子', '赛跑', '骰子'], summary: '掷骰爬梯避蛇，抢先精确抵达第 100 格。' },
+  { id: 'yahtzee', name: '快艇骰子', icon: '🎲', tag: '骰子', category: '骰子桌游', keywords: ['骰子', 'Yahtzee', '快艇', '计分'], summary: '13 轮 Yahtzee 规则：锁骰重掷、上半区满 63 分奖 35 分。' },
+  { id: 'baseball', name: '9 人棒球', icon: '⚾', tag: '体育', category: '骰子桌游', keywords: ['棒球', '投打', '9 局', '垒包'], summary: '简化 9 局棒球：投打撞撞，3 outs 换边，9 局高者胜。' },
+  { id: 'tetris', name: '俄罗斯方块', icon: '🟦', tag: '街机', category: '街机动作', keywords: ['俄罗斯方块', 'Tetris', '消行', '方块'], summary: '经典 7-bag 出牌 + SRS 旋转 + 硬降/软降 + 暂存 + 等级。' }
+];
+
+const gameById = new Map(games.map((g) => [g.id, g]));
+
+/* ============ 存储 ============ */
+
+function loadFavorites() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(FAV_KEY) || '[]');
+    return Array.isArray(raw) ? raw.filter((id) => gameById.has(id)) : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveFavorites(arr) {
+  try {
+    localStorage.setItem(FAV_KEY, JSON.stringify(arr));
+  } catch {
+    /* 忽略 */
+  }
+}
+
+function loadRecent() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(RECENT_KEY) || '[]');
+    return Array.isArray(raw) ? raw.filter((entry) => gameById.has(entry.id)) : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveRecent(arr) {
+  try {
+    localStorage.setItem(RECENT_KEY, JSON.stringify(arr.slice(0, 5)));
+  } catch {
+    /* 忽略 */
+  }
+}
+
+function loadLastCategory() {
+  try {
+    return localStorage.getItem(CATEGORY_KEY) || 'all';
+  } catch {
+    return 'all';
+  }
+}
+
+function saveLastCategory(key) {
+  try {
+    localStorage.setItem(CATEGORY_KEY, key);
+  } catch {
+    /* 忽略 */
+  }
+}
+
+/* ============ DOM 元素 ============ */
+
 const sidebar = document.querySelector('#sidebar');
 const sidebarBackdrop = document.querySelector('#sidebar-backdrop');
 const menuToggle = document.querySelector('#menu-toggle');
 const fullscreenToggle = document.querySelector('#fullscreen-toggle');
-
-const games = [
-  {
-    id: 'snake',
-    name: '经典贪吃蛇',
-    icon: '🐍',
-    tag: '街机',
-    category: '街机动作',
-    keywords: ['蛇', '方向键', '生存', '滑动'],
-    summary: '经典生存吃分，手机上直接滑动操控。',
-    mount: createSnakeGame
-  },
-  {
-    id: 'reaction',
-    name: '反应挑战',
-    icon: '⚡',
-    tag: '手速',
-    category: '街机动作',
-    keywords: ['点击', '反应', '限时'],
-    summary: '20 秒内尽可能多地点击目标。',
-    mount: createReactionGame
-  },
-  {
-    id: 'whack',
-    name: '打地鼠',
-    icon: '🔨',
-    tag: '反应',
-    category: '街机动作',
-    keywords: ['点击', '反应', '目标'],
-    summary: '在限时内尽量多击中冒出的目标。',
-    mount: createWhackGame
-  },
-  {
-    id: 'breakout',
-    name: '打砖块',
-    icon: '🧱',
-    tag: '街机',
-    category: '街机动作',
-    keywords: ['弹球', '砖块', '挡板', '触屏'],
-    summary: '手指拖动挡板反弹小球，击碎全部砖块通关。',
-    mount: createBreakoutGame
-  },
-  {
-    id: 'maze',
-    name: '迷宫脱出',
-    icon: '🌀',
-    tag: '闯关',
-    category: '街机动作',
-    keywords: ['迷宫', '迷雾', '探索', '方向键'],
-    summary: '迷雾迷宫：只看清周围一格，凭记忆找到出口。',
-    mount: createMazeGame
-  },
-  {
-    id: 'sokoban',
-    name: '推箱子',
-    icon: '📦',
-    tag: '闯关',
-    category: '街机动作',
-    keywords: ['箱子', '关卡', '移动'],
-    summary: '把箱子逐个推进目标点，支持键盘和屏幕按钮。',
-    mount: createSokobanGame
-  },
-  {
-    id: 'memory',
-    name: '纹章翻牌',
-    icon: '🎴',
-    tag: '益智',
-    category: '益智谜题',
-    keywords: ['配对', '翻牌', '记忆'],
-    summary: '20 张纹章翻牌配对，尽量用更少步数清空牌面。',
-    mount: createMemoryGame
-  },
-  {
-    id: 'lights',
-    name: '熄灯谜阵',
-    icon: '💡',
-    tag: '逻辑',
-    category: '益智谜题',
-    keywords: ['开关', '逻辑', '点灯'],
-    summary: '点击切换灯阵，把全盘熄灭。',
-    mount: createLightsGame
-  },
-  {
-    id: 'sudoku',
-    name: '数独',
-    icon: '9️⃣',
-    tag: '数字',
-    category: '益智谜题',
-    keywords: ['数字', '九宫格', '填数'],
-    summary: '填写 1-9，完成整盘数独。',
-    mount: createSudokuGame
-  },
-  {
-    id: 'puzzle15',
-    name: '数字华容道',
-    icon: '🔀',
-    tag: '益智',
-    category: '益智谜题',
-    keywords: ['滑块', '拼图', '15'],
-    summary: '4x4 滑块拼图，把 1 到 15 依次归位。',
-    mount: createPuzzle15Game
-  },
-  {
-    id: 'klotski',
-    name: '华容道',
-    icon: '🧩',
-    tag: '滑块',
-    category: '益智谜题',
-    keywords: ['华容道', '曹操', '滑块', '横刀立马'],
-    summary: '经典「横刀立马」开局，送曹操逃出出口。',
-    mount: createKlotskiGame,
-    isNew: true
-  },
-  {
-    id: 'link',
-    name: '连连看',
-    icon: '🔗',
-    tag: '经典',
-    category: '益智谜题',
-    keywords: ['配对', '消除', '图块'],
-    summary: '10x12 图块阵列，两次转折内连通相同图块即可消除。',
-    mount: createLinkGame
-  },
-  {
-    id: '2048',
-    name: '数字合并',
-    icon: '🔢',
-    tag: '合成',
-    category: '益智谜题',
-    keywords: ['2048', '数字', '滑动'],
-    summary: '滑动数字方块，合成更大的数字，手机上滑屏即玩。',
-    mount: create2048Game
-  },
-  {
-    id: 'guess',
-    name: '猜数字',
-    icon: '🎯',
-    tag: '轻松',
-    category: '益智谜题',
-    keywords: ['数字', '猜谜', '区间'],
-    summary: '在 1 到 100 之间猜出隐藏数字。',
-    mount: createGuessNumberGame
-  },
-  {
-    id: 'simon',
-    name: '记忆音序',
-    icon: '🎵',
-    tag: '记忆',
-    category: '益智谜题',
-    keywords: ['记忆', '顺序', '色块'],
-    summary: '5x5 记忆阵列，按系统闪烁顺序逐步复现。',
-    mount: createSimonGame
-  },
-  {
-    id: 'water-sort',
-    name: '水排序',
-    icon: '🧪',
-    tag: '休闲',
-    category: '益智谜题',
-    keywords: ['颜色', '试管', '排序'],
-    summary: '把不同颜色液体倒回各自试管，全部归位即可通关。',
-    mount: createWaterSortGame
-  },
-  {
-    id: 'minesweeper',
-    name: '扫雷',
-    icon: '💣',
-    tag: '策略',
-    category: '棋盘策略',
-    keywords: ['雷区', '旗帜', '推理', '长按'],
-    summary: '20x20 雷区，手机长按或插旗模式标记地雷。',
-    mount: createMinesweeperGame
-  },
-  {
-    id: 'tictactoe',
-    name: '五子棋',
-    icon: '⚫',
-    tag: '双人',
-    category: '棋盘策略',
-    keywords: ['棋盘', '五连', '对战'],
-    summary: '15x15 标准棋盘，黑白双方先连成 5 子获胜。',
-    mount: createTicTacToeGame
-  },
-  {
-    id: 'reversi',
-    name: '黑白棋',
-    icon: '🌓',
-    tag: '策略',
-    category: '棋盘策略',
-    keywords: ['翻转', '棋子', '对战'],
-    summary: '8x8 本地双人对战，翻转更多棋子赢下棋局。',
-    mount: createReversiGame
-  },
-  {
-    id: 'xiangqi',
-    name: '中国象棋',
-    icon: '🐴',
-    tag: '棋类',
-    category: '棋盘策略',
-    keywords: ['象棋', '楚河汉界', '将帅', 'AI'],
-    summary: '完整规则人机对弈，点子走棋带合法落点提示。',
-    mount: createXiangqiGame,
-    isNew: true
-  },
-  {
-    id: 'battleship',
-    name: '海战棋',
-    icon: '🚢',
-    tag: '推理',
-    category: '棋盘策略',
-    keywords: ['海战', '战舰', 'Battleship', '开火'],
-    summary: '布阵开火搜索敌舰，和跳格 AI 来场炮战对决。',
-    mount: createBattleshipGame,
-    isNew: true
-  },
-  {
-    id: 'dots',
-    name: '点格棋',
-    icon: '✏️',
-    tag: '对战',
-    category: '棋盘策略',
-    keywords: ['点格', '连线', '占地', '人机'],
-    summary: '连线围格占地盘，支持人机对战和双人同屏。',
-    mount: createDotsGame
-  },
-  {
-    id: 'idiom',
-    name: '猜成语',
-    icon: '🀄',
-    tag: '文字',
-    category: '益智谜题',
-    keywords: ['成语', '文字', 'Wordle', '猜词'],
-    summary: '成语版 Wordle：6 次机会，按颜色提示锁定四字答案。',
-    mount: createIdiomGame,
-    isNew: true
-  },
-  {
-    id: 'peg',
-    name: '孔明棋',
-    icon: '⚪',
-    tag: '单人棋',
-    category: '益智谜题',
-    keywords: ['孔明棋', '独立钻石', '跳棋', '单身贵族'],
-    summary: '十字棋盘跳子吃子，挑战只剩一颗且位居中心。',
-    mount: createPegSolitaireGame,
-    isNew: true
-  },
-  {
-    id: 'yahtzee',
-    name: '快艇骰子',
-    icon: '🎲',
-    tag: '骰子',
-    category: '骰子桌游',
-    keywords: ['骰子', 'Yahtzee', '快艇', '计分'],
-    summary: '13 轮掷骰组牌型，锁骰定计分卡，冲 63 分奖励。',
-    mount: createYahtzeeGame,
-    isNew: true
-  },
-  {
-    id: 'snakes-ladders',
-    name: '蛇梯棋',
-    icon: '🪜',
-    tag: '骰子',
-    category: '骰子桌游',
-    keywords: ['蛇梯棋', '梯子', '赛跑', '骰子'],
-    summary: '掷骰爬梯避蛇，抢先精确抵达第 100 格。',
-    mount: createSnakesLaddersGame,
-    isNew: true
-  },
-  {
-    id: 'guandan',
-    name: '掼蛋',
-    icon: '🃏',
-    tag: '卡牌',
-    category: '纸牌桌游',
-    keywords: ['掼蛋', '逢人配', '升级', '2v2', '江苏'],
-    summary: '江苏休闲规则人机 2v2，能压可不压，逢人配变牌、进贡升级。',
-    mount: createGuandanGame,
-    isNew: true
-  },
-  {
-    id: 'spider',
-    name: '蜘蛛纸牌',
-    icon: '🕷️',
-    tag: '卡牌',
-    category: '纸牌桌游',
-    keywords: ['蜘蛛', '接龙', '纸牌', '牌堆'],
-    summary: '入门单花色起步，带提示与撤销的休闲蜘蛛接龙。',
-    mount: createSpiderGame,
-    isNew: true
-  },
-  {
-    id: 'tetris',
-    name: '俄罗斯方块',
-    icon: '🟦',
-    tag: '街机',
-    category: '街机动作',
-    keywords: ['俄罗斯方块', 'Tetris', '消行', '方块'],
-    summary: '经典 7-bag 出牌 + SRS 旋转 + 硬降/软降 + 暂存 + 等级。',
-    mount: createTetrisGame,
-    isNew: true
-  },
-  {
-    id: 'p15-upgrade',
-    name: '数字拼图',
-    icon: '🔢',
-    tag: '滑块',
-    category: '益智谜题',
-    keywords: ['拼图', '15puzzle', '滑块', '数字'],
-    summary: '4×4 滑动数字拼图：合法洗牌 + 错位高亮 + 步数计时。',
-    mount: createPuzzle15Game,
-    isNew: true
-  },
-  {
-    id: 'chinese-checkers',
-    name: '中国跳棋',
-    icon: '🔺',
-    tag: '跳棋',
-    category: '棋盘策略',
-    keywords: ['中国跳棋', '六角星', '跳棋', '连跳'],
-    summary: '6 角星形棋盘 + 普通走/跳走 + AI 对手，全部归位即胜。',
-    mount: createChineseCheckersGame,
-    isNew: true
-  },
-  {
-    id: 'memory-upgrade',
-    name: '记忆翻牌',
-    icon: '🃁',
-    tag: '记忆',
-    category: '益智谜题',
-    keywords: ['记忆', '翻牌', '配对', '3 档难度', '3 种主题'],
-    summary: '4×4 / 5×4 / 6×6 三档，emoji/字母/数字 主题，记录最佳步数。',
-    mount: createMemoryGame,
-    isNew: true
-  },
-  {
-    id: 'freecell',
-    name: '空当接龙',
-    icon: '🃏',
-    tag: '纸牌',
-    category: '纸牌桌游',
-    keywords: ['空当接龙', 'FreeCell', '接龙', '花色堆'],
-    summary: '经典空当接龙：4 个回收格 + 4 个花色堆，自动收集 + 悔棋。',
-    mount: createFreecellGame,
-    isNew: true
-  },
-  {
-    id: 'domino',
-    name: '多米诺',
-    icon: '🁢',
-    tag: '骨牌',
-    category: '纸牌桌游',
-    keywords: ['多米诺', '接龙', '骨牌', '双6'],
-    summary: '双 6 骨牌经典接龙：人机对战，摸底/过牌/精确拼连。',
-    mount: createDominoGame,
-    isNew: true
-  },
-  {
-    id: 'checkers',
-    name: '跳棋',
-    icon: '🔴',
-    tag: '跳棋',
-    category: '纸牌桌游',
-    keywords: ['跳棋', 'checkers', '斜跳', '成王'],
-    summary: '8×8 西洋跳棋：斜跳吃子 + 强制连吃 + 到底线升王。',
-    mount: createCheckersGame,
-    isNew: true
-  },
-  {
-    id: 'twenty-four',
-    name: '24 点',
-    icon: '🔢',
-    tag: '计算',
-    category: '益智谜题',
-    keywords: ['24点', '算术', '口算', '凑数'],
-    summary: '4 张牌用 + - × ÷ 凑 24，提示解法、自动换题。',
-    mount: createTwentyFourGame,
-    isNew: true
-  },
-  {
-    id: 'ludo',
-    name: '飞行棋',
-    icon: '🛫',
-    tag: '骰子',
-    category: '骰子桌游',
-    keywords: ['飞行棋', 'Ludo', '骰子', '赛跑'],
-    summary: '4 色经典飞行棋：骰出 6 起飞 + 撞飞对手 + 精确归巢。',
-    mount: createLudoGame,
-    isNew: true
-  },
-  {
-    id: 'baseball',
-    name: '9 人棒球',
-    icon: '⚾',
-    tag: '体育',
-    category: '骰子桌游',
-    keywords: ['棒球', '投打', '9 局', '垒包'],
-    summary: '简化 9 局棒球：投打撞撞，3 outs 换边，9 局高者胜。',
-    mount: createBaseballGame,
-    isNew: true
-  },
-  {
-    id: 'monopoly',
-    name: '大富翁',
-    icon: '🏘️',
-    tag: '经营',
-    category: '纸牌桌游',
-    keywords: ['大富翁', 'Monopoly', '投骰', '买地', '收租'],
-    summary: '人机 2 人经营：投骰走 16 格跑道，购地收租，破产出局。',
-    mount: createMonopolyGame,
-    isNew: true
-  },
-  {
-    id: 'blackjack',
-    name: '二十一点',
-    icon: '🃏',
-    tag: '卡牌',
-    category: '纸牌桌游',
-    keywords: ['21点', '庄家', '要牌'],
-    summary: '要牌或停牌，和庄家比谁更接近 21 点。',
-    mount: createBlackjackGame
-  },
-  {
-    id: 'bridge',
-    name: '五张梭哈',
-    icon: '♣️',
-    tag: '卡牌',
-    category: '纸牌桌游',
-    keywords: ['扑克', '牌型', '开牌'],
-    summary: '发五张牌后可换最多 3 张，按牌型高低开牌决胜。',
-    mount: createBridgeGame
-  },
-  {
-    id: 'solitaire',
-    name: '纸牌接龙',
-    icon: '♠️',
-    tag: '卡牌',
-    category: '纸牌桌游',
-    keywords: ['扑克', '接龙', '基础堆'],
-    summary: '经典单人接龙，抽牌、移牌并把牌送入基础堆。',
-    mount: createSolitaireGame
-  }
-];
-
-const categoryOrder = ['全部', '街机动作', '益智谜题', '棋盘策略', '骰子桌游', '纸牌桌游'];
+const gameSearch = document.querySelector('#game-search');
+const searchClear = document.querySelector('#search-clear');
+const categoryTabs = document.querySelector('#category-tabs');
+const favoritesBlock = document.querySelector('#favorites-block');
+const favoritesGrid = document.querySelector('#favorites-grid');
+const favCountEl = document.querySelector('[data-role="fav-count"]');
+const recentBlock = document.querySelector('#recent-block');
+const recentList = document.querySelector('#recent-list');
+const gameList = document.querySelector('#game-list');
+const gameCount = document.querySelector('#game-count');
+const gameTitle = document.querySelector('#game-title');
+const gameSubtitle = document.querySelector('#game-subtitle');
+const gameTag = document.querySelector('#game-tag');
+const gameShell = document.querySelector('#game-shell');
+const topbarFavorite = document.querySelector('#topbar-favorite');
+const fabFavorite = document.querySelector('#fab-favorite');
 
 let activeGameId = games[0].id;
 let activeInstance = null;
-let activeCategory = '全部';
+let activeCategory = loadLastCategory();
 let searchText = '';
+let favorites = loadFavorites();
+let recent = loadRecent();
 
-function normalize(text) {
-  return text.toLowerCase().trim();
+/* ============ 渲染 ============ */
+
+function updateFavorites() {
+  favorites = loadFavorites();
+  if (favorites.length === 0) {
+    favoritesBlock.hidden = true;
+    return;
+  }
+  favoritesBlock.hidden = false;
+  favCountEl.textContent = String(favorites.length);
+  favoritesGrid.innerHTML = favorites
+    .map((id) => gameById.get(id))
+    .filter(Boolean)
+    .map(
+      (g) => `
+      <button class="fav-tile" data-game-id="${g.id}" title="${g.name}">
+        <span class="fav-tile-icon">${g.icon}</span>
+        <span class="fav-tile-name">${g.name}</span>
+      </button>
+    `
+    )
+    .join('');
+}
+
+function updateRecent() {
+  recent = loadRecent();
+  if (recent.length === 0) {
+    recentBlock.hidden = true;
+    return;
+  }
+  recentBlock.hidden = false;
+  const now = Date.now();
+  recentList.innerHTML = recent
+    .map((entry) => {
+      const g = gameById.get(entry.id);
+      if (!g) return '';
+      const ts = formatRelativeTime(now - entry.ts);
+      return `<li><button class="recent-item" data-game-id="${g.id}"><span class="recent-icon">${g.icon}</span><span class="recent-name">${g.name}</span><span class="recent-time">${ts}</span></button></li>`;
+    })
+    .join('');
+}
+
+function formatRelativeTime(ms) {
+  if (ms < 60_000) return '刚刚';
+  const min = Math.floor(ms / 60_000);
+  if (min < 60) return `${min} 分钟前`;
+  const h = Math.floor(min / 60);
+  if (h < 24) return `${h} 小时前`;
+  const d = Math.floor(h / 24);
+  if (d < 7) return `${d} 天前`;
+  return new Date(now - ms).toLocaleDateString();
+}
+
+function renderCategoryTabs() {
+  // 根据是否收藏决定显示哪些 tab
+  const tabs = categoryOrder.filter((tab) => {
+    if (tab.key === 'favorites' && favorites.length === 0) return false;
+    if (tab.key === 'recent' && recent.length === 0) return false;
+    return true;
+  });
+  categoryTabs.innerHTML = tabs
+    .map((tab) => `
+      <button
+        type="button"
+        role="tab"
+        aria-checked="${tab.key === activeCategory}"
+        class="sidebar-tab ${tab.key === activeCategory ? 'active' : ''}"
+        data-category="${tab.key}"
+      >${tab.label}</button>
+    `)
+    .join('');
+}
+
+function isFavorite(id) {
+  return favorites.includes(id);
+}
+
+function toggleFavorite(id) {
+  if (isFavorite(id)) {
+    favorites = favorites.filter((x) => x !== id);
+  } else {
+    favorites = [id, ...favorites];
+  }
+  saveFavorites(favorites);
+  updateFavorites();
+  renderCategoryTabs();
+  renderGameList();
+  updateTopbarFavorite();
+}
+
+function markPlayed(id) {
+  recent = [{ id, ts: Date.now() }, ...recent.filter((e) => e.id !== id)].slice(0, 5);
+  saveRecent(recent);
+  updateRecent();
+  renderCategoryTabs();
 }
 
 function matchesGame(game) {
-  if (activeCategory !== '全部' && game.category !== activeCategory) {
-    return false;
+  // 搜索文本
+  if (searchText) {
+    const haystack = [
+      game.name, game.summary, game.tag, game.category,
+      ...(game.keywords || [])
+    ].join(' ').toLowerCase();
+    if (!haystack.includes(searchText)) return false;
   }
-
-  if (!searchText) {
-    return true;
+  // 分类过滤
+  if (activeCategory === 'favorites') return isFavorite(game.id);
+  if (activeCategory === 'recent') return recent.some((entry) => entry.id === game.id);
+  if (activeCategory !== 'all') {
+    const expected = categoryLabelMap[game.category];
+    if (activeCategory !== expected) return false;
   }
-
-  const haystack = normalize([
-    game.name,
-    game.summary,
-    game.tag,
-    game.category,
-    ...(game.keywords || [])
-  ].join(' '));
-
-  return haystack.includes(searchText);
+  return true;
 }
 
-function getVisibleGames() {
-  return games.filter(matchesGame);
-}
-
-function ensureActiveGameVisible() {
-  const visibleGames = getVisibleGames();
-  if (visibleGames.some((game) => game.id === activeGameId)) {
-    return;
-  }
-  if (visibleGames.length > 0) {
-    mountGame(visibleGames[0].id);
-  }
-}
-
-function renderFilters() {
-  if (!gameFilters) {
-    return;
-  }
-
-  const counts = new Map(categoryOrder.map((category) => [category, 0]));
-  counts.set('全部', games.length);
-  games.forEach((game) => {
-    counts.set(game.category, (counts.get(game.category) || 0) + 1);
+function sortGames(list) {
+  // 排序：收藏 → 最近玩 → 字母
+  return [...list].sort((a, b) => {
+    const fa = isFavorite(a.id) ? 0 : 1;
+    const fb = isFavorite(b.id) ? 0 : 1;
+    if (fa !== fb) return fa - fb;
+    const ra = recent.find((e) => e.id === a.id)?.ts || 0;
+    const rb = recent.find((e) => e.id === b.id)?.ts || 0;
+    if (ra !== rb) return rb - ra;
+    return a.name.localeCompare(b.name, 'zh');
   });
-
-  gameFilters.innerHTML = categoryOrder.map((category) => `
-    <button
-      type="button"
-      class="game-filter-chip ${category === activeCategory ? 'active' : ''}"
-      data-filter="${category}"
-    >
-      <span>${category}</span>
-      <small>${counts.get(category) || 0}</small>
-    </button>
-  `).join('');
 }
 
 function renderGameList() {
-  if (!gameList) {
-    return;
-  }
-
-  const visibleGames = getVisibleGames();
-
-  if (visibleGames.length === 0) {
+  const filtered = games.filter(matchesGame);
+  if (filtered.length === 0) {
     gameList.innerHTML = `
       <section class="game-nav-empty">
         <strong>没有找到匹配游戏</strong>
@@ -582,37 +350,98 @@ function renderGameList() {
     `;
     return;
   }
+  const sorted = sortGames(filtered);
+  // 按分类分组（仅在"全部"视图下分组）
+  if (activeCategory === 'all' && !searchText) {
+    const groups = categoryOrder
+      .filter((c) => c.key !== 'all' && c.key !== 'favorites' && c.key !== 'recent')
+      .filter((c) => sorted.some((g) => categoryLabelMap[g.category] === c.key));
+    gameList.innerHTML = groups
+      .map((cat) => {
+        const items = sorted.filter((g) => categoryLabelMap[g.category] === cat.key);
+        return `
+          <section class="game-nav-group">
+            <header class="game-nav-group-title">${cat.label} <small>${items.length}</small></header>
+            ${items.map(renderNavItem).join('')}
+          </section>
+        `;
+      })
+      .join('');
+  } else {
+    gameList.innerHTML = `<section class="game-nav-group">${sorted.map(renderNavItem).join('')}</section>`;
+  }
+}
 
-  const groups = categoryOrder
-    .filter((category) => category !== '全部')
-    .map((category) => ({
-      category,
-      items: visibleGames.filter((game) => game.category === category)
-    }))
-    .filter((group) => group.items.length > 0);
+function renderNavItem(game) {
+  const fav = isFavorite(game.id);
+  return `
+    <button type="button" class="game-nav-item ${game.id === activeGameId ? 'active' : ''}" data-game-id="${game.id}">
+      <button class="game-fav-pin" data-fav-id="${game.id}" aria-label="收藏" aria-pressed="${fav}">${fav ? '★' : '☆'}</button>
+      <span class="game-nav-icon" aria-hidden="true">${game.icon}</span>
+      <span class="game-nav-body">
+        <span class="game-nav-head">
+          <span class="game-nav-name">${game.name}</span>
+          <span class="game-nav-tag">${game.tag}</span>
+        </span>
+        <span class="game-nav-summary">${game.summary}</span>
+      </span>
+    </button>
+  `;
+}
 
-  gameList.innerHTML = groups.map((group) => `
-    <section class="game-nav-group">
-      <header class="game-nav-group-title">${group.category}</header>
-      <div class="game-nav-group-list">
-        ${group.items.map((game) => `
-          <button type="button" class="game-nav-item ${game.id === activeGameId ? 'active' : ''}" data-game-id="${game.id}">
-            <span class="game-nav-icon" aria-hidden="true">${game.icon || '🎮'}</span>
-            <span class="game-nav-body">
-              <span class="game-nav-head">
-                <span class="game-nav-name">${game.name}</span>
-                <span class="game-nav-badges">
-                  ${game.isNew ? '<span class="game-badge new">新</span>' : ''}
-                  <span class="game-badge tag">${game.tag}</span>
-                </span>
-              </span>
-              <span class="game-nav-summary">${game.summary}</span>
-            </span>
-          </button>
-        `).join('')}
-      </div>
-    </section>
-  `).join('');
+function updateTopbarFavorite() {
+  const fav = isFavorite(activeGameId);
+  if (topbarFavorite) {
+    topbarFavorite.textContent = fav ? '★ 已收藏' : '☆ 收藏';
+    topbarFavorite.classList.toggle('is-favorite', fav);
+  }
+  if (fabFavorite) {
+    fabFavorite.textContent = fav ? '★' : '☆';
+    fabFavorite.classList.toggle('is-favorite', fav);
+    fabFavorite.hidden = !fav; // 仅收藏时显示
+  }
+}
+
+function mountGame(gameId) {
+  const nextGame = gameById.get(gameId);
+  if (!nextGame || !gameShell) {
+    return;
+  }
+
+  if (activeInstance && typeof activeInstance.destroy === 'function') {
+    try {
+      const stats = typeof activeInstance.getResultStats === 'function' ? activeInstance.getResultStats() : {};
+      recordResult(activeGameId, { ...stats, won: stats.won ?? false });
+    } catch (err) {
+      // 静默失败
+    }
+    activeInstance.destroy();
+  }
+
+  activeGameId = gameId;
+  document.body.dataset.status = 'running';
+  gameTitle.textContent = `${nextGame.icon} ${nextGame.name}`;
+  gameSubtitle.textContent = nextGame.summary;
+  gameTag.textContent = nextGame.tag;
+  gameShell.innerHTML = '';
+  activeInstance = nextGame.mount(gameShell);
+  renderGameList();
+  markPlayed(gameId);
+  updateRecent();
+  updateTopbarFavorite();
+
+  if (isSidebarOverlayMode()) {
+    setSidebarOpen(false);
+  }
+  if (window.innerWidth <= 768) {
+    requestAnimationFrame(() => {
+      gameShell.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+  }
+}
+
+function isSidebarOverlayMode() {
+  return window.matchMedia('(max-width: 980px)').matches;
 }
 
 function setSidebarOpen(open) {
@@ -623,94 +452,66 @@ function setSidebarOpen(open) {
   }
 }
 
-function isSidebarOverlayMode() {
-  return window.matchMedia('(max-width: 980px)').matches;
-}
-
-function mountGame(gameId) {
-  const nextGame = games.find((entry) => entry.id === gameId);
-  if (!nextGame || !gameShell) {
-    return;
-  }
-
-  if (activeInstance && typeof activeInstance.destroy === 'function') {
-    try {
-      if (activeGameId) {
-        const stats = activeInstance.getResultStats ? activeInstance.getResultStats() : {};
-        recordResult(activeGameId, { ...stats, timeMs: stats.timeMs ?? Date.now() - (window.__lobbyStart || Date.now()), won: stats.won ?? false });
-      }
-    } catch (err) {
-      // 静默失败
-    }
-    activeInstance.destroy();
-  }
-
-  activeGameId = gameId;
-  document.body.dataset.status = 'running';
-  gameTitle.textContent = `${nextGame.icon || ''} ${nextGame.name}`.trim();
-  gameSubtitle.textContent = nextGame.summary;
-  gameTag.textContent = nextGame.tag;
-  gameShell.innerHTML = '';
-  activeInstance = nextGame.mount(gameShell);
-  renderGameList();
-
-  if (isSidebarOverlayMode()) {
-    setSidebarOpen(false);
-  }
-
-  if (window.innerWidth <= 640) {
-    requestAnimationFrame(() => {
-      stage?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    });
-  }
-}
-
-gameList?.addEventListener('click', (event) => {
-  const target = event.target;
-  if (!(target instanceof HTMLElement)) {
-    return;
-  }
-
-  const button = target.closest('.game-nav-item');
-  if (!(button instanceof HTMLButtonElement)) {
-    return;
-  }
-
-  const { gameId } = button.dataset;
-  if (!gameId || gameId === activeGameId) {
-    setSidebarOpen(false);
-    return;
-  }
-
-  mountGame(gameId);
-});
-
-gameFilters?.addEventListener('click', (event) => {
-  const target = event.target;
-  if (!(target instanceof HTMLElement)) {
-    return;
-  }
-
-  const button = target.closest('.game-filter-chip');
-  if (!(button instanceof HTMLButtonElement)) {
-    return;
-  }
-
-  const nextCategory = button.dataset.filter;
-  if (!nextCategory || nextCategory === activeCategory) {
-    return;
-  }
-
-  activeCategory = nextCategory;
-  renderFilters();
-  ensureActiveGameVisible();
-  renderGameList();
-});
+/* ============ 事件绑定 ============ */
 
 gameSearch?.addEventListener('input', () => {
-  searchText = normalize(gameSearch.value);
-  ensureActiveGameVisible();
+  searchText = gameSearch.value.trim().toLowerCase();
+  if (searchClear) searchClear.hidden = !searchText;
   renderGameList();
+});
+
+searchClear?.addEventListener('click', () => {
+  gameSearch.value = '';
+  searchText = '';
+  searchClear.hidden = true;
+  renderGameList();
+  gameSearch.focus();
+});
+
+categoryTabs?.addEventListener('click', (event) => {
+  const btn = event.target.closest('[data-category]');
+  if (!(btn instanceof HTMLElement)) return;
+  const cat = btn.dataset.category;
+  if (cat === activeCategory) return;
+  activeCategory = cat;
+  saveLastCategory(cat);
+  renderCategoryTabs();
+  renderGameList();
+});
+
+gameList?.addEventListener('click', (event) => {
+  // 收藏角标优先
+  const favBtn = event.target.closest('.game-fav-pin');
+  if (favBtn instanceof HTMLElement) {
+    event.stopPropagation();
+    const id = favBtn.dataset.favId;
+    if (id) {
+      toggleFavorite(id);
+      flashHeart();
+    }
+    return;
+  }
+
+  const btn = event.target.closest('.game-nav-item');
+  if (!(btn instanceof HTMLElement)) return;
+  const id = btn.dataset.gameId;
+  if (!id) {
+    setSidebarOpen(false);
+    return;
+  }
+  mountGame(id);
+});
+
+favoritesGrid?.addEventListener('click', (event) => {
+  const btn = event.target.closest('[data-game-id]');
+  if (!(btn instanceof HTMLElement)) return;
+  mountGame(btn.dataset.gameId);
+});
+
+recentList?.addEventListener('click', (event) => {
+  const btn = event.target.closest('[data-game-id]');
+  if (!(btn instanceof HTMLElement)) return;
+  mountGame(btn.dataset.gameId);
 });
 
 menuToggle?.addEventListener('click', () => {
@@ -721,11 +522,15 @@ sidebarBackdrop?.addEventListener('click', () => {
   setSidebarOpen(false);
 });
 
-window.addEventListener('keydown', (event) => {
+document.addEventListener('keydown', (event) => {
   if (event.key === 'Escape') {
+    if (!document.body.classList.contains('sidebar-open')) return;
     setSidebarOpen(false);
   }
 });
+
+topbarFavorite?.addEventListener('click', () => toggleFavorite(activeGameId));
+fabFavorite?.addEventListener('click', () => toggleFavorite(activeGameId));
 
 fullscreenToggle?.addEventListener('click', async () => {
   try {
@@ -745,11 +550,26 @@ window.addEventListener('resize', () => {
   }
 });
 
+/* ============ 反馈：收藏心形小弹 ============ */
+
+function flashHeart() {
+  if (!fabFavorite) return;
+  fabFavorite.classList.remove('heartbeat');
+  // 强制重排
+  void fabFavorite.offsetWidth;
+  fabFavorite.classList.add('heartbeat');
+  window.setTimeout(() => fabFavorite.classList.remove('heartbeat'), 700);
+}
+
+/* ============ 启动 ============ */
+
 if (gameCount) {
   gameCount.textContent = `共 ${games.length} 款游戏`;
 }
 
-renderFilters();
+updateFavorites();
+updateRecent();
+renderCategoryTabs();
 renderGameList();
 mountAchievementsUi(document);
 mountGame(activeGameId);

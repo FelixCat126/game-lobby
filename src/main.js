@@ -64,7 +64,6 @@ const CATEGORY_KEY = 'lobby:lastCategory';
 const categoryOrder = [
   { key: 'all', label: '全部' },
   { key: 'favorites', label: '★ 收藏' },
-  { key: 'recent', label: '⏱ 最近' },
   { key: 'arcade', label: '街机' },
   { key: 'puzzle', label: '益智' },
   { key: 'board', label: '棋盘' },
@@ -286,21 +285,8 @@ function updateFavorites() {
 }
 
 function updateRecent() {
-  recent = loadRecent();
-  if (recent.length === 0) {
-    recentBlock.hidden = true;
-    return;
-  }
-  recentBlock.hidden = false;
-  const now = Date.now();
-  recentList.innerHTML = recent
-    .map((entry) => {
-      const g = gameById.get(entry.id);
-      if (!g) return '';
-      const ts = formatRelativeTime(now - entry.ts);
-      return `<li><button class="recent-item" data-game-id="${g.id}"><span class="recent-icon">${g.icon}</span><span class="recent-name">${g.name}</span><span class="recent-time">${ts}</span></button></li>`;
-    })
-    .join('');
+  // 最近玩 UI 已隐藏，不再渲染
+  recentBlock.hidden = true;
 }
 
 function formatRelativeTime(ms) {
@@ -352,10 +338,9 @@ function toggleFavorite(id) {
 }
 
 function markPlayed(id) {
+  // 最近玩记录保留存储，但 UI 上隐藏区块
   recent = [{ id, ts: Date.now() }, ...recent.filter((e) => e.id !== id)].slice(0, 5);
   saveRecent(recent);
-  updateRecent();
-  renderCategoryTabs();
 }
 
 function matchesGame(game) {

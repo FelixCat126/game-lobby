@@ -1,6 +1,6 @@
 # 游戏大厅 Game Lobby
 
-32 款免安装网页小游戏合集：贪吃蛇、三国杀、掼蛋、蜘蛛纸牌、华容道、点格棋、扫雷、数独、2048、五子棋、黑白棋、二十一点等。桌面与手机浏览器即点即玩，无需构建、无任何依赖。
+44 款免安装网页小游戏合集：大富翁 2.0（6 张真实世界/国家地图 · 股票 · 道具 · 住院坐牢）、三国杀（商用级结算演出与 AI）、掼蛋（江苏规则）、蜘蛛纸牌、华容道、扫雷、数独、杀手数独、2048、五子棋、黑白棋、二十一点等。桌面与手机浏览器即点即玩，无需构建、无任何依赖。
 
 **线上地址：** https://game.cider-bar.com/ （自部署）
 
@@ -27,9 +27,12 @@ npm test           # 各游戏引擎单元测试（贪吃蛇 / 掼蛋 / 三国�
 - `index.html` — 单页外壳（侧栏游戏库 + 舞台）
 - `src/main.js` — 游戏注册表与挂载/卸载
 - `src/*Game.js` — 各游戏模块，导出 `createXxxGame(root)`，返回 `{ destroy, resize }`
+- `src/monopoly/` — 大富翁 2.0 纯逻辑引擎（阶段机/股票/道具/AI/地图包），UI 在 `src/monopolyGame.js`
+- `src/sanguosha/` — 三国杀引擎（异步事件管线 + AI），UI 在 `src/sanguoshaGame.js`
 - `src/touchUtils.js` — 滑动 / 长按手势（移动端支持）
 - `src/style.css` — 设计系统与响应式（≤980px 抽屉式导航）
 - `scripts/dev-server.mjs` — 零依赖静态服务器
+- `scripts/build-monopoly-maps.mjs` — 大富翁地图地理数据生成（Natural Earth 公有领域数据）
 
 ## 新增一款游戏
 

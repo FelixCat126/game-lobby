@@ -1,374 +1,1947 @@
-/**
- * 大富翁（Monopoly 简化版）— 2 玩家（人 vs AI）
- * - 16 格环形跑道（简化）：起点 → 几块地 → 机会/命运 → 监狱 → 税 → 终点。
- * - 投骰走格，落在无人地可购买、落在对方地付租金、落在功能格触发事件。
- * - 破产或连过 3 轮=胜。
- */
+import {
+  AUCTION_MIN_INCREMENT,
+  HOSPITAL_FEE,
+  ITEM_CAP,
+  JAIL_FINE,
+  LOAN_AMOUNT,
+  LOAN_INSTALLMENT,
+  buildHouse,
+  buyCurrent,
+  characterOf,
+  chooseCardOption,
+  createGame,
+  declareBankruptcy,
+  endTurn,
+  executeTrade,
+  getAuctionBidder,
+  getGroupProperties,
+  getHouseCost,
+  getJailFine,
+  getMortgageProceeds,
+  getPlayerProperties,
+  getPurchasePrice,
+  getRanking,
+  getRedeemCost,
+  getRent,
+  groupName,
+  mortgageProperty,
+  netWorth,
+  ownsFullGroup,
+  buyStock,
+  hospitalRest,
+  passBid,
+  payDischarge,
+  payJailFine,
+  placeBid,
+  roll,
+  sellStock,
+  stockValue,
+  sellHouse,
+  skipPurchase,
+  takeLoan,
+  unmortgageProperty,
+  useItem,
+  useJailCard
+} from './monopoly/engine.js?v=20261021-bigmap9';
+import {
+  aiBid,
+  aiChooseCardOption,
+  aiManage,
+  aiResolveDebt,
+  aiUseItems,
+  createAiToAiTrade,
+  createAiTradeProposal,
+  evaluateTrade,
+  executeAiToAiTrade,
+  shouldBuy
+} from './monopoly/ai.js?v=20261021-bigmap9';
+import { CHARACTERS, GROUPS, ITEMS, STOCKS } from './monopoly/data.js?v=20261021-bigmap9';
+import { MAPS, getMap } from './monopoly/maps.js?v=20261021-bigmap9';
 
-const PLAYER = { HUMAN: 0, AI: 1 };
+const PHASE_LABELS = {
+  roll: '等待掷骰',
+  purchase: '决定是否购入',
+  auction: '全场拍卖中',
+  choice: '卡牌抉择',
+  end: '回合操作',
+  debt: '资金危机',
+  gameover: '本局结束'
+};
 
-const NAMES = ['你', '电脑'];
-
-function createTiles() {
-  return [
-    { id: 'start', name: '起点', color: '#3a9b6a', type: 'start' },
-    { id: 'p1', name: '中山路', price: 60, rent: 30, owner: -1, type: 'street' },
-    { id: 'p2', name: '南京路', price: 80, rent: 40, owner: -1, type: 'street' },
-    { id: 'chance1', name: '机会', type: 'chance' },
-    { id: 'p3', name: '北京路', price: 100, rent: 50, owner: -1, type: 'street' },
-    { id: 'p4', name: '淮海路', price: 120, rent: 60, owner: -1, type: 'street' },
-    { id: 'tax', name: '所得税', type: 'tax', amount: 100 },
-    { id: 'p5', name: '陆家嘴', price: 200, rent: 100, owner: -1, type: 'street' },
-    { id: 'p6', name: '世纪大道', price: 220, rent: 110, owner: -1, type: 'street' },
-    { id: 'chance2', name: '命运', type: 'chance' },
-    { id: 'p7', name: '徐家汇', price: 260, rent: 130, owner: -1, type: 'street' },
-    { id: 'p8', name: '静安寺', price: 280, rent: 140, owner: -1, type: 'street' },
-    { id: 'jail', name: '监狱', type: 'jail' },
-    { id: 'p9', name: '人民广场', price: 300, rent: 150, owner: -1, type: 'street' },
-    { id: 'p10', name: '外滩', price: 320, rent: 160, owner: -1, type: 'street' },
-    { id: 'park', name: '免费停车', type: 'park' }
-  ];
+function money(value) {
+  return `$${Math.round(value)}`;
 }
 
-const CHANCE_CARDS = [
-  { text: '银行股息 +50', effect: (s) => { s.money[s.current] += 50; } },
-  { text: '交通罚单 -30', effect: (s) => { s.money[s.current] -= 30; } },
-  { text: '直接进监狱！', effect: (s) => { s.positions[s.current] = 12; s.jailTurns[s.current] = 1; } },
-  { text: '生日收礼 +100', effect: (s) => { s.money[s.current] += 100; } },
-  { text: '过路费全免 1 轮', effect: (s) => { s.freeNext[s.current] = true; } }
+const DICE_PIPS = {
+  1: [4],
+  2: [0, 8],
+  3: [0, 4, 8],
+  4: [0, 2, 6, 8],
+  5: [0, 2, 4, 6, 8],
+  6: [0, 2, 3, 5, 6, 8]
+};
+
+const DICE_COORDINATES = [
+  [18, 18], [32, 18], [46, 18],
+  [18, 32], [32, 32], [46, 32],
+  [18, 46], [32, 46], [46, 46]
 ];
 
-function newGame() {
-  return {
-    tiles: createTiles(),
-    money: [1500, 1500],
-    positions: [0, 0],
-    current: PLAYER.HUMAN,
-    jailTurns: [0, 0],
-    freeNext: [false, false],
-    log: ['游戏开始！每人 $1500'],
-    over: false,
-    winner: -1
+function pipSvg(value) {
+  const red = value === 1 || value === 4;
+  const circles = (DICE_PIPS[value] || []).map((position) => {
+    const [cx, cy] = DICE_COORDINATES[position];
+    return `<circle class="${red ? 'red' : ''}" cx="${cx}" cy="${cy}" r="5.5"></circle>`;
+  }).join('');
+  return `<svg viewBox="0 0 64 64" focusable="false" aria-hidden="true">${circles}</svg>`;
+}
+
+// 立方体朝向：每个点数朝前时的 (rotateX, rotateY)
+const DICE_ORIENT = {
+  1: [0, 0],
+  2: [-90, 0],
+  3: [0, -90],
+  4: [0, 90],
+  5: [90, 0],
+  6: [0, 180]
+};
+
+function tileDescription(tile) {
+  const descriptions = {
+    go: '经过或抵达这里领取薪水。',
+    chance: '抽取机会牌：移动、奖金、抉择或监狱。',
+    community: '抽取社区基金牌，收益与支出并存。',
+    tax: '落到此处缴纳税金（受角色与事件影响）。',
+    jail: '只是路过不算入狱；前往监狱格才会被关押。',
+    parking: '医院：探病休整无奖惩；被地雷、飞弹或意外击中会送到这里住院。',
+    'go-jail': '立即移动到监狱，不领取经过起点的薪水。'
   };
+  return descriptions[tile.type] || '';
 }
 
-function rollDice() {
-  return [1 + Math.floor(Math.random() * 6), 1 + Math.floor(Math.random() * 6)];
+// ---- WebAudio 合成音效（无外部资源） ----
+
+let audioCtx = null;
+
+function tone(freq, duration, { type = 'sine', gain = 0.06, delay = 0 } = {}) {
+  if (!audioCtx) return;
+  const start = audioCtx.currentTime + delay;
+  const osc = audioCtx.createOscillator();
+  const amp = audioCtx.createGain();
+  osc.type = type;
+  osc.frequency.value = freq;
+  amp.gain.setValueAtTime(gain, start);
+  amp.gain.exponentialRampToValueAtTime(0.0001, start + duration);
+  osc.connect(amp).connect(audioCtx.destination);
+  osc.start(start);
+  osc.stop(start + duration + 0.02);
 }
 
-function move(state, steps) {
-  const p = state.current;
-  const oldPos = state.positions[p];
-  let newPos = (oldPos + steps) % state.tiles.length;
-  state.positions[p] = newPos;
-  if (newPos < oldPos) {
-    state.money[p] += 200; // 经过起点
-    state.log.push(`${NAMES[p]} 经过起点，+$200`);
-  }
-  return newPos;
-}
-
-function landOn(state, tileIndex) {
-  const tile = state.tiles[tileIndex];
-  const p = state.current;
-  switch (tile.type) {
-    case 'street': {
-      if (tile.owner === -1) {
-        // 可以购买
-        if (state.money[p] >= tile.price) {
-          // 玩家/AI 决策
-          if (p === PLAYER.HUMAN) {
-            state.log.push(`落在 ${tile.name}，$ ${tile.price} 可购买（点击 "购买"）`);
-            state.pendingPurchase = tile;
-          } else {
-            // AI：余额充足就买
-            if (state.money[p] >= tile.price + 100) {
-              tile.owner = p;
-              state.money[p] -= tile.price;
-              state.log.push(`电脑 买了 ${tile.name}（$${tile.price}）`);
-            } else {
-              state.log.push(`电脑放弃购买 ${tile.name}`);
-            }
-          }
-        } else {
-          state.log.push(`落在 ${tile.name}，但钱不够买`);
-        }
-      } else if (tile.owner !== p) {
-        // 付租
-        const rent = tile.rent;
-        if (state.freeNext[p]) {
-          state.freeNext[p] = false;
-          state.log.push(`${NAMES[p]} 落在 ${tile.name}，免租一次`);
-        } else {
-          state.money[p] -= rent;
-          state.money[tile.owner] += rent;
-          state.log.push(`${NAMES[p]} 付租金 $${rent} 给 ${NAMES[tile.owner]}（${tile.name}）`);
-          if (state.money[p] <= 0) {
-            state.over = true;
-            state.winner = tile.owner;
-            state.log.push(`${NAMES[p]} 破产！`);
-          }
-        }
-      } else {
-        state.log.push(`${NAMES[p]} 落在自己的 ${tile.name}`);
-      }
-      break;
-    }
-    case 'chance': {
-      const card = CHANCE_CARDS[Math.floor(Math.random() * CHANCE_CARDS.length)];
-      state.log.push(`${NAMES[p]} 抽牌: ${card.text}`);
-      card.effect(state);
-      if (state.money[p] <= 0) {
-        state.over = true;
-        state.winner = p === PLAYER.HUMAN ? PLAYER.AI : PLAYER.HUMAN;
-        state.log.push(`${NAMES[p]} 破产！`);
-      }
-      break;
-    }
-    case 'tax': {
-      state.money[p] -= tile.amount;
-      state.log.push(`${NAMES[p]} 缴税 -$${tile.amount}`);
-      if (state.money[p] <= 0) {
-        state.over = true;
-        state.winner = p === PLAYER.HUMAN ? PLAYER.AI : PLAYER.HUMAN;
-      }
-      break;
-    }
-    case 'jail': {
-      if (state.jailTurns[p] === 0) {
-        state.log.push(`${NAMES[p]} 探监`);
-      } else {
-        state.jailTurns[p] -= 1;
-        state.log.push(`${NAMES[p]} 在监狱里 (剩余 ${state.jailTurns[p]} 轮)`);
-        return false; // 跳过移动
-      }
-      break;
-    }
-    case 'park':
-      state.log.push(`${NAMES[p]} 在免费停车休息`);
-      break;
-    case 'start':
-      // 起点
-      break;
-  }
-  return true;
-}
-
-function aiRoll(state) {
-  // 简单 AI
-  return rollDice();
-}
+const SOUNDS = {
+  dice: () => { tone(340, 0.06, { type: 'square', gain: 0.04 }); tone(420, 0.07, { type: 'square', gain: 0.04, delay: 0.09 }); },
+  cash: () => { tone(880, 0.09, { type: 'triangle' }); tone(1320, 0.12, { type: 'triangle', delay: 0.08 }); },
+  build: () => { tone(180, 0.12, { type: 'square', gain: 0.05 }); tone(120, 0.1, { type: 'square', gain: 0.05, delay: 0.1 }); },
+  jail: () => { tone(140, 0.25, { type: 'sawtooth', gain: 0.05 }); tone(98, 0.3, { type: 'sawtooth', gain: 0.05, delay: 0.18 }); },
+  event: () => { tone(523, 0.12, { type: 'triangle' }); tone(784, 0.18, { type: 'triangle', delay: 0.12 }); },
+  auction: () => { tone(660, 0.07, { type: 'square', gain: 0.04 }); },
+  step: () => tone(300, 0.045, { type: 'triangle', gain: 0.022 }),
+  trade: () => { tone(520, 0.1, { type: 'triangle' }); tone(660, 0.1, { type: 'triangle', delay: 0.09 }); tone(880, 0.14, { type: 'triangle', delay: 0.18 }); },
+  win: () => { [523, 659, 784, 1047].forEach((freq, i) => tone(freq, 0.22, { type: 'triangle', delay: i * 0.13 })); },
+  lose: () => { [400, 330, 262, 196].forEach((freq, i) => tone(freq, 0.22, { type: 'sawtooth', gain: 0.04, delay: i * 0.14 })); }
+};
 
 export function createMonopolyGame(root) {
+  let muted = window.localStorage.getItem('mnp-muted') === '1';
   root.innerHTML = `
     <section class="panel monopoly-game">
-      <section class="stats" aria-label="游戏信息">
-        <div class="stat-card">
-          <span class="label">你的钱</span>
-          <strong data-role="player-money">$1500</strong>
+      <header class="mnp-header">
+        <div class="mnp-heading">
+          <span class="mnp-logo">🏘️</span>
+          <div>
+            <strong>地产大亨 · 风云</strong>
+            <small data-role="round">第 1 轮</small>
+          </div>
         </div>
-        <div class="stat-card">
-          <span class="label">电脑的钱</span>
-          <strong data-role="ai-money">$1500</strong>
+        <div class="mnp-header-actions">
+          <button type="button" class="mnp-quiet" data-action="mute" title="音效开关">${muted ? '🔇' : '🔊'}</button>
+          <button type="button" class="mnp-quiet" data-action="rules">玩法</button>
+          <button type="button" class="mnp-quiet" data-action="new-game">新局</button>
         </div>
-        <div class="stat-card">
-          <span class="label">当前位置</span>
-          <strong data-role="position">起点</strong>
-        </div>
-        <div class="stat-card">
-          <span class="label">状态</span>
-          <strong data-role="status" class="status-badge">你的回合</strong>
-        </div>
-      </section>
+      </header>
 
-      <div class="actions">
-        <button data-action="roll" type="button">掷骰</button>
-        <button data-action="buy" type="button">购买</button>
-        <button data-action="skip" type="button">不买了</button>
-        <button data-action="restart" type="button">重新开始</button>
+      <div class="mnp-players" data-role="players"></div>
+      <div class="mnp-event-banner" data-role="event-banner"></div>
+
+      <div class="mnp-layout">
+        <div class="mnp-main">
+          <div class="mnp-board-shell">
+            <button type="button" class="mnp-zoombtn" data-action="zoom" title="放大棋盘（Esc 或再次点击还原）">⛶</button>
+            <div class="mnp-board-frame">
+              <div class="mnp-board" data-role="board" aria-label="世界巡回棋盘"></div>
+              <div class="mnp-pawns" data-role="pawns" aria-hidden="true"></div>
+              <div class="mnp-dice-stage" data-role="dice"></div>
+            </div>
+            <div class="mnp-actions" data-role="actions"></div>
+          </div>
+          <div class="mnp-notice" data-role="notice" aria-live="polite"></div>
+        </div>
+
+        <aside class="mnp-sidebar">
+          <section class="mnp-card mnp-selection" data-role="selection"></section>
+          <section class="mnp-card mnp-items-card" data-role="items"></section>
+          <section class="mnp-card mnp-portfolio" data-role="portfolio"></section>
+          <section class="mnp-card mnp-history">
+            <header><strong>战局记录</strong><span>最新在上</span></header>
+            <div class="mnp-log" data-role="log"></div>
+          </section>
+        </aside>
       </div>
-
-      <div class="mn-board" data-role="board"></div>
-
-      <p class="help" data-role="message">投骰前进。落在无人地可买，对方地要付租，破产出局。</p>
     </section>
   `;
 
-  const playerMoneyEl = root.querySelector('[data-role="player-money"]');
-  const aiMoneyEl = root.querySelector('[data-role="ai-money"]');
-  const positionEl = root.querySelector('[data-role="position"]');
-  const statusEl = root.querySelector('[data-role="status"]');
+  const playersEl = root.querySelector('[data-role="players"]');
   const boardEl = root.querySelector('[data-role="board"]');
-  const messageEl = root.querySelector('[data-role="message"]');
-  const logEl = document.createElement('div');
-  logEl.className = 'mn-log';
-  root.appendChild(logEl);
+  const actionsEl = root.querySelector('[data-role="actions"]');
+  const noticeEl = root.querySelector('[data-role="notice"]');
+  const selectionEl = root.querySelector('[data-role="selection"]');
+  const portfolioEl = root.querySelector('[data-role="portfolio"]');
+  const itemsEl = root.querySelector('[data-role="items"]');
+  const logEl = root.querySelector('[data-role="log"]');
+  const roundEl = root.querySelector('[data-role="round"]');
+  const eventBannerEl = root.querySelector('[data-role="event-banner"]');
+  const diceEl = root.querySelector('[data-role="dice"]');
+  const pawnsEl = root.querySelector('[data-role="pawns"]');
+  // 地契浮卡与回合横幅在 render() 前创建（见 renderBoard 区域）
+  const modalEl = document.createElement('div');
+  modalEl.className = 'mnp-modal-host';
+  document.body.appendChild(modalEl);
 
-  let state = newGame();
-  let lastDice = [0, 0];
-  let busy = false;
+  let state = createGame({ characters: [] });
 
-  function render() {
-    playerMoneyEl.textContent = `$${state.money[0]}`;
-    aiMoneyEl.textContent = `$${state.money[1]}`;
-    const tile = state.tiles[state.positions[state.current]];
-    positionEl.textContent = tile.name;
-    if (state.over) {
-      statusEl.textContent = state.winner === 0 ? '你赢了！' : '电脑赢了';
-      document.body.dataset.status = 'gameover';
-    } else if (busy) {
-      statusEl.textContent = '电脑回合…';
-    } else {
-      statusEl.textContent = state.current === 0 ? '你的回合' : '电脑回合';
-      document.body.dataset.status = 'running';
+  // 地图包访问（依赖局部 state）
+  function activePack() {
+    return getMap(state.mapId);
+  }
+  
+  function mapPosition(index) {
+    const pack = activePack();
+    const [x, y] = pack.coords[index];
+    if (!pack.ring) return `left:${x}%;top:${y}%`;
+    const lx = Math.round(((x - 50) / 40) * 16);
+    const ly = Math.round(((y - 51) / 35) * 12);
+    return `left:${x}%;top:${y}%;--lx:${lx}px;--ly:${ly}px`;
+  }
+  
+  function mapSvg() {
+    const pack = activePack();
+    const theme = pack.theme ?? {};
+    const route = pack.coords.map(([x, y], index) => `${index === 0 ? 'M' : 'L'}${x},${y}`).join(' ') + pack.close;
+    // 墨色经纬网
+    const graticule = [];
+    for (const n of [12.5, 25, 37.5, 50, 62.5, 75, 87.5]) {
+      graticule.push(`<path d="M-2,${n} Q50,${n - 5} 102,${n}"/>`);
+      graticule.push(`<path d="M${n},-2 Q${n - 5},50 ${n},102"/>`);
     }
+    // 海浪刻线（大洋区域的短波弧）
+    const waves = [];
+    for (let wy = 10; wy < 96; wy += 9) {
+      for (let wx = 4 + (wy % 18 ? 0 : 5); wx < 97; wx += 10) {
+        waves.push(`<path d="M${wx},${wy} q1.2,-1 2.4,0"/>`);
+      }
+    }
+    // 大陆刻线
+    const hatch = [];
+    for (let x = -80; x <= 190; x += 3.2) {
+      hatch.push(`<line x1="${x}" y1="-8" x2="${x - 46}" y2="108"/>`);
+    }
+    const hatchGroup = hatch.join('');
+    const landLayer = (paths, cls) => paths.map((d, i) => cls === 'main' ? `
+      <path d="${d}" class="mnp-continent-shadow" transform="translate(0.5, 0.8)"/>
+      <g clip-path="url(#mnpClip${i})">
+        <path d="${d}" fill="url(#mnpLand)"/>
+        <g class="mnp-hatch">${hatchGroup}</g>
+      </g>
+      <path d="${d}" class="mnp-continent-rim"/>
+    ` : `<path d="${d}" class="${cls}"/>`).join('');
+    const landmarks = pack.landmarks.map(([icon, x, y]) => `<text x="${x}" y="${y}" class="mnp-map-emoji">${icon}</text>`).join('');
+    return `<svg class="mnp-map" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+      <defs>
+        <linearGradient id="mnpPaper" x1="0" y1="0" x2="0.7" y2="1">
+          <stop offset="0%" stop-color="${theme.paperA ?? '#eadcbd'}"/>
+          <stop offset="100%" stop-color="${theme.paperB ?? '#d3c096'}"/>
+        </linearGradient>
+        <linearGradient id="mnpLand" x1="0" y1="0" x2="0.35" y2="1">
+          <stop offset="0%" stop-color="${theme.landA ?? '#d9c49a'}"/>
+          <stop offset="100%" stop-color="${theme.landB ?? '#b39a68'}"/>
+        </linearGradient>
+        <radialGradient id="mnpVignette" cx="50%" cy="50%" r="72%">
+          <stop offset="58%" stop-color="rgba(59, 47, 35, 0)"/>
+          <stop offset="100%" stop-color="rgba(59, 47, 35, 0.28)"/>
+        </radialGradient>
+        ${pack.land.map((d, i) => `<clipPath id="mnpClip${i}"><path d="${d}"/></clipPath>`).join('')}
+      </defs>
+      <rect x="0" y="0" width="100" height="100" fill="url(#mnpPaper)"/>
+      <g class="mnp-map-grid">${graticule.join('')}</g>
+      <g class="mnp-waves">${waves.join('')}</g>
+      ${landLayer(pack.context ?? [], 'mnp-continent-context')}
+      ${landLayer(pack.land, 'main')}
+      ${landmarks}
+      <path d="${route}" class="mnp-route-bed" vector-effect="non-scaling-stroke"/>
+      <path d="${route}" class="mnp-route" vector-effect="non-scaling-stroke"/>
+      <g class="mnp-stations">${pack.coords.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="0.7"/>`).join('')}</g>
+      <text x="94" y="90" class="mnp-map-start">✈</text>
+      <rect x="0" y="0" width="100" height="100" fill="url(#mnpVignette)" pointer-events="none"/>
+    </svg>`;
+  }
 
-    boardEl.innerHTML = state.tiles.map((tile, i) => {
-      const tokens = [0, 1].filter((p) => state.positions[p] === i).map((p) => {
-        return `<span class="mn-token ${p === 0 ? 'player' : 'ai'}">${p === 0 ? '我' : '机'}</span>`;
-      }).join('');
-      const ownerTag = tile.type === 'street' && tile.owner >= 0
-        ? `<span class="mn-owner">${NAMES[tile.owner]}</span>`
-        : '';
+  // 真·地图家具：图题框 + 罗盘玫瑰（HTML 层，避免 SVG 非等比缩放压字）
+  function mapFurniture() {
+    const pack = activePack();
+    const theme = pack.theme ?? {};
+    const [cx, cy] = theme.cartouche ?? [3, 88];
+    const [rx, ry] = theme.compass ?? [91, 4];
+    return `
+      <div class="mnp-cartouche" style="left:${cx}%;top:${cy}%">
+        <strong>${pack.icon} ${pack.name}</strong>
+        <span>${theme.subtitle ?? ''}</span>
+      </div>
+      <div class="mnp-compass" style="left:${rx}%;top:${ry}%">
+        <svg viewBox="0 0 40 40" aria-hidden="true">
+          <circle cx="20" cy="20" r="17" class="cmp-ring"/>
+          <path d="M20,4 L24,20 L20,36 L16,20 Z" class="cmp-needle-n"/>
+          <path d="M4,20 L20,16 L36,20 L20,24 Z" class="cmp-needle-e"/>
+          <circle cx="20" cy="20" r="2.6" class="cmp-dot"/>
+          <text x="20" y="10" class="cmp-n">N</text>
+        </svg>
+      </div>
+    `;
+  }
+
+  let selectedTile = 1;
+  let notice = '掷骰出发。集齐同色街道后，点击地皮就能建房。';
+  let busy = false;
+  let diceRolling = false;
+  let diceLanded = false;
+  let diceVisual = { a: 0, b: 0, mode: '' };
+  let visualPositions = null;
+  let modal = null;
+  let destroyed = false;
+  let startedAt = performance.now();
+  let gameoverShown = false;
+  let lastEventId = null;
+  let lastCardKey = '';
+  let tilePickItem = null;
+  let prevCurrent = -1;
+  const prevHouses = new Map(); // 建房弹跳检测
+  const prevStatus = new Map(); // 入狱/住院转换检测
+  const turnBannerEl = document.createElement('div');
+  turnBannerEl.className = 'mnp-turn-banner';
+  turnBannerEl.hidden = true;
+  document.querySelector('.mnp-board-frame').appendChild(turnBannerEl);
+  const timers = new Set();
+  const aiOfferRound = new Map();
+
+  function play(name) {
+    if (muted) return;
+    try {
+      audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      SOUNDS[name]?.();
+    } catch {
+      // 无音频环境时静默
+    }
+  }
+
+  function schedule(fn, delay) {
+    const timer = window.setTimeout(() => {
+      timers.delete(timer);
+      if (!destroyed) fn();
+    }, delay);
+    timers.add(timer);
+    return timer;
+  }
+
+  function current() {
+    return state.players[state.current];
+  }
+
+  function humanTurn() {
+    return state.current === 0 && !current().bankrupt && state.phase !== 'gameover';
+  }
+
+  function phaseText() {
+    if (state.phase === 'gameover') return state.winner === 0 ? '你赢下了这场经营战' : `${state.players[state.winner].name} 获胜`;
+    if (state.phase === 'debt') return `${current().name} 需要清算资产`;
+    if (state.phase === 'auction') {
+      const bidder = state.players[getAuctionBidder(state)];
+      return `拍卖 ${state.board[state.auction.tile].name} · 等待 ${bidder.name} 出价`;
+    }
+    if (state.rollAgain && state.phase === 'roll') return `${current().name} 双骰奖励：再掷一次`;
+    return `${current().name} · ${PHASE_LABELS[state.phase]}`;
+  }
+
+  const prevCash = new Map(); // 现金变化反馈（闪烁 + 浮动增减）
+  function cashDeltaHtml(player) {
+    const prev = prevCash.get(player.id);
+    prevCash.set(player.id, player.cash);
+    if (prev === undefined || prev === player.cash || player.bankrupt) return '';
+    const delta = player.cash - prev;
+    const cls = delta > 0 ? 'up' : 'down';
+    return `<span class="mnp-cash-delta ${cls}">${delta > 0 ? '+' : '−'}$${Math.abs(delta)}</span>`;
+  }
+  function renderPlayers() {
+    playersEl.innerHTML = state.players.map((player) => {
+      const properties = getPlayerProperties(state, player.id);
+      const character = characterOf(state, player.id);
+      const classes = [
+        'mnp-player',
+        state.current === player.id && state.phase !== 'gameover' ? 'current' : '',
+        player.bankrupt ? 'bankrupt' : '',
+        player.id !== 0 && !player.bankrupt ? 'clickable' : ''
+      ].filter(Boolean).join(' ');
+      const badges = [
+        player.inJail ? '<span class="mnp-mini-badge jail">狱中</span>' : '',
+        player.hospitalTurns > 0 ? `<span class="mnp-mini-badge hosp">住院×${player.hospitalTurns}</span>` : '',
+        player.fortuneRounds > 0 ? '<span class="mnp-mini-badge fortune">财神</span>' : '',
+        (player.items?.length ?? 0) > 0 ? `<span class="mnp-mini-badge">道具×${player.items.length}</span>` : '',
+        player.jailCards > 0 ? `<span class="mnp-mini-badge">免狱×${player.jailCards}</span>` : '',
+        player.loan > 0 ? `<span class="mnp-mini-badge loan">贷款×${player.loan}</span>` : '',
+        player.rerolls > 0 ? `<span class="mnp-mini-badge">保险×${player.rerolls}</span>` : '',
+        player.bankrupt ? '<span class="mnp-mini-badge jail">出局</span>' : ''
+      ].join('');
       return `
-        <div class="mn-cell mn-${tile.type}" data-tile="${i}">
-          <div class="mn-name">${tile.name}</div>
-          ${tile.type === 'street' ? `<div class="mn-price">$${tile.price}/$${tile.rent}</div>` : ''}
-          ${ownerTag}
-          <div class="mn-tokens">${tokens}</div>
+        <article class="${classes}" style="--player-color:${player.color}" ${player.id !== 0 ? `data-player="${player.id}" title="${character ? `${character.name} · ${character.title}：${character.skill}` : player.name}"` : `title="${character ? `${character.name} · ${character.title}：${character.skill}` : ''}"`}>
+          <div class="mnp-player-top">
+            <span class="mnp-player-dot"></span>
+            ${character ? `<span class="mnp-char-icon">${character.icon}</span>` : ''}
+            <strong>${player.name}</strong>
+            ${badges}
+          </div>
+          <div class="mnp-player-money">${player.bankrupt ? '—' : money(player.cash)}${cashDeltaHtml(player)}</div>
+          <div class="mnp-player-meta">
+            <span>资产 ${player.bankrupt ? '0' : money(netWorth(state, player.id))}</span>
+            <span>物业 ${properties.length}</span>
+          </div>
+          ${character ? `<div class="mnp-player-char">${character.name} · ${character.title}</div>` : ''}
+        </article>
+      `;
+    }).join('');
+  }
+
+  function renderEventBanner() {
+    if (!state.event) {
+      eventBannerEl.innerHTML = '<span class="mnp-event-calm">🌤️ 市场平稳 · 暂无风云事件</span>';
+      eventBannerEl.classList.remove('active');
+      return;
+    }
+    eventBannerEl.classList.add('active');
+    eventBannerEl.innerHTML = `
+      <span class="mnp-event-icon">${state.event.icon}</span>
+      <strong>${state.event.name}</strong>
+      <span>${state.event.text}</span>
+      <small>剩余 ${state.event.remaining} 轮</small>
+    `;
+  }
+
+  // 棋子持久层：沿航线滑动（CSS transition），同格 2×2 散开
+  const pawnEls = new Map(); // playerId → 棋子元素
+  function pawnOffset(playerId, tile) {
+    const sharers = state.players.filter((p) => !p.bankrupt && (visualPositions?.[p.id] ?? p.position) === tile);
+    const order = sharers.findIndex((p) => p.id === playerId);
+    const cells = [[-8, -8], [8, -8], [-8, 8], [8, 8]];
+    return cells[Math.max(0, order) % 4];
+  }
+  function renderPawns() {
+    for (const player of state.players) {
+      let el = pawnEls.get(player.id);
+      if (player.bankrupt) {
+        if (el) { el.remove(); pawnEls.delete(player.id); }
+        continue;
+      }
+      if (!el) {
+        el = document.createElement('span');
+        el.className = 'mnp-pawn';
+        el.style.setProperty('--player-color', player.color);
+        const character = characterOf(state, player.id);
+        el.innerHTML = `<span class="mnp-pawn-body"><span class="mnp-avatar-char">${character?.icon ?? '🎩'}</span><svg class="mnp-avatar-svg" viewBox="0 0 40 48" aria-hidden="true">
+          <ellipse cx="20" cy="44" rx="9" ry="2.6" class="av-shadow"/>
+          <path d="M11 20 Q11 9 20 9 Q29 9 29 20 L29 35 Q29 43 20 43 Q11 43 11 35 Z" class="av-body"/>
+          <path d="M11 30 L29 30 L29 35 Q29 43 20 43 Q11 43 11 35 Z" class="av-belly"/>
+          <circle cx="16" cy="21.5" r="2.5" class="av-eye"/><circle cx="16.4" cy="21.9" r="1.2" class="av-pupil"/>
+          <circle cx="24" cy="21.5" r="2.5" class="av-eye"/><circle cx="23.6" cy="21.9" r="1.2" class="av-pupil"/>
+          <path d="M16 27.5 Q20 31 24 27.5" class="av-smile"/>
+        </svg><i class="mnp-pawn-tag">${player.id === 0 ? '你' : player.id + 1}</i></span>`;
+        el.title = `${player.name}${character ? ` · ${character.name}` : ''}`;
+        pawnsEl.appendChild(el);
+        pawnEls.set(player.id, el);
+        const [x0, y0] = activePack().coords[player.position];
+        el.style.left = `${x0}%`;
+        el.style.top = `${y0}%`;
+      }
+      const tile = visualPositions?.[player.id] ?? player.position;
+      const [x, y] = activePack().coords[tile];
+      const [dx, dy] = pawnOffset(player.id, tile);
+      el.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
+      if (el.style.left !== `${x}%`) el.style.left = `${x}%`;
+      if (el.style.top !== `${y}%`) el.style.top = `${y}%`;
+      el.classList.toggle('current', state.current === player.id && state.phase !== 'gameover');
+    }
+  }
+  function pawnHop(playerId) {
+    const body = pawnEls.get(playerId)?.firstElementChild;
+    if (!body) return;
+    body.classList.remove('mnp-hop');
+    void body.offsetWidth; // 重触发动画
+    body.classList.add('mnp-hop');
+  }
+
+  function renderDice() {
+    const mode = diceRolling ? 'rolling' : diceLanded ? 'landed' : 'idle';
+    const [a, b] = state.dice;
+    if (diceVisual.a === a && diceVisual.b === b && diceVisual.mode === mode) return;
+    diceVisual = { a, b, mode };
+    diceEl.className = `mnp-dice-stage${mode === 'idle' ? '' : ` ${mode}`}`;
+    diceEl.setAttribute('aria-label', `骰子 ${a} 和 ${b}`);
+    diceEl.innerHTML = [a, b].filter((value) => value >= 1).map((value, index) => {
+      const [rx, ry] = DICE_ORIENT[value] || [0, 0];
+      return `<span class="mnp-die-col"><span class="mnp-die3d-wrap ${index === 1 ? 'die-b' : ''}" style="--rx:${rx}deg;--ry:${ry}deg"><span class="mnp-die3d"><span class="mnp-core c1"></span><span class="mnp-core c2"></span><span class="mnp-core c3"></span>${[1, 2, 3, 4, 5, 6].map((face) => `<span class="mnp-face f${face}">${pipSvg(face)}</span>`).join('')}</span></span><span class="mnp-die-shadow"></span></span>`;
+    }).join('');
+  }
+
+  function renderCenter() {
+    const tile = state.board[current().position];
+    const rent = getRent(state, current().position, state.dice[0] + state.dice[1]);
+    const cardKey = state.lastCard ? `${state.lastCard.id}:${state.lastCard.kind}:${state.logId}` : '';
+    const flipFresh = cardKey && cardKey !== lastCardKey;
+    if (cardKey) lastCardKey = cardKey;
+    const card = state.lastCard ? `
+      <div class="mnp-last-card ${state.lastCard.kind} ${flipFresh ? 'mnp-flip' : ''}">
+        <span>${state.lastCard.kind === 'chance' ? '机会' : '社区基金'}</span>
+        <strong>${state.lastCard.text}</strong>
+      </div>
+    ` : '';
+    const gameover = state.phase === 'gameover' ? `
+      <div class="mnp-winner">
+        <span>🏆</span>
+        <strong>${state.players[state.winner].name} 获胜</strong>
+        <small>你的总资产 ${money(netWorth(state, 0))}</small>
+      </div>
+    ` : '';
+    return `
+      <div class="mnp-center">
+        ${gameover || `
+          <div class="mnp-phase">${phaseText()}</div>
+          <div class="mnp-current-tile"><strong>${tile.name}</strong><span>${tile.owner !== null && tile.owner !== undefined && tile.owner !== current().id ? `租金 ${money(rent)}` : tileDescription(tile) || (tile.price ? `售价 ${money(getPurchasePrice(state, tile))}` : '')}</span></div>
+          ${card}
+        `}
+      </div>
+    `;
+  }
+
+  function markerIcon(tile) {
+    if (tile.icon) return tile.icon;
+    if (tile.type === 'station') return '⚓';
+    if (tile.type === 'utility') return '⚙️';
+    return '';
+  }
+
+  // 悬停地契卡：桌面悬停显示物业详情浮卡（coarse 触屏跳过）
+  let deedTileIndex = -1;
+  const deedEl = document.createElement('div');
+  deedEl.className = 'mnp-deed';
+  deedEl.hidden = true;
+  document.querySelector('.mnp-board-frame').appendChild(deedEl);
+  function showDeed(index, tileEl) {
+    if (window.matchMedia('(pointer: coarse)').matches) return;
+    const tile = state.board[index];
+    if (!tile) return;
+    deedTileIndex = index;
+    const group = GROUPS[tile.group];
+    const owner = tile.owner !== null && tile.owner !== undefined ? state.players[tile.owner] : null;
+    deedEl.innerHTML = `
+      <header style="--group-color:${group?.color ?? '#7d93b5'}"><strong>${tile.name}</strong><small>${group ? groupName(state, tile.group) : ''}</small></header>
+      ${tile.price ? `
+        <div class="mnp-deed-meta"><span>售价 ${money(tile.price)}</span><span>${owner ? `业主 ${owner.name}` : '待售'}</span></div>
+        ${rentTable(tile)}
+        ${tile.mortgaged ? '<p class="mnp-deed-note">抵押中 · 免租</p>' : ''}
+      ` : `<p class="mnp-deed-note">${tileDescription(tile)}</p>`}
+    `;
+    const rect = tileEl.getBoundingClientRect();
+    const frame = boardEl.getBoundingClientRect();
+    const tileX = ((rect.left + rect.width / 2) - frame.left) / frame.width * 100;
+    const tileY = ((rect.top) - frame.top) / frame.height * 100;
+    deedEl.style.left = `${Math.min(78, Math.max(2, tileX - 9))}%`;
+    deedEl.style.top = tileY > 62 ? 'auto' : `${tileY + 4}%`;
+    deedEl.style.bottom = tileY > 62 ? `${100 - tileY + 4}%` : 'auto';
+    deedEl.hidden = false;
+  }
+  function hideDeed() { deedEl.hidden = true; }
+
+  function renderBoard() {
+    const cells = state.board.map((tile, index) => {
+      const group = GROUPS[tile.group];
+      const owner = tile.owner !== null && tile.owner !== undefined ? state.players[tile.owner] : null;
+      const isCorner = [0, 10, 20, 30].includes(index);
+      const occupied = state.players.some((p) => !p.bankrupt && (visualPositions?.[p.id] ?? p.position) === index);
+      const classes = [
+        'mnp-tile',
+        occupied ? 'mnp-occupied' : '',
+        `mnp-${tile.type}`,
+        selectedTile === index ? 'selected' : '',
+        tile.mortgaged ? 'mortgaged' : '',
+        owner ? 'owned' : '',
+        isCorner ? 'corner' : '',
+        tile.icon && !isCorner ? 'special' : ''
+      ].filter(Boolean).join(' ');
+      const buildings = tile.houses > 0 ? `<span class="mnp-buildings">${tile.houses === 5 ? '🏨' : '▰'.repeat(tile.houses)}</span>` : '';
+      const tileTitle = tile.price
+        ? `${tile.name} · ${money(tile.price)} · ${owner ? `业主：${owner.name}` : '待售'}${tile.mortgaged ? ' · 抵押中' : ''}`
+        : `${tile.name} · ${tileDescription(tile)}`;
+      const above = activePack().labelAbove?.[index];
+      return `
+        <div class="${classes} ${above ? 'mnp-tile-above' : ''}" data-tile="${index}" style="${mapPosition(index)};--group-color:${group?.color || '#7d93b5'};--owner-color:${owner?.color || 'transparent'}" title="${tileTitle}">
+          <span class="mnp-marker">${markerIcon(tile)}</span>
+          <span class="mnp-tile-name">${tile.name}</span>
+          ${tile.price ? `<span class="mnp-tile-price">${money(tile.price)}</span>` : ''}
+          ${buildings}
+          ${tile.mortgaged ? '<span class="mnp-mortgage">抵</span>' : ''}
+          ${tile.mine !== undefined ? '<span class="mnp-trap">💣</span>' : ''}
+          ${tile.roadblock ? '<span class="mnp-trap">🚧</span>' : ''}
         </div>
       `;
     }).join('');
-
-    logEl.innerHTML = state.log.slice(-8).map((line) => `<div>${line}</div>`).join('');
+    const theme = activePack().theme ?? {};
+    boardEl.style.setProperty('--paper-a', theme.paperA ?? '#eadcbd');
+    boardEl.style.setProperty('--paper-b', theme.paperB ?? '#d3c096');
+    boardEl.style.setProperty('--land-rim', theme.rim ?? 'rgba(59, 47, 35, 0.85)');
+    boardEl.innerHTML = mapSvg() + cells + renderCenter() + mapFurniture();
+    renderDice();
+    renderPawns();
+    if (!deedEl.hidden && deedTileIndex >= 0) {
+      const tileEl = boardEl.querySelector(`[data-tile="${deedTileIndex}"]`);
+      if (tileEl) showDeed(deedTileIndex, tileEl);
+      else deedEl.hidden = true;
+    }
+    // 建房弹跳：房屋数增加的格子播弹跳动画
+    for (const tile of state.board) {
+      const index = state.board.indexOf(tile);
+      const prev = prevHouses.get(index) ?? 0;
+      if (tile.houses > prev) {
+        const tileEl = boardEl.querySelector(`[data-tile="${index}"] .mnp-buildings`);
+        if (tileEl) {
+          tileEl.classList.remove(tile.houses === 5 ? 'mnp-pop-hotel' : 'mnp-pop');
+          void tileEl.offsetWidth;
+          tileEl.classList.add(tile.houses === 5 ? 'mnp-pop-hotel' : 'mnp-pop');
+        }
+      }
+      prevHouses.set(index, tile.houses);
+    }
   }
 
-  function onRoll() {
-    if (state.over || busy) return;
-    if (state.current !== 0) return;
-    if (state.pendingPurchase) {
-      messageEl.textContent = '请先决定买不买';
+  function actionButton(action, label, options = {}) {
+    const classes = options.primary ? 'mnp-primary' : options.danger ? 'mnp-danger' : '';
+    return `<button type="button" class="${classes}" data-action="${action}" ${options.disabled ? 'disabled' : ''}>${label}</button>`;
+  }
+
+  function renderAuction() {
+    const auction = state.auction;
+    const tile = state.board[auction.tile];
+    const bidder = state.players[getAuctionBidder(state)];
+    const minBid = Math.max(10, auction.currentBid + AUCTION_MIN_INCREMENT);
+    const leader = auction.leader !== null ? state.players[auction.leader] : null;
+    if (bidder.id === 0) {
+      return `
+        <div class="mnp-auction">
+          <div class="mnp-auction-info">
+            <strong>🔨 拍卖：${tile.name}</strong>
+            <span>${leader ? `${leader.name} 出价 ${money(auction.currentBid)}` : `起拍价 ${money(minBid)}`} · 市值 ${money(tile.price)}</span>
+          </div>
+          <div class="mnp-auction-actions">
+            ${actionButton('bid', `出价 ${money(minBid)}`, { primary: true, disabled: state.players[0].cash < minBid })}
+            ${actionButton('bid-50', `+50 (${money(auction.currentBid + 50 || 50)})`, { disabled: state.players[0].cash < (auction.currentBid ? auction.currentBid + 50 : 50) })}
+            ${actionButton('bid-cap', `封顶 ${money(Math.min(tile.price, state.players[0].cash))}`, { disabled: state.players[0].cash < minBid })}
+            ${actionButton('bid-pass', '放弃', { danger: true })}
+          </div>
+        </div>
+      `;
+    }
+    return `
+      <div class="mnp-auction">
+        <div class="mnp-auction-info">
+          <strong>🔨 拍卖：${tile.name}</strong>
+          <span>${leader ? `${leader.name} 领先 ${money(auction.currentBid)}` : '尚无出价'} · 等待 ${bidder.name}…</span>
+        </div>
+      </div>
+    `;
+  }
+
+  function renderActions() {
+    if (state.phase === 'gameover') {
+      actionsEl.innerHTML = `${actionButton('show-gameover', '查看结算面板', { primary: true })}${actionButton('new-game', '再开一局')}`;
       return;
     }
-    doRoll(0);
-  }
-
-  function doRoll(player) {
-    const dice = player === 0 ? rollDice() : aiRoll(state);
-    lastDice = dice;
-    const steps = dice[0] + dice[1];
-    const startTile = state.positions[state.current];
-    move(state, steps);
-    const tile = state.tiles[state.positions[state.current]];
-    messageEl.textContent = `${NAMES[player]} 投出 ${dice[0]}+${dice[1]}=${steps}，落在 ${tile.name}`;
-    landOn(state, state.positions[state.current]);
-    if (state.over) {
-      render();
+    if (state.phase === 'auction') {
+      actionsEl.innerHTML = renderAuction();
       return;
     }
-    // 决定是否继续
-    if (player === 0) {
-      render();
-    } else {
-      busy = false;
-      state.current = 0;
-      render();
+    if (!humanTurn()) {
+      if (state.current === 0 && current().bankrupt && state.phase === 'end') {
+        actionsEl.innerHTML = actionButton('end', '继续观战', { primary: true, disabled: busy });
+        return;
+      }
+      actionsEl.innerHTML = `<span class="mnp-thinking"><i></i>${busy ? '棋子移动中…' : `${current().name} 正在经营…`}</span>`;
+      return;
+    }
+    if (busy) {
+      actionsEl.innerHTML = actionButton('roll', '移动中…', { disabled: true });
+      return;
+    }
+
+    const buttons = [];
+    if (state.phase === 'roll') {
+      if (current().hospitalTurns > 0) {
+        buttons.push(actionButton('hospital-rest', `🏥 静养（还需 ${current().hospitalTurns} 回合）`, { primary: true }));
+        buttons.push(actionButton('pay-discharge', `缴费出院 ${money(HOSPITAL_FEE)}`, { disabled: current().cash < HOSPITAL_FEE }));
+      } else if (current().remoteDice) {
+        buttons.push('<span class="mnp-debt-tip">🎛️ 遥控骰子：选择步数</span>');
+        for (let steps = 1; steps <= 6; steps += 1) {
+          buttons.push(actionButton(`remote-${steps}`, `${steps} 步`, { primary: steps === 6 }));
+        }
+      } else {
+        buttons.push(actionButton('roll', current().inJail ? '🎲 掷骰求双' : '🎲 掷骰子', { primary: true }));
+        if (current().inJail) {
+          const fine = getJailFine(state, 0);
+          buttons.push(actionButton('pay-jail', `${money(fine)} 出狱`));
+          if (current().jailCards > 0) buttons.push(actionButton('use-jail-card', `使用免狱卡 (${current().jailCards})`));
+        }
+      }
+    } else if (state.phase === 'purchase') {
+      const tile = state.board[state.pendingPurchase];
+      const price = getPurchasePrice(state, tile);
+      buttons.push(actionButton('buy', `购入 ${money(price)}`, { primary: true, disabled: current().cash < price }));
+      buttons.push(actionButton('skip', '放弃并拍卖'));
+    } else if (state.phase === 'end') {
+      buttons.push(actionButton('end', state.rollAgain ? '继续' : '结束回合', { primary: true }));
+    } else if (state.phase === 'debt') {
+      buttons.push(`<span class="mnp-debt-tip">还差 <strong>${money(state.debt.remaining)}</strong>，请在右侧卖房或抵押</span>`);
+      buttons.push(actionButton('bankrupt', '宣布破产', { danger: true }));
+    } else if (state.phase === 'choice') {
+      buttons.push('<span class="mnp-debt-tip">请在弹窗中做出抉择</span>');
+    }
+    if (['roll', 'end'].includes(state.phase)) {
+      buttons.push(actionButton('trade', '发起交易'));
+      buttons.push(actionButton('stock', '📊 股票'));
+      if (current().loan === 0) buttons.push(actionButton('loan', `银行贷款 +${money(LOAN_AMOUNT)}`));
+    }
+    if (state.phase === 'debt' && state.debt?.player === 0 && stockValue(state, 0) > 0) {
+      buttons.push(actionButton('stock', '📊 卖股偿债'));
+    }
+    actionsEl.innerHTML = buttons.join('');
+  }
+
+  function rentTable(tile) {
+    if (tile.type === 'street') {
+      const labels = ['空地', '1 房', '2 房', '3 房', '4 房', '酒店'];
+      return `<div class="mnp-rent-table">${tile.rents.map((rent, index) => `
+        <span class="${tile.houses === index ? 'active' : ''}"><small>${labels[index]}</small><strong>${money(rent)}</strong></span>
+      `).join('')}</div>`;
+    }
+    if (tile.type === 'station') {
+      return `<div class="mnp-rent-table stations">${tile.rents.map((rent, index) => `
+        <span><small>${index + 1} 站</small><strong>${money(rent)}</strong></span>
+      `).join('')}</div>`;
+    }
+    return '<div class="mnp-utility-rent">1 家：骰子点数 × 4<br>2 家：骰子点数 × 10</div>';
+  }
+
+  function renderSelection() {
+    const tile = state.board[selectedTile];
+    if (!tile) {
+      selectionEl.innerHTML = '<header><strong>物业详情</strong></header><p>点击棋盘上的格子查看。</p>';
+      return;
+    }
+    const group = GROUPS[tile.group];
+    const owner = tile.owner !== null && tile.owner !== undefined ? state.players[tile.owner] : null;
+    const ownCurrent = owner?.id === 0 && state.current === 0 && !current().bankrupt;
+    const canNormalManage = ownCurrent && ['roll', 'end'].includes(state.phase) && !busy;
+    const canDebtManage = ownCurrent && (canNormalManage || state.debt?.player === 0) && !busy;
+    const controls = [];
+    if (ownCurrent && tile.type === 'street') {
+      controls.push(actionButton('build', tile.houses === 5 ? '已是酒店' : `建房 ${money(getHouseCost(state, 0, tile))}`, { disabled: !canNormalManage || tile.houses >= 5 }));
+      controls.push(actionButton('sell', `售房 +${money(Math.floor(tile.houseCost / 2))}`, { disabled: !canDebtManage || tile.houses <= 0 }));
+    }
+    if (ownCurrent && tile.price) {
+      controls.push(tile.mortgaged
+        ? actionButton('unmortgage', `赎回 ${money(getRedeemCost(state, 0, tile))}`, { disabled: !canNormalManage })
+        : actionButton('mortgage', `抵押 +${money(getMortgageProceeds(state, 0, tile))}`, { disabled: !canDebtManage }));
+    }
+    const groupStatus = group && tile.type === 'street'
+      ? ownsFullGroup(state, tile.owner, tile.group) ? '已成套，可均衡建房' : `同区 ${getGroupProperties(state, tile.group).filter((item) => item.owner === tile.owner).length}/${getGroupProperties(state, tile.group).length}`
+      : '';
+
+    selectionEl.innerHTML = `
+      <header class="mnp-selection-head">
+        <div><small>物业详情</small><strong>${tile.name}</strong></div>
+        ${group ? `<span class="mnp-group-chip" style="--group-color:${group.color}">${groupName(state, tile.group)}</span>` : ''}
+      </header>
+      ${tile.price ? `
+        <div class="mnp-property-meta">
+          <span>售价 <strong>${money(tile.owner === null || tile.owner === undefined ? getPurchasePrice(state, tile) : tile.price)}</strong></span>
+          <span>业主 <strong>${owner ? owner.name : '银行'}</strong></span>
+          ${groupStatus && owner ? `<span>${groupStatus}</span>` : ''}
+          ${tile.mortgaged ? '<span class="mnp-warning">抵押中，免租</span>' : ''}
+        </div>
+        ${rentTable(tile)}
+      ` : `<p class="mnp-tile-description">${tileDescription(tile)}</p>`}
+      ${controls.length ? `<div class="mnp-property-actions">${controls.join('')}</div>` : ''}
+      ${state.debt?.player === 0 && ownCurrent ? '<p class="mnp-debt-note">清算期间只能售房或抵押，回款会优先偿还债务。</p>' : ''}
+    `;
+  }
+
+  function renderItems() {
+    const me = state.players[0];
+    const items = me.items ?? [];
+    const usablePhase = state.current === 0 && ['roll', 'end'].includes(state.phase) && !busy && !me.bankrupt;
+    itemsEl.innerHTML = `
+      <header><strong>我的道具</strong><span>${items.length}/${ITEM_CAP}</span></header>
+      ${items.length ? `<div class="mnp-item-chips">${items.map((itemId, index) => {
+        const meta = ITEMS.find((entry) => entry.id === itemId);
+        const blocked = !usablePhase
+          || (itemId === 'heal' && me.hospitalTurns <= 0)
+          || (itemId === 'remoteDice' && (me.inJail || me.hospitalTurns > 0));
+        return `<button type="button" class="mnp-item-chip" data-item="${itemId}" data-item-index="${index}" ${blocked ? 'disabled' : ''} title="${meta.desc}">
+          <i>${meta.icon}</i><span>${meta.name}</span>
+        </button>`;
+      }).join('')}</div>` : '<p class="mnp-empty">还没有道具，经过起点可获得一张。</p>'}
+      ${tilePickItem ? `<p class="mnp-item-picking">正在放置「${ITEMS.find((entry) => entry.id === tilePickItem).name}」：点击棋盘选择位置 <button type="button" data-action="cancel-item-pick">取消</button></p>` : ''}
+    `;
+  }
+
+  function renderPortfolio() {
+    const properties = getPlayerProperties(state, 0);
+    portfolioEl.innerHTML = `
+      <header><strong>我的物业</strong><span>${properties.length} 处</span></header>
+      ${properties.length ? `<div class="mnp-property-chips">${properties.map((tile) => {
+        const index = state.board.indexOf(tile);
+        return `<button type="button" data-tile="${index}" class="mnp-property-chip ${selectedTile === index ? 'active' : ''}" style="--group-color:${GROUPS[tile.group].color}">
+          <i></i><span>${tile.name}</span><small>${tile.mortgaged ? '抵' : tile.houses === 5 ? '酒店' : tile.houses > 0 ? `${tile.houses}房` : ''}</small>
+        </button>`;
+      }).join('')}</div>` : '<p class="mnp-empty">还没有物业，落到无主地皮时可以购入。</p>'}
+    `;
+  }
+
+  let lastLogSeen = 0; // 飞钱只对新日志触发
+  function flyMoneyBetween(fromEl, toEl) {
+    if (!fromEl || !toEl) return;
+    const a = fromEl.getBoundingClientRect();
+    const b = toEl.getBoundingClientRect();
+    const coin = document.createElement('div');
+    coin.className = 'mnp-coinfly';
+    coin.textContent = '💰';
+    coin.style.left = `${a.left + a.width / 2}px`;
+    coin.style.top = `${a.top + a.height / 2}px`;
+    document.body.appendChild(coin);
+    requestAnimationFrame(() => {
+      coin.style.transform = `translate(${b.left - a.left + (b.width - a.width) / 2}px, ${b.top - a.top + (b.height - a.height) / 2}px)`;
+      coin.style.opacity = '0.2';
+    });
+    window.setTimeout(() => coin.remove(), 750);
+  }
+  function maybeFlyMoney() {
+    const fresh = state.log.filter((entry) => entry.id > lastLogSeen && entry.tone === 'money');
+    for (const entry of fresh) {
+      lastLogSeen = Math.max(lastLogSeen, entry.id);
+      const rent = entry.text.match(/^(.+?) 在 .+ 向 (.+?) 支付租金/);
+      const salary = entry.text.match(/^(.+?) 经过起点/);
+      let fromEl = null;
+      let toEl = null;
+      if (rent) {
+        const payer = state.players.find((p) => p.name === rent[1]);
+        const payee = state.players.find((p) => p.name === rent[2]);
+        if (payer && payee) {
+          fromEl = playersEl.children[payer.id];
+          toEl = playersEl.children[payee.id];
+        }
+      } else if (salary) {
+        const player = state.players.find((p) => p.name === salary[1]);
+        if (player) {
+          fromEl = boardEl;
+          toEl = playersEl.children[player.id];
+        }
+      }
+      if (fromEl && toEl) flyMoneyBetween(fromEl, toEl);
+    }
+  }
+  function renderLog() {
+    maybeFlyMoney();
+    logEl.innerHTML = state.log.slice(-10).reverse().map((entry) => `
+      <div class="mnp-log-entry ${entry.tone}"><span>R${entry.round}</span><p>${entry.text}</p></div>
+    `).join('');
+  }
+
+  function render() {
+    document.body.dataset.status = state.phase === 'gameover' ? 'gameover' : 'running';
+    // 入狱/住院转换：对应格子震动或脉冲 + 音效
+    for (const player of state.players) {
+      const prev = prevStatus.get(player.id) ?? { inJail: false, hospitalTurns: 0 };
+      if (player.inJail && !prev.inJail) {
+        play('jail');
+        const tileEl = boardEl.querySelector('[data-tile="10"] .mnp-marker');
+        if (tileEl) { tileEl.classList.remove('mnp-shake'); void tileEl.offsetWidth; tileEl.classList.add('mnp-shake'); }
+      }
+      if (player.hospitalTurns > 0 && prev.hospitalTurns === 0) {
+        play('jail');
+        const tileEl = boardEl.querySelector('[data-tile="20"] .mnp-marker');
+        if (tileEl) { tileEl.classList.remove('mnp-pulse-red'); void tileEl.offsetWidth; tileEl.classList.add('mnp-pulse-red'); }
+      }
+      prevStatus.set(player.id, { inJail: player.inJail, hospitalTurns: player.hospitalTurns });
+    }
+    // 回合横幅：换人时滑过提示
+    if (state.current !== prevCurrent && state.phase !== 'gameover') {
+      const isMe = state.current === 0;
+      turnBannerEl.textContent = isMe ? '✦ 你的回合' : `${state.players[state.current].name} 行动中`;
+      turnBannerEl.classList.toggle('mine', isMe);
+      turnBannerEl.hidden = false;
+      turnBannerEl.classList.remove('mnp-banner-sweep');
+      void turnBannerEl.offsetWidth;
+      turnBannerEl.classList.add('mnp-banner-sweep');
+    }
+    prevCurrent = state.current;
+    roundEl.textContent = state.phase === 'gameover' ? '本局已结算' : `第 ${state.round} / ${state.maxRounds} 轮 · ${phaseText()}`;
+    noticeEl.textContent = notice;
+    renderPlayers();
+    renderEventBanner();
+    renderBoard();
+    renderActions();
+    renderSelection();
+    renderItems();
+    renderPortfolio();
+    renderLog();
+    if (state.event?.id !== lastEventId) {
+      lastEventId = state.event?.id ?? null;
+      if (state.event) play('event');
+    }
+    if (state.phase === 'choice' && humanTurn() && !modal) openModal({ type: 'choice' });
+    if (state.phase === 'gameover' && !gameoverShown) {
+      gameoverShown = true;
+      play(state.winner === 0 ? 'win' : 'lose');
+      openModal({ type: 'gameover' });
     }
   }
 
-  function aiLoop() {
-    if (state.over || busy) return;
-    if (state.current !== 1) return;
-    busy = true;
+  function offerSummary(offer, perspective = 0) {
+    const outgoing = perspective === offer.from ? offer.give : offer.receive;
+    const incoming = perspective === offer.from ? offer.receive : offer.give;
+    const describe = (side) => {
+      const parts = [];
+      if (side.cash) parts.push(money(side.cash));
+      if (side.jailCards) parts.push(`免狱卡×${side.jailCards}`);
+      for (const index of side.tiles) parts.push(state.board[index].name);
+      return parts.length ? parts.join(' + ') : '无';
+    };
+    return { outgoing: describe(outgoing), incoming: describe(incoming) };
+  }
+
+  function propertyCheckboxes(playerId, side) {
+    const properties = getPlayerProperties(state, playerId);
+    if (!properties.length) return '<p class="mnp-empty">暂无可交易物业</p>';
+    return properties.map((tile) => {
+      const index = state.board.indexOf(tile);
+      return `<label class="mnp-trade-property" style="--group-color:${GROUPS[tile.group].color}">
+        <input type="checkbox" data-trade-${side}="${index}">
+        <i></i><span>${tile.name}${tile.mortgaged ? '（抵押）' : ''}</span><small>${money(tile.price)}</small>
+      </label>`;
+    }).join('');
+  }
+
+  function renderModal() {
+    if (!modal) {
+      modalEl.innerHTML = '';
+      return;
+    }
+    let content = '';
+    if (modal.type === 'rules') {
+      content = `
+        <header><div><small>HOW TO PLAY</small><h2>经营规则</h2></div><button type="button" data-action="close-modal">×</button></header>
+        <div class="mnp-rules">
+          <section><strong>目标</strong><p>让对手破产，或在轮数耗尽时以最高总资产获胜。总资产 = 现金 + 物业价值 + 房屋价值。</p></section>
+          <section><strong>大亨角色</strong><p>开局选择一位大亨，技能全场生效：抵押融资、建房折扣、租金加成、旅途加薪、税务减免、保险重抽、低价扩张、社区加倍。</p></section>
+          <section><strong>市场风云</strong><p>每圈结束可能触发全场事件（繁荣/萧条/基建热/加息/旅游旺季/加税/消费刺激/地价飙升），持续 2–3 轮，择时建房与囤现金是关键。</p></section>
+          <section><strong>拍卖</strong><p>放弃购买的无主物业立即进入全场拍卖，每次加价至少 $10。捡漏与抬价都是武器。</p></section>
+          <section><strong>银行贷款</strong><p>自己回合可借 $300（限持一笔），之后 5 个自己回合各还 $70。桥接资金抢建，但还不上会进入清算。</p></section>
+          <section><strong>掷骰与监狱</strong><p>双骰可再行动一次，连续三次双骰直接入狱。狱中可掷双骰、付罚金或使用免狱卡；第三次失败必须付罚金。</p></section>
+          <section><strong>成套与建设</strong><p>集齐同色街道后空地租金翻倍。点击自己的街道均衡建房，第 5 级为酒店；同组有抵押时不能建设。</p></section>
+          <section><strong>抵押与清算</strong><p>抵押获得现金且免租，赎回需付利息。现金不足时先售房、再抵押，仍无法偿债则破产。</p></section>
+          <section><strong>交易</strong><p>自己回合可用现金、物业和免狱卡报价。AI 会计算成套、卡位和租金价值；差距不大时会给出还价。</p></section>
+          <section><strong>股票</strong><p>自己回合可买卖 3 支股票，股价每圈波动并回归基准，繁荣/萧条带偏向。利好/利空道具可直接操纵，市值计入总资产，欠债时可卖出偿债。</p></section>
+          <section><strong>道具卡</strong><p>经过起点得一张（上限 5 张）。利己：遥控骰子、免租券、财神、均富、天使、急救；坑人：路障、地雷、飞弹、恶魔、查税、抢夺、利空。目标型道具按提示选择格子/对手/股票/街区。</p></section>
+          <section><strong>住院</strong><p>踩中地雷、被飞弹击中或意外卡会住院 2 回合。住院期间不能行动但也不承担租金风险；可缴费 $100 或用急救卡提前出院。</p></section>
+        </div>
+        <footer><button type="button" class="mnp-primary" data-action="close-modal">明白了</button></footer>
+      `;
+    } else if (modal.type === 'new-game') {
+      const picked = modal.character ?? state.players[0]?.character ?? 'banker';
+      const pickedMap = modal.mapId ?? state.mapId ?? 'world';
+      content = `
+        <header><div><small>NEW GAME</small><h2>新开一局</h2></div><button type="button" data-action="close-modal">×</button></header>
+        <div class="mnp-setup">
+          <div class="mnp-setup-label">选择地图</div>
+          <div class="mnp-map-grid">
+            ${MAPS.map((pack) => `
+              <button type="button" class="mnp-map-card ${pickedMap === pack.id ? 'picked' : ''}" data-map="${pack.id}">
+                <span class="mnp-map-icon">${pack.icon}</span>
+                <strong>${pack.name}</strong>
+                <small>${pack.desc}</small>
+              </button>
+            `).join('')}
+          </div>
+          <div class="mnp-setup-label">选择你的大亨</div>
+          <div class="mnp-char-grid">
+            ${CHARACTERS.map((character) => `
+              <button type="button" class="mnp-char-card ${picked === character.id ? 'picked' : ''}" data-char="${character.id}">
+                <span class="mnp-char-avatar">${character.icon}</span>
+                <strong>${character.name} · ${character.title}</strong>
+                <small>${character.skill}</small>
+              </button>
+            `).join('')}
+          </div>
+          <label><span>玩家人数</span><select data-role="setup-players">
+            <option value="2">2 人 · 你对 1 个 AI</option>
+            <option value="3">3 人 · 你对 2 个 AI</option>
+            <option value="4">4 人 · 你对 3 个 AI</option>
+          </select></label>
+          <label><span>局长</span><select data-role="setup-rounds">
+            <option value="20">20 轮 · 快速局</option>
+            <option value="30" selected>30 轮 · 标准局</option>
+            <option value="45">45 轮 · 经营局</option>
+          </select></label>
+          <p>AI 会从剩余大亨中随机抽取。每位玩家初始现金 $1500。</p>
+        </div>
+        <footer><button type="button" data-action="close-modal">取消</button><button type="button" class="mnp-primary" data-action="confirm-new-game">开始新局</button></footer>
+      `;
+    } else if (modal.type === 'trade') {
+      const partner = state.players[modal.partner];
+      content = `
+        <header><div><small>PROPERTY TRADE</small><h2>与 ${partner.name} 交易</h2></div><button type="button" data-action="close-modal">×</button></header>
+        <div class="mnp-trade-partner"><span>选择交易对象</span><select data-role="trade-partner">${state.players.filter((player) => player.id !== 0 && !player.bankrupt).map((player) => `<option value="${player.id}" ${player.id === modal.partner ? 'selected' : ''}>${player.name}</option>`).join('')}</select></div>
+        <div class="mnp-trade-grid">
+          <section><header><strong>你付出</strong><span>现金 + 物业 + 免狱卡</span></header><label class="mnp-trade-cash">现金 <input type="number" min="0" step="10" value="${modal.giveCash || 0}" data-role="trade-give-cash"></label><label class="mnp-trade-cash">免狱卡 <input type="number" min="0" max="${state.players[0].jailCards}" step="1" value="${modal.giveJailCards || 0}" data-role="trade-give-cards"></label><div class="mnp-trade-list">${propertyCheckboxes(0, 'give')}</div></section>
+          <section><header><strong>你获得</strong><span>现金 + 物业 + 免狱卡</span></header><label class="mnp-trade-cash">现金 <input type="number" min="0" step="10" value="${modal.receiveCash || 0}" data-role="trade-receive-cash"></label><label class="mnp-trade-cash">免狱卡 <input type="number" min="0" max="${partner.jailCards}" step="1" value="${modal.receiveJailCards || 0}" data-role="trade-receive-cards"></label><div class="mnp-trade-list">${propertyCheckboxes(modal.partner, 'receive')}</div></section>
+        </div>
+        ${modal.counter ? `
+          <div class="mnp-counter-offer">
+            <p>💬 ${partner.name} 还价：你再追加 <strong>${money(modal.counter.extraCash)}</strong> 现金即可成交。</p>
+            <button type="button" class="mnp-primary" data-action="accept-counter" ${state.players[0].cash < (modal.giveCash || 0) + modal.counter.extraCash ? 'disabled' : ''}>接受还价（共付 ${money((modal.giveCash || 0) + modal.counter.extraCash)}）</button>
+          </div>
+        ` : ''}
+        ${modal.message ? `<p class="mnp-modal-message">${modal.message}</p>` : '<p class="mnp-modal-hint">AI 会按自己的成套价值评估；差距不大时它会主动还价。</p>'}
+        <footer><button type="button" data-action="close-modal">取消</button><button type="button" class="mnp-primary" data-action="submit-trade">提交报价</button></footer>
+      `;
+    } else if (modal.type === 'ai-trade') {
+      const offer = modal.offer;
+      const summary = offerSummary(offer, 0);
+      content = `
+        <header><div><small>TRADE OFFER</small><h2>${state.players[offer.from].name} 向你报价</h2></div></header>
+        <div class="mnp-ai-offer">
+          <div><small>你付出</small><strong>${summary.outgoing}</strong></div>
+          <span>⇄</span>
+          <div><small>你获得</small><strong>${summary.incoming}</strong></div>
+        </div>
+        <p class="mnp-modal-hint">交易后对方可能完成同色成套，接受前请留意租金变化。</p>
+        <footer><button type="button" data-action="reject-ai-trade">拒绝</button><button type="button" class="mnp-primary" data-action="accept-ai-trade">接受交易</button></footer>
+      `;
+    } else if (modal.type === 'choice') {
+      const pending = state.pendingChoice;
+      if (!pending) {
+        content = '';
+      } else if (pending.type === 'reroll') {
+        content = `
+          <header><div><small>INSURANCE</small><h2>动用保险重抽？</h2></div></header>
+          <div class="mnp-choice-card">
+            <p class="mnp-choice-text">「${pending.card.text}」</p>
+            <p class="mnp-modal-hint">安如山的保单可以重抽这张${pending.kind === 'chance' ? '机会' : '社区基金'}卡（本局剩余 ${state.players[0].rerolls} 次）。</p>
+            <div class="mnp-choice-options">
+              <button type="button" class="mnp-primary" data-action="choice-reroll">🛡️ 重抽一张</button>
+              <button type="button" data-action="choice-keep">接受这张卡</button>
+            </div>
+          </div>
+        `;
+      } else {
+        content = `
+          <header><div><small>${pending.kind === 'chance' ? 'CHANCE' : 'COMMUNITY'}</small><h2>${pending.card.text}</h2></div></header>
+          <div class="mnp-choice-card">
+            <div class="mnp-choice-options">
+              ${pending.card.options.map((option, index) => `
+                <button type="button" class="${index === 0 ? 'mnp-primary' : ''}" data-action="choice-option" data-index="${index}" ${(option.cost ?? 0) > state.players[0].cash ? 'disabled' : ''}>${option.label}</button>
+              `).join('')}
+            </div>
+          </div>
+        `;
+      }
+    } else if (modal.type === 'inspect') {
+      const player = state.players[modal.player];
+      const character = characterOf(state, modal.player);
+      const properties = getPlayerProperties(state, modal.player);
+      const canTrade = state.current === 0 && ['roll', 'end'].includes(state.phase) && !state.debt && !player.bankrupt;
+      content = `
+        <header><div><small>PORTFOLIO</small><h2>${character ? `${character.icon} ` : ''}${player.name} 的资产</h2></div><button type="button" data-action="close-modal">×</button></header>
+        <div class="mnp-inspect">
+          ${character ? `<p class="mnp-inspect-skill">${character.name} · ${character.title} —— ${character.skill}</p>` : ''}
+          <div class="mnp-inspect-stats">
+            <span>现金 <strong>${money(player.cash)}</strong></span>
+            <span>总资产 <strong>${money(netWorth(state, player.id))}</strong></span>
+            <span>免狱卡 <strong>${player.jailCards}</strong></span>
+            <span>道具 <strong>${player.items.length} 张</strong></span>
+            <span>持股 <strong>${money(stockValue(state, player.id))}</strong></span>
+            ${player.hospitalTurns > 0 ? `<span class="mnp-warning">住院 ${player.hospitalTurns} 回合</span>` : ''}
+            ${player.loan > 0 ? `<span>贷款剩 <strong>${player.loan} 期</strong></span>` : ''}
+          </div>
+          ${properties.length ? `<div class="mnp-property-chips">${properties.map((tile) => {
+            const index = state.board.indexOf(tile);
+            return `<button type="button" data-tile="${index}" class="mnp-property-chip" style="--group-color:${GROUPS[tile.group].color}"><i></i><span>${tile.name}</span><small>${tile.mortgaged ? '抵' : tile.houses === 5 ? '酒店' : tile.houses > 0 ? `${tile.houses}房` : ''}</small></button>`;
+          }).join('')}</div>` : '<p class="mnp-empty">TA 还没有物业。</p>'}
+        </div>
+        <footer><button type="button" data-action="close-modal">关闭</button><button type="button" class="mnp-primary" data-action="inspect-trade" ${canTrade ? '' : 'disabled'}>与 TA 交易</button></footer>
+      `;
+    } else if (modal.type === 'stock') {
+      const me = state.players[0];
+      const canBuy = ['roll', 'end'].includes(state.phase) && state.current === 0 && !state.debt;
+      const rows = state.stocks.map((stock) => {
+        const holding = me.holdings[stock.id];
+        const shares = holding?.shares ?? 0;
+        const avg = shares > 0 ? Math.round(holding.cost / shares) : 0;
+        const delta = stock.price - stock.prev;
+        const trend = delta > 0 ? `<em class="up">▲ ${delta}</em>` : delta < 0 ? `<em class="down">▼ ${Math.abs(delta)}</em>` : '<em class="flat">—</em>';
+        const pl = shares > 0 ? stock.price * shares - holding.cost : 0;
+        return `
+          <div class="mnp-stock-row">
+            <div class="mnp-stock-head">
+              <span class="mnp-stock-icon">${stock.icon}</span>
+              <div><strong>${stock.name}</strong><small>现价 $${stock.price} / 基准 $${stock.anchor}</small></div>
+              ${trend}
+            </div>
+            <div class="mnp-stock-body">
+              <span>持股 <strong>${shares}</strong></span>
+              ${shares > 0 ? `<span>成本 $${avg} · 市值 $${stock.price * shares} · <strong class="${pl >= 0 ? 'up-text' : 'down-text'}">${pl >= 0 ? '+' : ''}$${pl}</strong></span>` : '<span>未持股</span>'}
+            </div>
+            <div class="mnp-stock-actions">
+              <button type="button" data-action="stock-buy" data-stock="${stock.id}" data-count="1" ${!canBuy || me.cash < stock.price ? 'disabled' : ''}>买 1</button>
+              <button type="button" data-action="stock-buy" data-stock="${stock.id}" data-count="5" ${!canBuy || me.cash < stock.price * 5 ? 'disabled' : ''}>买 5</button>
+              <button type="button" data-action="stock-sell" data-stock="${stock.id}" data-count="1" ${shares < 1 ? 'disabled' : ''}>卖 1</button>
+              <button type="button" data-action="stock-sell" data-stock="${stock.id}" data-count="5" ${shares < 5 ? 'disabled' : ''}>卖 5</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+      content = `
+        <header><div><small>STOCK MARKET</small><h2>📊 证券交易所</h2></div><button type="button" data-action="close-modal">×</button></header>
+        <div class="mnp-stock-list">${rows}</div>
+        <p class="mnp-modal-hint">股价每圈波动并回归基准；繁荣/萧条事件带偏向。利好/利空道具可直接操纵，股票市值计入总资产。${canBuy ? '' : '清算期间只能卖出。'}</p>
+        <footer><button type="button" class="mnp-primary" data-action="close-modal">完成</button></footer>
+      `;
+    } else if (modal.type === 'item-target') {
+      const meta = ITEMS.find((entry) => entry.id === modal.item);
+      let options = '';
+      if (meta.target === 'player') {
+        options = state.players.filter((player) => player.id !== 0 && !player.bankrupt).map((player) => `
+          <button type="button" data-action="item-target-pick" data-value="${player.id}">
+            <strong>${player.name}</strong><small>现金 ${money(player.cash)} · 道具 ${player.items.length} 张${player.hospitalTurns > 0 ? ' · 住院中' : ''}</small>
+          </button>
+        `).join('');
+      } else if (meta.target === 'stock') {
+        options = state.stocks.map((stock) => `
+          <button type="button" data-action="item-target-pick" data-value="${stock.id}">
+            <strong>${stock.icon} ${stock.name}</strong><small>现价 $${stock.price}${modal.item === 'stockPump' ? ' → $' + Math.round(stock.price * 1.15) : ' → $' + Math.round(stock.price * 0.85)}</small>
+          </button>
+        `).join('');
+      } else if (meta.target === 'group') {
+        const groups = Object.keys(GROUPS).filter((key) => {
+          if (key === 'station' || key === 'utility') return false;
+          const tiles = getGroupProperties(state, key);
+          return ownsFullGroup(state, 0, key) && tiles.some((tile) => tile.houses < 5);
+        });
+        options = groups.length ? groups.map((key) => `
+          <button type="button" data-action="item-target-pick" data-value="${key}">
+            <strong>${groupName(state, key)}</strong><small>${getGroupProperties(state, key).map((tile) => `${tile.name} ${tile.houses === 5 ? '酒店' : `${tile.houses}房`}`).join('、')}</small>
+          </button>
+        `).join('') : '<p class="mnp-empty">没有可升级的成套街区（需成套且未满酒店）。</p>';
+      } else if (meta.target === 'demon') {
+        const targets = state.board.filter((tile) => tile.type === 'street' && tile.owner !== null && tile.owner !== undefined && tile.owner !== 0 && tile.houses > 0);
+        options = targets.length ? targets.map((tile) => `
+          <button type="button" data-action="item-target-pick" data-value="${state.board.indexOf(tile)}">
+            <strong>${tile.name}</strong><small>${state.players[tile.owner].name} · ${tile.houses === 5 ? '酒店' : `${tile.houses} 间房`}</small>
+          </button>
+        `).join('') : '<p class="mnp-empty">对手目前没有可拆除的房屋。</p>';
+      }
+      content = `
+        <header><div><small>USE ITEM</small><h2>${meta.icon} ${meta.name}</h2></div><button type="button" data-action="close-modal">×</button></header>
+        <p class="mnp-modal-hint">${meta.desc}</p>
+        <div class="mnp-item-targets">${options}</div>
+        <footer><button type="button" data-action="close-modal">取消</button></footer>
+      `;
+    } else if (modal.type === 'gameover') {
+      const ranking = getRanking(state);
+      content = `
+        <header><div><small>GAME OVER</small><h2>🏆 ${state.players[state.winner].name} 获胜</h2></div><button type="button" data-action="close-modal">×</button></header>
+        <div class="mnp-final-table">
+          <div class="mnp-final-row head"><span>排名</span><span>现金</span><span>物业</span><span>房屋</span><span>股票</span><span>总资产</span></div>
+          ${ranking.map((player, rank) => {
+            const properties = getPlayerProperties(state, player.id);
+            const propertyValue = properties.reduce((total, tile) => total + (tile.mortgaged ? Math.floor(tile.price / 2) : tile.price), 0);
+            const buildingValue = properties.reduce((total, tile) => total + (tile.type === 'street' ? tile.houses * tile.houseCost : 0), 0);
+            const character = characterOf(state, player.id);
+            return `<div class="mnp-final-row ${player.id === state.winner ? 'winner' : ''} ${player.bankrupt ? 'out' : ''}">
+              <span>${rank + 1}. ${character ? `${character.icon} ` : ''}${player.name}${player.bankrupt ? '（破产）' : ''}</span>
+              <span>${money(player.cash)}</span><span>${money(propertyValue)}</span><span>${money(buildingValue)}</span><span>${money(stockValue(state, player.id))}</span>
+              <strong data-count="${Math.round(netWorth(state, player.id))}">$0</strong>
+            </div>`;
+          }).join('')}
+        </div>
+        <footer><button type="button" data-action="close-modal">再看看棋盘</button><button type="button" class="mnp-primary" data-action="new-game">再开一局</button></footer>
+      `;
+    }
+    modalEl.innerHTML = `<div class="mnp-backdrop"><section class="mnp-modal" role="dialog" aria-modal="true">${content}</section></div>`;
+  }
+
+  let gameoverFxRan = false;
+  function openModal(next) {
+    if (next?.type !== 'gameover') gameoverFxRan = false;
+    modal = next;
+    renderModal();
+    if (modal?.type === 'gameover' && !gameoverFxRan) {
+      gameoverFxRan = true;
+      // 数字滚动
+      const els = modalEl.querySelectorAll('[data-count]');
+      for (const el of els) {
+        const target = Number(el.dataset.count);
+        const t0 = performance.now();
+        const tick = (now) => {
+          const t = Math.min(1, (now - t0) / 900);
+          el.textContent = `$${Math.round(target * (1 - (1 - t) ** 3))}`;
+          if (t < 1 && !destroyed) requestAnimationFrame(tick);
+        };
+        requestAnimationFrame(tick);
+      }
+      // 胜利彩带（你赢了才有）
+      if (state.winner === 0) {
+        const confetti = document.createElement('div');
+        confetti.className = 'mnp-confetti';
+        const colors = ['#35e2c5', '#ffd166', '#ff7a7a', '#b18cff', '#f2a35f'];
+        for (let i = 0; i < 44; i += 1) {
+          const piece = document.createElement('i');
+          piece.style.left = `${(i * 97) % 100}%`;
+          piece.style.background = colors[i % colors.length];
+          piece.style.animationDelay = `${(i * 53) % 700}ms`;
+          piece.style.animationDuration = `${1400 + (i * 61) % 900}ms`;
+          piece.style.transform = `rotate(${(i * 37) % 360}deg)`;
+          confetti.appendChild(piece);
+        }
+        modalEl.querySelector('.mnp-backdrop')?.appendChild(confetti);
+      }
+    }
+  }
+
+  function closeModal() {
+    modal = null;
+    modalEl.innerHTML = '';
+  }
+
+  function showResult(result, success) {
+    notice = result.ok ? success : result.error;
     render();
-    window.setTimeout(() => {
-      doRoll(1);
-      if (!state.over) {
-        state.current = 0;
+    return result.ok;
+  }
+
+  function animateRoll(result, done) {
+    busy = true;
+    diceRolling = true;
+    diceLanded = false;
+    play('dice');
+    const playerId = state.current;
+    render();
+    schedule(() => {
+      diceRolling = false;
+      diceLanded = true;
+      const path = result.path || [];
+      // 落点预判圈：棋子出发前标记目的地
+      const destTile = path.length ? boardEl.querySelector(`[data-tile="${result.tileIndex}"]`) : null;
+      destTile?.classList.add('mnp-dest');
+      if (path.length === 0) {
         busy = false;
         render();
+        schedule(done, 140);
+        return;
       }
-    }, 800);
+      let step = 0;
+      const pawnEl = pawnEls.get(playerId);
+      pawnEl?.classList.add('walking');
+      const advance = () => {
+        visualPositions = { [playerId]: path[step] };
+        renderPawns();
+        pawnHop(playerId);
+        followPawn(playerId);
+        play('step');
+        step += 1;
+        if (step < path.length) schedule(advance, 175);
+        else schedule(() => {
+          visualPositions = null;
+          pawnEl?.classList.remove('walking');
+          destTile?.classList.remove('mnp-dest');
+          busy = false;
+          render();
+          done();
+        }, 200);
+      };
+      advance();
+    }, 640);
   }
 
-  function onBuy() {
-    if (state.over) return;
-    if (state.current !== 0) return;
-    const tile = state.pendingPurchase;
-    if (!tile) {
-      messageEl.textContent = '当前没有可购买的地';
+  function afterAiStep(delay = 450) {
+    render();
+    if (destroyed || state.phase === 'gameover') {
+      busy = false;
+      render();
       return;
     }
-    if (state.money[0] < tile.price) {
-      messageEl.textContent = '钱不够';
+    if (state.phase === 'auction' && getAuctionBidder(state) !== null && !state.players[getAuctionBidder(state)].isHuman) {
+      schedule(aiStep, delay);
       return;
     }
-    tile.owner = 0;
-    state.money[0] -= tile.price;
-    state.log.push(`你买了 ${tile.name}（$${tile.price}）`);
-    state.pendingPurchase = null;
-    render();
-    // 切换回合
-    state.current = 1;
-    aiLoop();
-  }
-
-  function onSkip() {
-    if (state.over) return;
-    if (state.current !== 0) return;
-    const tile = state.pendingPurchase;
-    if (tile) {
-      state.log.push(`你放弃购买 ${tile.name}`);
-      state.pendingPurchase = null;
+    if (state.phase === 'auction') {
+      busy = false;
+      render();
+      return;
     }
-    state.current = 1;
-    render();
-    aiLoop();
+    if (current().isHuman) {
+      busy = false;
+      notice = state.phase === 'debt' ? '现金不足，请清算资产偿债。' : '轮到你了。';
+      render();
+      return;
+    }
+    schedule(aiStep, delay);
   }
 
-  function onRestart() {
-    state = newGame();
+  function maybeOfferTrade(playerId) {
+    const lastRound = aiOfferRound.get(playerId) ?? -99;
+    if (state.round - lastRound < 3) return false;
+    const offer = createAiTradeProposal(state, playerId);
+    if (!offer) return false;
+    aiOfferRound.set(playerId, state.round);
+    openModal({ type: 'ai-trade', offer });
+    return true;
+  }
+
+  function maybeAiToAiTrade(playerId) {
+    const lastRound = aiOfferRound.get(-playerId - 1) ?? -99;
+    if (state.round - lastRound < 2) return false;
+    const offer = createAiToAiTrade(state, playerId);
+    if (!offer) return false;
+    const result = executeAiToAiTrade(state, offer);
+    if (result.ok) {
+      aiOfferRound.set(-playerId - 1, state.round);
+      play('trade');
+      notice = `${state.players[offer.from].name} 与 ${state.players[offer.to].name} 完成了一笔私下交易。`;
+    }
+    return result.ok;
+  }
+
+  function aiStep() {
+    if (destroyed || state.phase === 'gameover') return;
+    if (modal) {
+      schedule(aiStep, 250);
+      return;
+    }
+    if (state.phase === 'auction') {
+      const bidderId = getAuctionBidder(state);
+      if (bidderId === null) {
+        busy = false;
+        render();
+        return;
+      }
+      const bidder = state.players[bidderId];
+      if (bidder.isHuman) {
+        busy = false;
+        render();
+        return;
+      }
+      busy = true;
+      const decision = aiBid(state, bidderId);
+      if (decision.pass) passBid(state, bidderId);
+      else {
+        placeBid(state, bidderId, decision.bid);
+        play('auction');
+      }
+      afterAiStep(520);
+      return;
+    }
+    const player = current();
+    if (player.isHuman) {
+      busy = false;
+      render();
+      return;
+    }
+    busy = true;
+
+    if (state.phase === 'debt') {
+      aiResolveDebt(state, player.id);
+      afterAiStep(350);
+      return;
+    }
+    if (state.phase === 'choice') {
+      chooseCardOption(state, aiChooseCardOption(state, player.id));
+      afterAiStep(400);
+      return;
+    }
+    if (state.phase === 'roll') {
+      aiManage(state, player.id);
+      if (player.hospitalTurns > 0) {
+        if (player.items.includes('heal')) useItem(state, player.id, 'heal');
+        else if (player.cash > 600 && state.round <= state.maxRounds - 3) payDischarge(state);
+        else hospitalRest(state);
+        afterAiStep(400);
+        return;
+      }
+      if (player.inJail) {
+        if (player.jailCards > 0) useJailCard(state);
+        else if (player.cash >= 220 || player.jailAttempts >= 2) payJailFine(state);
+      }
+      if (state.phase === 'debt') {
+        afterAiStep(300);
+        return;
+      }
+      if (maybeOfferTrade(player.id)) {
+        render();
+        return;
+      }
+      if (maybeAiToAiTrade(player.id)) {
+        afterAiStep(500);
+        return;
+      }
+      const fixedSteps = aiUseItems(state, player.id);
+      const result = roll(state, fixedSteps ? { fixedSteps } : undefined);
+      if (!result.ok) {
+        afterAiStep(200);
+        return;
+      }
+      selectedTile = current().position;
+      animateRoll(result, () => afterAiStep(420));
+      return;
+    }
+    if (state.phase === 'purchase') {
+      const tileIndex = state.pendingPurchase;
+      if (shouldBuy(state, player.id, tileIndex)) {
+        buyCurrent(state);
+        play('cash');
+      } else {
+        skipPurchase(state);
+      }
+      afterAiStep(380);
+      return;
+    }
+    if (state.phase === 'end') {
+      aiManage(state, player.id);
+      endTurn(state);
+      afterAiStep(350);
+    }
+  }
+
+  function pumpAi(delay = 450) {
+    if (destroyed || state.phase === 'gameover') return;
+    if (state.phase !== 'auction' && current().isHuman) return;
+    busy = true;
+    render();
+    schedule(aiStep, delay);
+  }
+
+  function startNewGame(playerCount, maxRounds, character, mapId) {
+    for (const timer of timers) window.clearTimeout(timer);
+    timers.clear();
+    state = createGame({ playerCount, maxRounds, characters: [character], mapId });
+    selectedTile = 1;
+    notice = '新一局开始。先扩张地皮，再用成套建设放大租金。';
     busy = false;
-    messageEl.textContent = '新一局，开局。';
+    diceRolling = false;
+    diceLanded = false;
+    diceVisual = { a: 0, b: 0, mode: '' };
+    visualPositions = null;
+    gameoverShown = false;
+    lastEventId = null;
+    aiOfferRound.clear();
+    for (const el of pawnEls.values()) el.remove();
+    pawnEls.clear();
+    startedAt = performance.now();
+    closeModal();
     render();
   }
 
-  // 监测 current 变化触发 AI
-  function tick() {
-    if (state.current === 1 && !state.over && !busy) {
-      aiLoop();
-    }
-    if (state.over) {
-      // 破产
-    }
-    requestAnimationFrame(tick);
+  function readTradeOffer() {
+    const partner = modal.partner;
+    return {
+      from: 0,
+      to: partner,
+      give: {
+        cash: Math.max(0, Number(modalEl.querySelector('[data-role="trade-give-cash"]').value) || 0),
+        jailCards: Math.max(0, Number(modalEl.querySelector('[data-role="trade-give-cards"]').value) || 0),
+        tiles: [...modalEl.querySelectorAll('[data-trade-give]:checked')].map((input) => Number(input.dataset.tradeGive))
+      },
+      receive: {
+        cash: Math.max(0, Number(modalEl.querySelector('[data-role="trade-receive-cash"]').value) || 0),
+        jailCards: Math.max(0, Number(modalEl.querySelector('[data-role="trade-receive-cards"]').value) || 0),
+        tiles: [...modalEl.querySelectorAll('[data-trade-receive]:checked')].map((input) => Number(input.dataset.tradeReceive))
+      }
+    };
   }
 
-  boardEl.addEventListener('click', () => {
-    // 不响应：仅显示用
-  });
-  root.querySelector('[data-action="roll"]').addEventListener('click', onRoll);
-  root.querySelector('[data-action="buy"]').addEventListener('click', onBuy);
-  root.querySelector('[data-action="skip"]').addEventListener('click', onSkip);
-  root.querySelector('[data-action="restart"]').addEventListener('click', onRestart);
-
-  render();
-
-  // 监听 current 变化
-  setInterval(() => {
-    if (state.current === 1 && !state.over && !busy) {
-      aiLoop();
+  function submitTrade(extraCash = 0) {
+    const offer = readTradeOffer();
+    offer.give.cash += extraCash;
+    if (!offer.give.cash && !offer.receive.cash && !offer.give.tiles.length && !offer.receive.tiles.length && !offer.give.jailCards && !offer.receive.jailCards) {
+      modal.message = '空报价没有意义，请选择现金、物业或免狱卡。';
+      modal.counter = null;
+      return renderModal();
     }
-  }, 200);
+    const evaluation = evaluateTrade(state, offer, offer.to);
+    if (!evaluation.accept) {
+      modal.message = evaluation.reason;
+      modal.counter = evaluation.counter ?? null;
+      return renderModal();
+    }
+    const result = executeTrade(state, offer);
+    if (!result.ok) {
+      modal.message = result.error;
+      modal.counter = null;
+      return renderModal();
+    }
+    closeModal();
+    play('trade');
+    notice = '交易完成。新的成套关系已经生效。';
+    render();
+  }
+
+  function onClick(event) {
+    const charEl = event.target.closest('[data-char]');
+    if (charEl && modal?.type === 'new-game') {
+      modal.character = charEl.dataset.char;
+      renderModal();
+      return;
+    }
+    const mapEl = event.target.closest('[data-map]');
+    if (mapEl && modal?.type === 'new-game') {
+      modal.mapId = mapEl.dataset.map;
+      renderModal();
+      return;
+    }
+    const tileEl = event.target.closest('[data-tile]');
+    if (tileEl) {
+      const index = Number(tileEl.dataset.tile);
+      if (tilePickItem) {
+        const meta = ITEMS.find((entry) => entry.id === tilePickItem);
+        const result = useItem(state, 0, tilePickItem, { tile: index });
+        tilePickItem = null;
+        notice = result.ok ? `${meta.name} 已就位。` : result.error;
+        if (result.ok) play('build');
+        render();
+        return;
+      }
+      selectedTile = index;
+      renderSelection();
+      renderPortfolio();
+      renderBoard();
+      return;
+    }
+    const itemEl = event.target.closest('[data-item]');
+    if (itemEl && !itemEl.disabled) {
+      const itemId = itemEl.dataset.item;
+      const meta = ITEMS.find((entry) => entry.id === itemId);
+      if (meta.target === 'tile') {
+        tilePickItem = itemId;
+        notice = `放置「${meta.name}」：点击棋盘上的非角落格。`;
+        render();
+        return;
+      }
+      if (meta.target !== 'none') {
+        openModal({ type: 'item-target', item: itemId });
+        return;
+      }
+      const result = useItem(state, 0, itemId);
+      if (result.ok) play('trade');
+      showResult(result, `已使用 ${meta.icon} ${meta.name}。`);
+      return;
+    }
+    const playerEl = event.target.closest('[data-player]');
+    if (playerEl && !modal) {
+      openModal({ type: 'inspect', player: Number(playerEl.dataset.player) });
+      return;
+    }
+    const button = event.target.closest('[data-action]');
+    if (!button || button.disabled) return;
+    const action = button.dataset.action;
+    const index = selectedTile;
+
+    if (action === 'mute') {
+      muted = !muted;
+      window.localStorage.setItem('mnp-muted', muted ? '1' : '0');
+      button.textContent = muted ? '🔇' : '🔊';
+      if (!muted) play('cash');
+      return;
+    }
+    if (action === 'zoom') return toggleZoom();
+    if (action === 'rules') return openModal({ type: 'rules' });
+    if (action === 'new-game') return openModal({ type: 'new-game', character: state.players[0]?.character ?? 'banker', mapId: state.mapId ?? 'world' });
+    if (action === 'show-gameover') return openModal({ type: 'gameover' });
+    if (action === 'close-modal') {
+      const wasAiOffer = modal?.type === 'ai-trade';
+      closeModal();
+      if (wasAiOffer) pumpAi(150);
+      return;
+    }
+    if (action === 'confirm-new-game') {
+      const playerCount = Number(modalEl.querySelector('[data-role="setup-players"]').value);
+      const maxRounds = Number(modalEl.querySelector('[data-role="setup-rounds"]').value);
+      return startNewGame(playerCount, maxRounds, modal.character ?? 'banker', modal.mapId ?? state.mapId ?? 'world');
+    }
+    if (action === 'trade') {
+      const partner = state.players.find((player) => player.id !== 0 && !player.bankrupt)?.id;
+      if (partner === undefined) return;
+      return openModal({ type: 'trade', partner, giveCash: 0, receiveCash: 0, giveJailCards: 0, receiveJailCards: 0, message: '', counter: null });
+    }
+    if (action === 'inspect-trade') {
+      const partner = modal.player;
+      if (state.players[partner].bankrupt) return closeModal();
+      return openModal({ type: 'trade', partner, giveCash: 0, receiveCash: 0, giveJailCards: 0, receiveJailCards: 0, message: '', counter: null });
+    }
+    if (action === 'submit-trade') return submitTrade(0);
+    if (action === 'cancel-item-pick') {
+      tilePickItem = null;
+      notice = '已取消放置。';
+      render();
+      return;
+    }
+    if (action === 'stock') return openModal({ type: 'stock' });
+    if (action === 'stock-buy' || action === 'stock-sell') {
+      const stockId = button.dataset.stock;
+      const count = Number(button.dataset.count);
+      const result = action === 'stock-buy' ? buyStock(state, 0, stockId, count) : sellStock(state, 0, stockId, count);
+      if (result.ok) play('cash');
+      notice = result.ok ? (action === 'stock-buy' ? '买入成功。' : '卖出成功。') : result.error;
+      renderModal();
+      render();
+      return;
+    }
+    if (action === 'item-target-pick') {
+      const itemId = modal.item;
+      const meta = ITEMS.find((entry) => entry.id === itemId);
+      const value = button.dataset.value;
+      const target = meta.target === 'player' ? { player: Number(value) }
+        : meta.target === 'stock' ? { stock: value }
+        : meta.target === 'group' ? { group: value }
+        : { tile: Number(value) };
+      const result = useItem(state, 0, itemId, target);
+      if (result.ok) {
+        closeModal();
+        play('trade');
+        notice = `${meta.icon} ${meta.name} 已生效。`;
+        render();
+        return;
+      }
+      notice = result.error;
+      render();
+      return;
+    }
+    if (action === 'hospital-rest') return showResult(hospitalRest(state), '静养中……住院期间不用担心租金。');
+    if (action === 'pay-discharge') {
+      const result = payDischarge(state);
+      return showResult(result, state.phase === 'debt' ? '医药费不足，请先清算资产。' : '已出院，可以掷骰。');
+    }
+    if (action === 'accept-counter') {
+      const extra = modal.counter?.extraCash ?? 0;
+      return submitTrade(extra);
+    }
+    if (action === 'accept-ai-trade' || action === 'reject-ai-trade') {
+      if (action === 'accept-ai-trade') {
+        const result = executeTrade(state, modal.offer);
+        notice = result.ok ? '你接受了交易。' : result.error;
+        if (result.ok) play('trade');
+      } else {
+        notice = '你拒绝了电脑的报价。';
+      }
+      closeModal();
+      render();
+      pumpAi(250);
+      return;
+    }
+    if (action === 'choice-reroll') {
+      const result = chooseCardOption(state, 0);
+      closeModal();
+      notice = result.ok ? '保险生效，重抽了一张卡。' : result.error;
+      render();
+      return;
+    }
+    if (action === 'choice-keep') {
+      const result = chooseCardOption(state, 1);
+      closeModal();
+      notice = result.ok ? '你接受了这张卡。' : result.error;
+      render();
+      return;
+    }
+    if (action === 'choice-option') {
+      const result = chooseCardOption(state, Number(button.dataset.index));
+      closeModal();
+      notice = result.ok ? '抉择已执行。' : result.error;
+      if (result.ok) play('cash');
+      render();
+      if (result.ok && state.phase === 'auction') pumpAi(300);
+      return;
+    }
+
+    if (busy) return;
+    if ((action === 'roll' || action.startsWith('remote-')) && humanTurn() && state.phase === 'roll') {
+      const fixed = action.startsWith('remote-') ? Number(action.slice(7)) : undefined;
+      const result = roll(state, fixed !== undefined ? { fixedSteps: fixed } : undefined);
+      if (!result.ok) return showResult(result, '');
+      selectedTile = current().position;
+      notice = result.tripleDouble ? '连续三次双骰，直接入狱。'
+        : fixed !== undefined ? `遥控前进 ${fixed} 步，来到 ${state.board[result.tileIndex].name}。`
+        : `掷出 ${result.dice[0]} + ${result.dice[1]}，前往 ${state.board[result.tileIndex].name}。`;
+      animateRoll(result, () => {
+        if (state.phase === 'debt') notice = '现金不足，请在右侧售房或抵押。';
+        else if (state.phase === 'purchase') notice = '可以购入，也可以放弃进入全场拍卖。';
+        else if (state.phase === 'auction') notice = '拍卖开始，轮到出价时请选择。';
+        else if (state.rollAgain) notice = '双骰奖励，再掷一次！';
+        render();
+        if (state.phase === 'auction') pumpAi(400);
+      });
+      return;
+    }
+    if (action === 'buy') {
+      const result = buyCurrent(state);
+      if (result.ok) play('cash');
+      return showResult(result, '购入成功。点击自己的物业可以继续建设。');
+    }
+    if (action === 'skip') {
+      const result = skipPurchase(state);
+      showResult(result, '已放弃购买，全场拍卖开始。');
+      pumpAi(500);
+      return;
+    }
+    if (action === 'bid' || action === 'bid-50' || action === 'bid-cap') {
+      const auction = state.auction;
+      if (!auction) return;
+      const minBid = Math.max(10, auction.currentBid + AUCTION_MIN_INCREMENT);
+      let amount = minBid;
+      if (action === 'bid-50') amount = auction.currentBid ? auction.currentBid + 50 : 50;
+      if (action === 'bid-cap') amount = Math.min(state.board[auction.tile].price, state.players[0].cash);
+      const result = placeBid(state, 0, amount);
+      if (result.ok) play('auction');
+      showResult(result, `你出价 ${money(amount)}。`);
+      if (result.ok && state.phase === 'auction') pumpAi(420);
+      return;
+    }
+    if (action === 'bid-pass') {
+      const result = passBid(state, 0);
+      showResult(result, '你放弃了本轮拍卖。');
+      if (result.ok && state.phase === 'auction') pumpAi(420);
+      return;
+    }
+    if (action === 'loan') {
+      const result = takeLoan(state, 0);
+      if (result.ok) play('cash');
+      return showResult(result, `贷款到账 $${LOAN_AMOUNT}，之后 5 个回合各还 $${LOAN_INSTALLMENT}。`);
+    }
+    if (action === 'end') {
+      const result = endTurn(state);
+      if (!result.ok) return showResult(result, '');
+      notice = state.phase === 'gameover' ? '本局已按总资产结算。' : '回合结束。';
+      render();
+      pumpAi();
+      return;
+    }
+    if (action === 'build') {
+      const result = buildHouse(state, 0, index);
+      if (result.ok) play('build');
+      return showResult(result, '建设完成，租金已提升。');
+    }
+    if (action === 'sell') return showResult(sellHouse(state, 0, index), '房屋已按半价出售。');
+    if (action === 'mortgage') return showResult(mortgageProperty(state, 0, index), '抵押完成，该物业抵押期间免租。');
+    if (action === 'unmortgage') return showResult(unmortgageProperty(state, 0, index), '赎回完成，物业恢复收租。');
+    if (action === 'pay-jail') {
+      const result = payJailFine(state);
+      return showResult(result, state.phase === 'debt' ? '罚金仍不足，请先清算资产。' : '已缴纳罚金，可以掷骰。');
+    }
+    if (action === 'use-jail-card') return showResult(useJailCard(state), '已使用免狱卡，可以掷骰。');
+    if (action === 'bankrupt') {
+      declareBankruptcy(state, 0);
+      notice = '你已破产，本局由其他玩家继续。';
+      render();
+    }
+  }
+
+  function onChange(event) {
+    if (event.target.matches('[data-role="trade-partner"]') && modal?.type === 'trade') {
+      modal = {
+        type: 'trade',
+        partner: Number(event.target.value),
+        giveCash: Number(modalEl.querySelector('[data-role="trade-give-cash"]').value) || 0,
+        receiveCash: Number(modalEl.querySelector('[data-role="trade-receive-cash"]').value) || 0,
+        giveJailCards: 0,
+        receiveJailCards: 0,
+        message: '',
+        counter: null
+      };
+      renderModal();
+    }
+  }
+
+  // 全屏舞台：把玩家条/事件横幅/棋盘壳/提示条搬进大屏覆盖层
+  let zoomStage = null;
+  let zoomScroller = null;
+  let followTimer = 0;
+  function followPawn(playerId, instant = false) {
+    if (!zoomStage || !zoomScroller) return;
+    const pawn = pawnEls.get(playerId);
+    if (!pawn) return;
+    if (!instant) {
+      const now = performance.now();
+      if (now - followTimer < 200) return;
+      followTimer = now;
+    }
+    // scrollIntoView 由浏览器处理嵌套滚动的坐标数学，比手算稳
+    pawn.scrollIntoView({ block: 'center', inline: 'center', behavior: instant ? 'auto' : 'smooth' });
+  }
+  let zoomRestore = null;
+  function overlayCleanup() {
+    if (!zoomStage) return;
+    zoomStage.removeEventListener('click', onClick);
+    zoomStage.removeEventListener('change', onChange);
+  }
+  function toggleZoom() {
+    const shell = root.querySelector('.mnp-board-shell');
+    const playersBar = playersEl;
+    const banner = eventBannerEl;
+    const notice = noticeEl;
+    if (zoomStage) {
+      for (const { node, parent, next } of zoomRestore.nodes) parent.insertBefore(node, next);
+      zoomStage.remove();
+      overlayCleanup();
+      document.body.classList.remove('mnp-zooming');
+      zoomStage = null;
+      zoomScroller = null;
+      zoomRestore = null;
+      render();
+      return;
+    }
+    const overlay = document.createElement('div');
+    overlay.className = 'mnp-zoomstage';
+    overlay.innerHTML = `
+      <button type="button" class="mnp-zoombtn zoomed" data-action="zoom" title="还原（Esc）">⛶</button>
+      <div class="mnp-zoom-col" data-slot="players"></div>
+      <div data-slot="banner"></div>
+      <div class="mnp-zoom-scroll" data-slot="scroll"><div class="mnp-zoom-board" data-slot="shell"></div></div>
+      <div class="mnp-zoom-bottombar"><div class="mnp-zoom-actions" data-slot="actions"></div><div class="mnp-zoom-notice" data-slot="notice"></div></div>
+    `;
+    const actionsEl = shell.querySelector('.mnp-actions');
+    zoomRestore = {
+      nodes: [
+        { node: playersBar, parent: playersBar.parentNode, next: playersBar.nextSibling },
+        { node: banner, parent: banner.parentNode, next: banner.nextSibling },
+        { node: shell, parent: shell.parentNode, next: shell.nextSibling },
+        { node: notice, parent: notice.parentNode, next: notice.nextSibling },
+        { node: actionsEl, parent: actionsEl.parentNode, next: actionsEl.nextSibling }
+      ]
+    };
+    overlay.querySelector('[data-slot="players"]').appendChild(playersBar);
+    overlay.querySelector('[data-slot="banner"]').appendChild(banner);
+    overlay.querySelector('[data-slot="shell"]').appendChild(shell);
+    overlay.querySelector('[data-slot="notice"]').appendChild(notice);
+    overlay.querySelector('[data-slot="actions"]').appendChild(actionsEl);
+    document.body.appendChild(overlay);
+    // 覆盖层不在 root 内：事件委托同样挂上，否则舞台上的按钮全哑
+    overlay.addEventListener('click', onClick);
+    overlay.addEventListener('change', onChange);
+    document.body.classList.add('mnp-zooming');
+    zoomStage = overlay;
+    zoomScroller = overlay.querySelector('[data-slot="scroll"]');
+    render();
+    // 打开时镜头瞬时对准当前玩家（布局稳定后兜底一次平滑校准）
+    schedule(() => followPawn(state.current, true), 120);
+    schedule(() => followPawn(state.current, true), 480);
+  }
+
+  function onKeydown(event) {
+    const typing = ['INPUT', 'SELECT', 'TEXTAREA'].includes(event.target?.tagName);
+    if (event.key === 'Escape' && zoomStage) {
+      toggleZoom();
+      return;
+    }
+    if (event.key === 'Escape' && modal) {
+      const wasAiOffer = modal.type === 'ai-trade';
+      closeModal();
+      if (wasAiOffer) pumpAi(150);
+      return;
+    }
+    if (typing || busy) return;
+    if (event.key === ' ' && !modal && humanTurn() && state.phase === 'roll') {
+      event.preventDefault();
+      root.querySelector('[data-action="roll"]')?.click();
+      return;
+    }
+    if (event.key === 'Enter') {
+      if (modal) {
+        modalEl.querySelector('.mnp-primary:not([disabled])')?.click();
+        return;
+      }
+      if (humanTurn() && state.phase === 'end') {
+        event.preventDefault();
+        root.querySelector('[data-action="end"]')?.click();
+      }
+    }
+  }
+
+  function onHover(event) {
+    const tileEl = event.target.closest?.('[data-tile]');
+    if (tileEl && boardEl.contains(tileEl)) showDeed(Number(tileEl.dataset.tile), tileEl);
+  }
+  function onHoverOut(event) {
+    if (event.target.closest?.('[data-tile]')) hideDeed();
+  }
+  boardEl.addEventListener('mouseover', onHover);
+  boardEl.addEventListener('mouseout', onHoverOut);
+  root.addEventListener('click', onClick);
+  root.addEventListener('change', onChange);
+  modalEl.addEventListener('click', onClick);
+  modalEl.addEventListener('change', onChange);
+  document.addEventListener('keydown', onKeydown);
+  render();
+  openModal({ type: 'new-game', character: state.players[0]?.character ?? 'banker' });
 
   return {
     destroy() {
-      root.querySelector('[data-action="roll"]').removeEventListener('click', onRoll);
-      root.querySelector('[data-action="buy"]').removeEventListener('click', onBuy);
-      root.querySelector('[data-action="skip"]').removeEventListener('click', onSkip);
-      root.querySelector('[data-action="restart"]').removeEventListener('click', onRestart);
+      destroyed = true;
+      for (const timer of timers) window.clearTimeout(timer);
+      timers.clear();
+      root.removeEventListener('click', onClick);
+      root.removeEventListener('change', onChange);
+      modalEl.removeEventListener('click', onClick);
+      modalEl.removeEventListener('change', onChange);
+      document.removeEventListener('keydown', onKeydown);
+      if (zoomStage) toggleZoom();
+      boardEl.removeEventListener('mouseover', onHover);
+      boardEl.removeEventListener('mouseout', onHoverOut);
+      deedEl.remove();
+      modalEl.remove();
       root.innerHTML = '';
+      if (audioCtx) {
+        audioCtx.close().catch(() => {});
+        audioCtx = null;
+      }
     },
-    resize() {}
+    resize() {},
+    getResultStats() {
+      return {
+        won: state.phase === 'gameover' && state.winner === 0,
+        score: netWorth(state, 0),
+        timeMs: performance.now() - startedAt
+      };
+    }
   };
 }

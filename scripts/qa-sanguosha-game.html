@@ -183,8 +183,10 @@
           if (answer.type !== 'card') { ctx.log('QA 场景请使用手牌进行验证。'); continue; }
           const cards = answer.cardIds.map(id => player.hand.find(c => c.id === id)).filter(Boolean);
           const info = cards.length === 1 ? cardUseInfo(ctx,player,cards[0],answer.as || null) : null;
-          if (!info?.ok || answer.targets.length < (info.min || 0) || answer.targets.length > (info.max || 0)
-            || answer.targets.some(seat => !info.targets.includes(seat))) {
+          const victimsBad = info?.victims
+            ? !(info.targets.includes(answer.targets[0]) && (answer.targets.length === 1 || (info.victims[answer.targets[0]] || []).includes(answer.targets[1])))
+            : answer.targets.some(seat => !info.targets.includes(seat));
+          if (!info?.ok || answer.targets.length < (info.min || 0) || answer.targets.length > (info.max || 0) || victimsBad) {
             ctx.log('QA：无效出牌，请重新选择。','warn'); continue;
           }
           await resolveUse(ctx,player,{cardIds:answer.cardIds,as:answer.as || null,targets:answer.targets});

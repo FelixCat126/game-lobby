@@ -65,7 +65,7 @@ function fillSudoku(grid) {
 }
 
 function generateCages(solution, count) {
-  // 简单做法：从 81 格中随机切分 cages，确保每个 cage 是连通 1-9 数字且和 = 提示
+  // 从 81 格中随机切分 cages：每个 cage 连通、≤4 格、笼内数字不重复、和 = 提示
   const cells = [];
   for (let r = 0; r < SIZE; r += 1) {
     for (let c = 0; c < SIZE; c += 1) cells.push({ r, c });
@@ -76,36 +76,29 @@ function generateCages(solution, count) {
   for (const { r, c } of cells) {
     if (visited[r][c]) continue;
     const cage = [];
+    const usedValues = new Set();
     const queue = [[r, c]];
-    visited[r][c] = true;
     while (queue.length > 0 && cage.length < 4) {
       const [cr, cc] = queue.shift();
+      // 出队时才标记 visited：入队未出队的格子不属于本笼，留给后续笼使用
+      if (visited[cr][cc]) continue;
+      if (usedValues.has(solution[cr][cc])) continue;
+      visited[cr][cc] = true;
       cage.push([cr, cc]);
+      usedValues.add(solution[cr][cc]);
+      if (cage.length >= 4) break;
       const dirs = shuffle([[-1, 0], [1, 0], [0, -1], [0, 1]]);
       for (const [dr, dc] of dirs) {
         const nr = cr + dr;
         const nc = cc + dc;
         if (nr < 0 || nr >= SIZE || nc < 0 || nc >= SIZE) continue;
         if (visited[nr][nc]) continue;
-        if (cage.length >= 4) break;
-        visited[nr][nc] = true;
         queue.push([nr, nc]);
       }
     }
     const sum = cage.reduce((s, [cr, cc]) => s + solution[cr][cc], 0);
     cages.push({ cells: cage, sum });
-    if (cages.length >= count) break;
-  }
-  // 残留未访问的格子归入最近创建的 cage
-  if (cages.length > 0) {
-    for (let r = 0; r < SIZE; r += 1) {
-      for (let c = 0; c < SIZE; c += 1) {
-        if (!visited[r][c]) {
-          cages[cages.length - 1].cells.push([r, c]);
-          cages[cages.length - 1].sum += solution[r][c];
-        }
-      }
-    }
+    // 不再按 count 提前中断：必须覆盖全部格子，避免出现无笼孤儿格
   }
   return cages;
 }
@@ -120,49 +113,7 @@ function buildCageMap(cages) {
   return map;
 }
 
-function checkCageValues(grid, cages) {
-  // 检查每个笼内的值是否构成 1-9 不重复集合
-  for (const cage of cages) {
-    const seen = new Set();
-    let count = 0;
-    for (const [r, c] of cage.cells) {
-      const v = grid[r][c];
-      if (v !== 0) {
-        if (seen.has(v)) return false;
-        seen.add(v);
-        count += 1;
-      }
-    }
-    if (count === 9) {
-      // 已满 9 个 1-9
-    }
-  }
-  return true;
-}
-
-function isCageComplete(grid, cage) {
-  const seen = new Set();
-  for (const [r, c] of cage.cells) {
-    const v = grid[r][c];
-    if (v === 0) return false;
-    if (seen.has(v)) return false;
-    seen.add(v);
-  }
-  return seen.size === cage.cells.length;
-}
-
-function findCageError(grid, cage) {
-  const seen = new Set();
-  for (const [r, c] of cage.cells) {
-    const v = grid[r][c];
-    if (v === 0) continue;
-    if (seen.has(v)) return v;
-    seen.add(v);
-  }
-  return null;
-}
-
-function buildPuzzle(difficulty) {
+export function buildPuzzle(difficulty) {
   const solution = Array.from({ length: SIZE }, () => Array(SIZE).fill(0));
   fillSudoku(solution);
   const cages = generateCages(solution, difficulty.cageCount);
@@ -228,6 +179,7 @@ export function createKillerSudokuGame(root) {
   let values = [];
   let startTime = 0;
   let timerId = 0;
+  let genTimerId = 0;
   let won = false;
 
   function formatTime(ms) {
@@ -268,15 +220,15 @@ export function createKillerSudokuGame(root) {
       document.body.dataset.status = 'running';
     }
 
+    if (!puzzle) return; // 生成完成前/销毁后不渲染
     const cells = [];
     for (let r = 0; r < SIZE; r += 1) {
       for (let c = 0; c < SIZE; c += 1) {
         const v = values[r][c];
         const given = puzzle.puzzle[r][c] !== 0;
         const value = v;
-        const isTopLeft = r === 0 || c === 0 || puzzle.cageMap[r][c] !== puzzle.cageMap[r - 1][c - 1];
         const cage = puzzle.cages[puzzle.cageMap[r][c]];
-        const isCageStart = cage.cells.findIndex(([cr, cc]) => cr === r && cc === c);
+        const isCageStart = cage ? cage.cells.findIndex(([cr, cc]) => cr === r && cc === c) : -1;
         const showCageSum = isCageStart === 0;
         const isRowGroup = (c + 1) % 3 === 0 && c !== SIZE - 1;
         const isColGroup = (r + 1) % 3 === 0 && r !== SIZE - 1;
@@ -326,7 +278,8 @@ export function createKillerSudokuGame(root) {
 
   function newGame() {
     messageEl.textContent = '正在生成新题…';
-    setTimeout(() => {
+    if (genTimerId) clearTimeout(genTimerId);
+    genTimerId = setTimeout(() => {
       puzzle = buildPuzzle(difficulty);
       values = puzzle.puzzle.map((row) => row.slice());
       won = false;
@@ -383,10 +336,11 @@ export function createKillerSudokuGame(root) {
   return {
     destroy() {
       if (timerId) clearInterval(timerId);
+      if (genTimerId) clearTimeout(genTimerId);
       boardEl.removeEventListener('input', onInput);
-      root.querySelector('[data-action="new"]').removeEventListener('click', newGame);
-      root.querySelector('[data-action="solve"]').removeEventListener('click', onSolve);
-      root.querySelector('[data-action="clear"]').removeEventListener('click', onClear);
+      root.querySelector('[data-action="new"]')?.removeEventListener('click', newGame);
+      root.querySelector('[data-action="solve"]')?.removeEventListener('click', onSolve);
+      root.querySelector('[data-action="clear"]')?.removeEventListener('click', onClear);
       difficultyEl.removeEventListener('click', onDifficultyClick);
       root.innerHTML = '';
     },

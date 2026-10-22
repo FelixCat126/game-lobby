@@ -190,7 +190,7 @@ export function createJungleGame(root) {
       for (let c = 0; c < COLS; c += 1) {
         const p = board[r][c];
         if (!p) continue;
-        if (isRed(p, r)) redCount += 1;
+        if (isInRed(p, r)) redCount += 1;
         else blueCount += 1;
       }
     }
@@ -221,7 +221,6 @@ export function createJungleGame(root) {
         if (selected && selected[0] === r && selected[1] === c) classes.push('selected');
         const isLegal = legalMoves.some((m) => m[0] === r && m[1] === c);
         if (isLegal) classes.push('legal');
-        const isInRedHalf = isRed(null, r) ? (r >= 5) : (r <= 1);
         if (r === 3 || r === 4) classes.push('river');
         const pieceLabel = p ? `${RANK_LABEL[PIECE_RANK[p]]}` : '';
         const redBlue = p ? (isInRed(p, r) ? 'red' : 'blue') : '';
@@ -350,7 +349,7 @@ export function createJungleGame(root) {
   return {
     destroy() {
       boardEl.removeEventListener('click', onCellClick);
-      root.querySelector('[data-action="restart"]').removeEventListener('click', onRestart);
+      root.querySelector('[data-action="restart"]')?.removeEventListener('click', onRestart);
       root.innerHTML = '';
     },
     resize() {}

@@ -1468,3 +1468,23 @@ test('帷幕（weimu）：黑色锦囊对贾诩无效', async () => {
   assert.ok((info.reason || '').includes('帷幕'));
 });
 
+
+test('完杀边缘：贾诩自己回合内濒死，只有贾诩能用桃', async () => {
+  const s = skillGame('jiaxu', { identity: 'lord' });
+  s.turnSeat = 0; // 贾诩自己的回合
+  s.players[0].hp = 1;
+  s.players[0].hand = [];
+  s.players[1].identity = 'loyal';
+  s.players[1].hand = [grab(s, 'tao')]; // 忠臣有桃也不应被询问
+  const asked = [];
+  const ctx = createCtx(s, {
+    log(t) { s.log.push({ text: t }); }, onState() {}, wait: async () => {}, isAborted: () => false,
+    askHuman: async (q) => { if (q.kind === 'respond' && q.need === 'tao') asked.push(q); return null; }
+  });
+  try {
+    await ctx.dealDamage(s.players[1], s.players[0], 1, {});
+  } catch (e) { if (e !== GAME_OVER) throw e; }
+  assert.equal(s.players[0].alive, false, '贾诩无桃自救应当阵亡');
+  assert.equal(asked.length, 0, '完杀下任何人（包括忠臣）都不应被问桃');
+  assert.ok(s.log.some((l) => l.text.includes('完杀')));
+});

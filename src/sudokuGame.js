@@ -195,6 +195,7 @@ export function createSudokuGame(root) {
   let values = [];
   let startTime = 0;
   let timerId = 0;
+  let genTimerId = 0;
   let won = false;
 
   function formatTime(ms) {
@@ -215,6 +216,7 @@ export function createSudokuGame(root) {
   }
 
   function renderBoard() {
+    if (!puzzle) return; // 生成完成前/销毁后不渲染
     boardEl.innerHTML = '';
     const fragment = document.createDocumentFragment();
     for (let index = 0; index < 81; index += 1) {
@@ -264,7 +266,8 @@ export function createSudokuGame(root) {
 
   function loadPuzzle() {
     messageEl.textContent = '正在生成新题…';
-    setTimeout(() => {
+    if (genTimerId) clearTimeout(genTimerId);
+    genTimerId = setTimeout(() => {
       puzzle = generatePuzzle(difficulty.blanks);
       values = puzzle.puzzle.split('').map(Number);
       won = false;
@@ -338,10 +341,11 @@ export function createSudokuGame(root) {
   return {
     destroy() {
       if (timerId) clearInterval(timerId);
+      if (genTimerId) clearTimeout(genTimerId);
       boardEl.removeEventListener('input', onInput);
-      root.querySelector('[data-action="new"]').removeEventListener('click', loadPuzzle);
-      root.querySelector('[data-action="clear"]').removeEventListener('click', onClear);
-      root.querySelector('[data-action="solve"]').removeEventListener('click', onSolve);
+      root.querySelector('[data-action="new"]')?.removeEventListener('click', loadPuzzle);
+      root.querySelector('[data-action="clear"]')?.removeEventListener('click', onClear);
+      root.querySelector('[data-action="solve"]')?.removeEventListener('click', onSolve);
       difficultyEl.removeEventListener('click', onDifficultyClick);
       root.innerHTML = '';
     },

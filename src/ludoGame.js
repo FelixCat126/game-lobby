@@ -515,8 +515,8 @@ export function createLudoGame(root) {
   return {
     destroy() {
       boardEl.removeEventListener('click', onBoardClick);
-      root.querySelector('[data-action="roll"]').removeEventListener('click', onRoll);
-      root.querySelector('[data-action="restart"]').removeEventListener('click', onRestart);
+      root.querySelector('[data-action="roll"]')?.removeEventListener('click', onRoll);
+      root.querySelector('[data-action="restart"]')?.removeEventListener('click', onRestart);
       root.innerHTML = '';
     },
     resize() {}

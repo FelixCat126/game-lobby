@@ -411,3 +411,50 @@ test('中止标记可以打断游戏', async () => {
   const result = await runGame(state, io);
   assert.deepEqual(result, { aborted: true });
 });
+
+test('借刀杀人：两段目标通过出牌校验（修复前会被引擎拒收）', async () => {
+  const { createState, applyGeneral } = await import('../src/sanguosha/state.js');
+  const { createCtx } = await import('../src/sanguosha/events.js');
+  const { buildPlayQuestion, resolveUse } = await import('../src/sanguosha/actions.js');
+  const s = createState({ seed: 424242, playerCount: 4 });
+  s.phase = 'running'; s.activePhase = 'play'; s.turnSeat = 0;
+  ['guanyu', 'zhangliao', 'xuchu', 'sunquan'].forEach((g, i) => applyGeneral(s, s.players[i], g));
+  const grab = (sub) => s.drawPile.splice(s.drawPile.findIndex((c) => c.sub === sub), 1)[0];
+  const me = s.players[0];
+  me.isHuman = true;
+  me.hand = [grab('jiedao'), grab('sha')];
+  s.players[1].equips.weapon = grab('qinggang');
+  const io = { log() {}, onState() {}, wait: async () => {}, isAborted: () => false, askHuman: async () => null };
+  const ctx = createCtx(s, io);
+  const q = buildPlayQuestion(ctx, me);
+  const hint = q.hints.find((h) => h.cardId === me.hand[0].id);
+  assert.ok(hint.ok && hint.victims, '借刀提示应带 victims');
+  assert.ok(hint.targets.includes(1), '持械者应在候选目标里');
+  assert.ok(hint.victims[1].includes(2), '许褚应在张辽可杀范围内');
+
+  // 出牌校验等价路径：resolveUse 可结算两段目标（修复前 validatePlayAnswer 会拒收次目标）
+  const hpBefore = s.players[2].hp;
+  s.players[1].hand = [grab('sha')]; // 张辽有杀 → 应向许褚出杀
+  await resolveUse(ctx, me, { cardIds: [me.hand[0].id], targets: [1, 2] });
+  assert.ok(s.players[2].hp < hpBefore, '持械者出杀后许褚应掉血');
+});
+
+test('借刀杀人完整结算：持械者出杀则杀受害者，否则交出武器', async () => {
+  const { createState, applyGeneral } = await import('../src/sanguosha/state.js');
+  const { createCtx } = await import('../src/sanguosha/events.js');
+  const { resolveUse } = await import('../src/sanguosha/actions.js');
+  const s = createState({ seed: 424243, playerCount: 4 });
+  s.phase = 'running'; s.activePhase = 'play'; s.turnSeat = 0;
+  ['guanyu', 'zhangliao', 'xuchu', 'sunquan'].forEach((g, i) => applyGeneral(s, s.players[i], g));
+  const grab = (sub) => s.drawPile.splice(s.drawPile.findIndex((c) => c.sub === sub), 1)[0];
+  const me = s.players[0];
+  me.hand = [grab('jiedao')];
+  s.players[1].equips.weapon = grab('qinggang');
+  s.players[1].hand = []; // 张辽无杀 → 应交武器
+  const hpBefore = s.players[2].hp;
+  const ctx = createCtx(s, { log() {}, onState() {}, wait: async () => {}, isAborted: () => false, askHuman: async () => null });
+  await resolveUse(ctx, me, { cardIds: [me.hand[0].id], targets: [1, 2] });
+  assert.equal(s.players[1].equips.weapon, null, '持械者无杀应交出武器');
+  assert.ok(me.hand.some((c) => c.sub === 'qinggang'), '武器应到我手里');
+  assert.equal(s.players[2].hp, hpBefore, '未出杀则受害者不掉血');
+});

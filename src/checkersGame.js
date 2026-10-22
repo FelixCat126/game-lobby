@@ -350,7 +350,7 @@ export function createCheckersGame(root) {
   return {
     destroy() {
       boardEl.removeEventListener('click', onBoardClick);
-      root.querySelector('[data-action="restart"]').removeEventListener('click', onRestart);
+      root.querySelector('[data-action="restart"]')?.removeEventListener('click', onRestart);
       root.innerHTML = '';
     },
     resize() {}

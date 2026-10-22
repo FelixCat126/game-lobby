@@ -254,10 +254,10 @@ export function createBaseballGame(root) {
 
   return {
     destroy() {
-      root.querySelector('[data-action="pitch"]').removeEventListener('click', doPitch);
-      root.querySelector('[data-action="auto"]').removeEventListener('click', autoHalfInning);
-      root.querySelector('[data-action="auto-game"]').removeEventListener('click', autoGame);
-      root.querySelector('[data-action="restart"]').removeEventListener('click', onRestart);
+      root.querySelector('[data-action="pitch"]')?.removeEventListener('click', doPitch);
+      root.querySelector('[data-action="auto"]')?.removeEventListener('click', autoHalfInning);
+      root.querySelector('[data-action="auto-game"]')?.removeEventListener('click', autoGame);
+      root.querySelector('[data-action="restart"]')?.removeEventListener('click', onRestart);
       root.innerHTML = '';
     },
     resize() {}

@@ -89,7 +89,7 @@ export function predictedSide(ctx, viewer, other) {
       // 内奸的迷惑性打法：反贼≥2 时把主公当朋友（不直接拆装备/决斗/杀主公），
       // 主动打表象反贼装忠臣；反贼快清完才转头削弱主公方
       if (lord && other.seat === lord.seat) return rebelsAlive >= 2 ? 'friend' : 'enemy';
-      if (score <= -25) return 'enemy'; // 打反贼（表象或倾向）＝装忠臣
+      if (score <= -8) return 'enemy'; // 打反贼（表象或倾向）＝装忠臣；倾向分稍露即出手维持平衡
       if (score >= 25) return rebelsAlive <= 1 ? 'enemy' : 'neutral'; // 残局才动主公方
       return 'neutral';
     default:
@@ -126,7 +126,7 @@ function bestEnemy(ctx, player, candidates = null) {
     list.sort((a, b) => (loyaltyScore(ctx, a) - loyaltyScore(ctx, b)) || (a.hp - b.hp));
   } else if (player.identity === 'rebel') {
     // 身份不确定性：偶尔误打中立角色（真人局反贼也会猜错）
-    if (ctx.state.rng() < 0.15) {
+    if (ctx.state.rng() < 0.22) {
       const neutrals = othersFromSeat(ctx.state, player.seat)
         .filter((p) => p.alive && predictedSide(ctx, player, p) === 'neutral'
           && (!candidates || candidates.some((c) => c.seat === p.seat)));
@@ -134,7 +134,7 @@ function bestEnemy(ctx, player, candidates = null) {
     }
     // 反贼以主公为主要目标，但保留相当火力打忠臣
     const lord = lordPlayer(ctx.state);
-    if (lord?.alive && list.some((p) => p.seat === lord.seat) && ctx.state.rng() < 0.55) return lord;
+    if (lord?.alive && list.some((p) => p.seat === lord.seat) && ctx.state.rng() < 0.25) return lord;
     list.sort((a, b) => (a.hp - b.hp) || (loyaltyScore(ctx, a) - loyaltyScore(ctx, b)));
   } else {
     list.sort((a, b) => (a.hp - b.hp) || (loyaltyScore(ctx, a) - loyaltyScore(ctx, b)));

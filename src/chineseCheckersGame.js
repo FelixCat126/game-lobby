@@ -322,8 +322,8 @@ export function createChineseCheckersGame(root) {
   return {
     destroy() {
       boardEl.removeEventListener('click', onBoardClick);
-      root.querySelector('[data-action="restart"]').removeEventListener('click', onRestart);
-      root.querySelector('[data-action="end"]').removeEventListener('click', onEnd);
+      root.querySelector('[data-action="restart"]')?.removeEventListener('click', onRestart);
+      root.querySelector('[data-action="end"]')?.removeEventListener('click', onEnd);
       root.innerHTML = '';
     },
     resize() {}

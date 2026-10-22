@@ -342,9 +342,9 @@ export function createDominoGame(root) {
     destroy() {
       handEl.removeEventListener('click', onHandClick);
       boardEl.removeEventListener('click', onBoardClick);
-      root.querySelector('[data-action="pass"]').removeEventListener('click', onPass);
-      root.querySelector('[data-action="draw"]').removeEventListener('click', onDraw);
-      root.querySelector('[data-action="restart"]').removeEventListener('click', onRestart);
+      root.querySelector('[data-action="pass"]')?.removeEventListener('click', onPass);
+      root.querySelector('[data-action="draw"]')?.removeEventListener('click', onDraw);
+      root.querySelector('[data-action="restart"]')?.removeEventListener('click', onRestart);
       submitBtn.removeEventListener('click', onSubmitClick);
       root.innerHTML = '';
     },

@@ -294,9 +294,9 @@ export function createTwentyFourGame(root) {
       cardsEl.removeEventListener('click', onCardClick);
       inputEl.removeEventListener('input', onInput);
       inputEl.removeEventListener('keydown', onKeyDown);
-      root.querySelector('[data-action="new"]').removeEventListener('click', startNew);
-      root.querySelector('[data-action="hint"]').removeEventListener('click', onHint);
-      root.querySelector('[data-action="submit"]').removeEventListener('click', onSubmit);
+      root.querySelector('[data-action="new"]')?.removeEventListener('click', startNew);
+      root.querySelector('[data-action="hint"]')?.removeEventListener('click', onHint);
+      root.querySelector('[data-action="submit"]')?.removeEventListener('click', onSubmit);
       root.innerHTML = '';
     },
     resize() {}

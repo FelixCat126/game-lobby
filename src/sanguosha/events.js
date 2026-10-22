@@ -140,6 +140,7 @@ export function createCtx(state, io = {}) {
     if (!player.alive) return;
     player.hp -= amount;
     ctx.log(`${playerName(player)} 失去 ${amount} 点体力${why ? `（${why}）` : ''}`, 'damage');
+    ctx.emitAction({ type: 'damage', sourceSeat: null, targetSeat: player.seat, amount, cardName: `失去体力${why ? `（${why}）` : ''}`, cardSub: 'losehp', hpDelta: -amount });
     if (player.hp <= 0) await dyingProcess(ctx, player, null);
   };
 
@@ -211,7 +212,7 @@ export async function judge(ctx, player, reason, favorable = null) {
       favorableFn: favorable,
       prompt: guiCai ? `是否发动【鬼才】替换判定牌？（当前 ${cardLabel(card)}）` : `是否发动【鬼道】用黑色牌替换判定牌？（当前 ${cardLabel(card)}）`
     });
-    if (ans && ans.cardId) {
+    if (ans && ans.cardId && p.hand.some((c) => c.id === ans.cardId)) {
       const rep = await ctx.takeCardAsync(ans.cardId);
       if (rep && (guiCai || isBlack(rep))) {
         toDiscard(state, [card]);
@@ -694,15 +695,19 @@ export async function dyingProcess(ctx, player, killer) {
         if (c) equips.push(c);
       }
       toDiscard(state, [...hand, ...judged]);
+      const before = player.hp;
       player.hp = Math.min(3, player.maxHp);
       ctx.log(`${playerName(player)} 发动【涅槃】！弃置 ${hand.length + judged.length + equips.length} 张牌，体力回复至 ${player.hp}`, 'skill');
+      ctx.emitAction({ type: 'heal', sourceSeat: player.seat, targetSeat: player.seat, amount: player.hp - before, hpDelta: player.hp - before });
       if (player.hp > 0) return;
     }
   }
-  // 完杀：贾诩回合内，除自己和濒死角色外不能使用桃
+  // 完杀：贾诩回合内，除自己和濒死角色外不能使用桃（贾诩自己濒死时只有他能用桃）
   const turnP = state.turnSeat != null ? state.players[state.turnSeat] : null;
-  const wansha = !!(turnP && turnP.alive && hasSkill(turnP, 'wansha') && turnP !== player);
-  if (wansha) ctx.log(`【完杀】：${playerName(turnP)} 的回合内，只有 ${playerName(turnP)} 能用桃`, 'skill');
+  const wansha = !!(turnP && turnP.alive && hasSkill(turnP, 'wansha'));
+  if (wansha) {
+    ctx.log(`【完杀】：${playerName(turnP)} 的回合内，只有 ${playerName(turnP)}${turnP === player ? '' : ` 和濒死的 ${playerName(player)}`} 能用桃`, 'skill');
+  }
   while (player.alive && player.hp <= 0 && state.phase !== 'gameOver') {
     let acted = false;
     for (const p of aliveFromSeat(state, player.seat)) {
@@ -992,6 +997,8 @@ export async function spendResponseCards(ctx, player, ans) {
   const owner = ans.providerSeat != null ? ctx.state.players[ans.providerSeat] : player;
   const spent = [];
   for (const id of ans.cardIds || []) {
+    // 归属校验：只能花费自己（或指定提供者）的手牌，拒绝来自其他区域的伪造答案
+    if (!owner?.hand.some((c) => c.id === id)) continue;
     const card = await ctx.takeCardAsync(id);
     if (card) spent.push(card);
   }

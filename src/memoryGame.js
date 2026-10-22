@@ -298,7 +298,7 @@ export function createMemoryGame(root) {
     destroy() {
       if (timerId) clearInterval(timerId);
       boardEl.removeEventListener('click', onCardClick);
-      root.querySelector('[data-action="restart"]').removeEventListener('click', restart);
+      root.querySelector('[data-action="restart"]')?.removeEventListener('click', restart);
       difficultyEl.removeEventListener('click', onDifficultyClick);
       themeEl.removeEventListener('click', onThemeClick);
       root.innerHTML = '';

@@ -315,8 +315,8 @@ export function createNonogramGame(root) {
       if (timerId) clearInterval(timerId);
       boardEl.removeEventListener('click', onCellClick);
       boardEl.removeEventListener('contextmenu', onContextMenu);
-      root.querySelector('[data-action="new"]').removeEventListener('click', newGame);
-      root.querySelector('[data-action="clear"]').removeEventListener('click', onClear);
+      root.querySelector('[data-action="new"]')?.removeEventListener('click', newGame);
+      root.querySelector('[data-action="clear"]')?.removeEventListener('click', onClear);
       difficultyEl.removeEventListener('click', onDifficultyClick);
       root.innerHTML = '';
     },

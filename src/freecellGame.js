@@ -454,9 +454,9 @@ export function createFreecellGame(root) {
     destroy() {
       if (timerId) clearInterval(timerId);
       root.removeEventListener('click', onTableClick);
-      root.querySelector('[data-action="auto"]').removeEventListener('click', onAuto);
-      root.querySelector('[data-action="undo"]').removeEventListener('click', onUndo);
-      root.querySelector('[data-action="restart"]').removeEventListener('click', onRestart);
+      root.querySelector('[data-action="auto"]')?.removeEventListener('click', onAuto);
+      root.querySelector('[data-action="undo"]')?.removeEventListener('click', onUndo);
+      root.querySelector('[data-action="restart"]')?.removeEventListener('click', onRestart);
       root.innerHTML = '';
     },
     resize() {}

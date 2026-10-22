@@ -9,53 +9,54 @@
  * 筛选：搜索文本 + 当前分类 + 收藏过滤
  */
 
-import { create2048Game } from './game2048.js';
-import { createBaseballGame } from './baseballGame.js';
-import { createBattleshipGame } from './battleshipGame.js';
-import { createBlackjackGame } from './blackjackGame.js';
-import { createBreakoutGame } from './breakoutGame.js';
-import { createBridgeGame } from './bridgeGame.js';
-import { createCheckersGame } from './checkersGame.js';
-import { createChineseCheckersGame } from './chineseCheckersGame.js';
-import { createDominoGame } from './dominoGame.js';
-import { createDotsGame } from './dotsGame.js';
-import { createFreecellGame } from './freecellGame.js';
-import { createGuessNumberGame } from './guessNumberGame.js';
-import { createGuandanGame } from './guandanGame.js';
-import { createIdiomGame } from './idiomGame.js';
-import { createJungleGame } from './jungleGame.js';
-import { createKillerSudokuGame } from './killerSudokuGame.js';
-import { createKlotskiGame } from './klotskiGame.js';
-import { createLinkGame } from './linkGame.js';
-import { createLightsGame } from './lightsGame.js';
-import { createLudoGame } from './ludoGame.js';
-import { createMazeGame } from './mazeGame.js';
-import { createMemoryGame } from './memoryGame.js';
-import { createMinesweeperGame } from './minesweeperGame.js';
-import { createMonopolyGame } from './monopolyGame.js';
-import { createNonogramGame } from './nonogramGame.js';
-import { createPegSolitaireGame } from './pegSolitaireGame.js';
-import { createPingPongGame } from './pingPongGame.js';
-import { createPuzzle15Game } from './puzzle15Game.js';
-import { createReactionGame } from './reactionGame.js';
-import { createReversiGame } from './reversiGame.js';
-import { createSimonGame } from './simonGame.js';
-import { createSnakeGame } from './snakeGame.js';
-import { createSnakesLaddersGame } from './snakesLaddersGame.js';
-import { createSokobanGame } from './sokobanGame.js';
-import { createSolitaireGame } from './solitaireGame.js';
-import { createSpiderGame } from './spiderGame.js';
-import { createSudokuGame } from './sudokuGame.js';
-import { createTetrisGame } from './tetrisGame.js';
-import { createTicTacToeGame } from './tictactoeGame.js';
-import { createTwentyFourGame } from './twentyFourGame.js';
-import { createUnoGame } from './unoGame.js';
-import { createWaterSortGame } from './waterSortGame.js';
-import { createWhackGame } from './whackGame.js';
-import { createXiangqiGame } from './xiangqiGame.js';
-import { createYahtzeeGame } from './yahtzeeGame.js';
-import { recordResult } from './achievements.js';
-import { mountAchievementsUi } from './achievementsUi.js';
+import { create2048Game } from './game2048.js?v=20261022-sweep4';
+import { createBaseballGame } from './baseballGame.js?v=20261022-sweep4';
+import { createBattleshipGame } from './battleshipGame.js?v=20261022-sweep4';
+import { createBlackjackGame } from './blackjackGame.js?v=20261022-sweep4';
+import { createBreakoutGame } from './breakoutGame.js?v=20261022-sweep4';
+import { createBridgeGame } from './bridgeGame.js?v=20261022-sweep4';
+import { createCheckersGame } from './checkersGame.js?v=20261022-sweep4';
+import { createChineseCheckersGame } from './chineseCheckersGame.js?v=20261022-sweep4';
+import { createDominoGame } from './dominoGame.js?v=20261022-sweep4';
+import { createDotsGame } from './dotsGame.js?v=20261022-sweep4';
+import { createFreecellGame } from './freecellGame.js?v=20261022-sweep4';
+import { createGuessNumberGame } from './guessNumberGame.js?v=20261022-sweep4';
+import { createGuandanGame } from './guandanGame.js?v=20261022-sweep4';
+import { createIdiomGame } from './idiomGame.js?v=20261022-sweep4';
+import { createJungleGame } from './jungleGame.js?v=20261022-sweep4';
+import { createKillerSudokuGame } from './killerSudokuGame.js?v=20261022-sweep4';
+import { createKlotskiGame } from './klotskiGame.js?v=20261022-sweep4';
+import { createLinkGame } from './linkGame.js?v=20261022-sweep4';
+import { createLightsGame } from './lightsGame.js?v=20261022-sweep4';
+import { createLudoGame } from './ludoGame.js?v=20261022-sweep4';
+import { createMazeGame } from './mazeGame.js?v=20261022-sweep4';
+import { createMemoryGame } from './memoryGame.js?v=20261022-sweep4';
+import { createMinesweeperGame } from './minesweeperGame.js?v=20261022-sweep4';
+import { createMonopolyGame } from './monopolyGame.js?v=20261022-sweep4';
+import { createNonogramGame } from './nonogramGame.js?v=20261022-sweep4';
+import { createPegSolitaireGame } from './pegSolitaireGame.js?v=20261022-sweep4';
+import { createPingPongGame } from './pingPongGame.js?v=20261022-sweep4';
+import { createPuzzle15Game } from './puzzle15Game.js?v=20261022-sweep4';
+import { createReactionGame } from './reactionGame.js?v=20261022-sweep4';
+import { createReversiGame } from './reversiGame.js?v=20261022-sweep4';
+import { createSanguoshaGame } from './sanguoshaGame.js?v=20261022-sweep4';
+import { createSimonGame } from './simonGame.js?v=20261022-sweep4';
+import { createSnakeGame } from './snakeGame.js?v=20261022-sweep4';
+import { createSnakesLaddersGame } from './snakesLaddersGame.js?v=20261022-sweep4';
+import { createSokobanGame } from './sokobanGame.js?v=20261022-sweep4';
+import { createSolitaireGame } from './solitaireGame.js?v=20261022-sweep4';
+import { createSpiderGame } from './spiderGame.js?v=20261022-sweep4';
+import { createSudokuGame } from './sudokuGame.js?v=20261022-sweep4';
+import { createTetrisGame } from './tetrisGame.js?v=20261022-sweep4';
+import { createTicTacToeGame } from './tictactoeGame.js?v=20261022-sweep4';
+import { createTwentyFourGame } from './twentyFourGame.js?v=20261022-sweep4';
+import { createUnoGame } from './unoGame.js?v=20261022-sweep4';
+import { createWaterSortGame } from './waterSortGame.js?v=20261022-sweep4';
+import { createWhackGame } from './whackGame.js?v=20261022-sweep4';
+import { createXiangqiGame } from './xiangqiGame.js?v=20261022-sweep4';
+import { createYahtzeeGame } from './yahtzeeGame.js?v=20261022-sweep4';
+import { recordResult } from './achievements.js?v=20261022-sweep4';
+import { mountAchievementsUi } from './achievementsUi.js?v=20261022-sweep4';
 
 const FAV_KEY = 'lobby:favorites';
 const RECENT_KEY = 'lobby:recent';
@@ -117,6 +118,7 @@ function mountFor(id) {
     case 'blackjack': return createBlackjackGame;
     case 'bridge': return createBridgeGame;
     case 'guandan': return createGuandanGame;
+    case 'sanguosha': return createSanguoshaGame;
     case 'solitaire': return createSolitaireGame;
     case 'monopoly': return createMonopolyGame;
     case 'twenty-four': return createTwentyFourGame;
@@ -154,6 +156,7 @@ const games = [
   { id: 'minesweeper', name: '扫雷', icon: '💣', tag: '策略', category: '棋盘策略', keywords: ['雷区', '旗帜', '推理', '长按'], summary: '20x20 雷区，手机长按或插旗模式标记地雷。' },
   { id: 'tictactoe', name: '五子棋', icon: '⚫', tag: '双人', category: '棋盘策略', keywords: ['棋盘', '五连', '对战'], summary: '15x15 标准棋盘，黑白双方轮流落子，先连成 5 子获胜。' },
   { id: 'reversi', name: '黑白棋', icon: '🌓', tag: '策略', category: '棋盘策略', keywords: ['翻转', '棋子', '对战'], summary: '8x8 本地双人对战，alpha-beta 剪枝 AI。' },
+  { id: 'sanguosha', name: '三国杀', icon: '🗡️', tag: '桌游', category: '纸牌桌游', keywords: ['三国', '身份', '主公', '反贼', '内奸', '桌游', '杀'], summary: '标准版+风林火山包+一将成名2011-2015，113 将身份局（五人/八人可选），含军争牌，主公忠臣反贼内奸勾心斗角。' },
   { id: 'xiangqi', name: '中国象棋', icon: '🐴', tag: '棋类', category: '棋盘策略', keywords: ['象棋', '楚河汉界', '将帅', 'AI'], summary: '完整规则人机对弈，点子走棋带合法落点提示。' },
   { id: 'chinese-checkers', name: '中国跳棋', icon: '🔺', tag: '跳棋', category: '棋盘策略', keywords: ['中国跳棋', '六角星', '跳棋', '连跳'], summary: '6 角星形棋盘 + 普通走/跳走 + AI 对手，全部归位即胜。' },
   { id: 'jungle', name: '斗兽棋', icon: '🐘', tag: '兽棋', category: '棋盘策略', keywords: ['斗兽棋', '鼠象', '象河', '8x7'], summary: '8x7 横越河界，兽吃兽按等级，鼠可入水/象不可入水。' },
@@ -166,7 +169,7 @@ const games = [
   { id: 'bridge', name: '五张梭哈', icon: '♣️', tag: '卡牌', category: '纸牌桌游', keywords: ['扑克', '牌型', '开牌'], summary: '发五张牌后可换最多 3 张，按牌型高低开牌决胜。' },
   { id: 'guandan', name: '掼蛋', icon: '🃏', tag: '卡牌', category: '纸牌桌游', keywords: ['掼蛋', '逢人配', '升级', '2v2'], summary: '江苏休闲规则人机 2v2，能压可不压，逢人配变牌、进贡升级。' },
   { id: 'solitaire', name: '纸牌接龙', icon: '♠️', tag: '卡牌', category: '纸牌桌游', keywords: ['扑克', '接龙', '基础堆'], summary: '经典单人接龙，抽牌、移牌并把牌送入基础堆。' },
-  { id: 'monopoly', name: '大富翁', icon: '🏘️', tag: '经营', category: '纸牌桌游', keywords: ['大富翁', 'Monopoly', '投骰', '买地', '收租'], summary: '人机 2 人经营：投骰走 16 格跑道，购地收租，破产出局。' },
+  { id: 'monopoly', name: '大富翁', icon: '🏘️', tag: '经营', category: '纸牌桌游', keywords: ['大富翁', 'Monopoly', '投骰', '买地', '收租', '建房', '交易', '拍卖', '大亨'], summary: '地产大亨·风云：世界巡回地图 40 城，8 位技能大亨、股票操纵、14 种道具互坑、住院坐牢、全场拍卖，AI 会埋雷射弹。' },
   { id: 'twenty-four', name: '24 点', icon: '🔢', tag: '计算', category: '益智谜题', keywords: ['24点', '算术', '口算', '凑数'], summary: '4 张牌用 + - × ÷ 凑 24，提示解法、自动换题。' },
   { id: 'ludo', name: '飞行棋', icon: '🛫', tag: '骰子', category: '骰子桌游', keywords: ['飞行棋', 'Ludo', '骰子', '赛跑'], summary: '4 色经典飞行棋：骰出 6 起飞 + 撞飞对手 + 精确归巢。' },
   { id: 'snakes-ladders', name: '蛇梯棋', icon: '🪜', tag: '骰子', category: '骰子桌游', keywords: ['蛇梯棋', '梯子', '赛跑', '骰子'], summary: '掷骰爬梯避蛇，抢先精确抵达第 100 格。' },
@@ -344,13 +347,13 @@ function markPlayed(id) {
 }
 
 function matchesGame(game) {
-  // 搜索文本
+  // 搜索文本：搜索意图优先，跨越分类过滤（否则在纸牌分类下搜"拼图"会永远空手）
   if (searchText) {
     const haystack = [
       game.name, game.summary, game.tag, game.category,
       ...(game.keywords || [])
     ].join(' ').toLowerCase();
-    if (!haystack.includes(searchText)) return false;
+    return haystack.includes(searchText);
   }
   // 分类过滤
   if (activeCategory === 'favorites') return isFavorite(game.id);
@@ -411,11 +414,11 @@ function renderGameList() {
 function renderNavItem(game) {
   const fav = isFavorite(game.id);
   return `
-    <button type="button" class="game-nav-item ${game.id === activeGameId ? 'active' : ''}" data-game-id="${game.id}" title="${game.name}">
-      <button class="game-fav-pin" data-fav-id="${game.id}" aria-label="收藏" aria-pressed="${fav}">${fav ? '★' : '☆'}</button>
+    <div class="game-nav-item ${game.id === activeGameId ? 'active' : ''}" data-game-id="${game.id}" role="button" tabindex="0" title="${game.name}">
+      <button type="button" class="game-fav-pin" data-fav-id="${game.id}" aria-label="收藏" aria-pressed="${fav}">${fav ? '★' : '☆'}</button>
       <span class="game-nav-icon" aria-hidden="true">${game.icon}</span>
       <span class="game-nav-name">${game.name}</span>
-    </button>
+    </div>
   `;
 }
 
@@ -546,6 +549,17 @@ gameList?.addEventListener('click', (event) => {
     return;
   }
   mountGame(id);
+  setSidebarOpen(false);
+});
+
+gameList?.addEventListener('keydown', (event) => {
+  if (event.key !== 'Enter' && event.key !== ' ') return;
+  const item = event.target.closest('.game-nav-item');
+  if (!(item instanceof HTMLElement)) return;
+  // 收藏星自己是 button，交给原生 click
+  if (event.target.classList.contains('game-fav-pin')) return;
+  event.preventDefault();
+  item.click();
 });
 
 favoritesGrid?.addEventListener('click', (event) => {
@@ -562,12 +576,14 @@ favoritesGrid?.addEventListener('click', (event) => {
   const btn = event.target.closest('[data-game-id]');
   if (!(btn instanceof HTMLElement)) return;
   mountGame(btn.dataset.gameId);
+  setSidebarOpen(false);
 });
 
 recentList?.addEventListener('click', (event) => {
   const btn = event.target.closest('[data-game-id]');
   if (!(btn instanceof HTMLElement)) return;
   mountGame(btn.dataset.gameId);
+  setSidebarOpen(false);
 });
 
 menuToggle?.addEventListener('click', () => {

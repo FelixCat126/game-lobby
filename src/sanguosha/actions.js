@@ -1077,6 +1077,13 @@ function validatePlayAnswer(ctx, player, ans) {
     if(as && ids.length===1){const allowed=activeSkills(ctx,player).some(d=>d.mode==='convert'&&d.as===as&&d.filter?.(first));if(!allowed)return null;}
     const effInfo = as ? cardUseInfo(ctx, player, first, as) : info;
     if (targets.length < (effInfo.min || 0) || targets.length > (effInfo.max || 0)) return null;
+    // 借刀两段目标单独校验：首目标必须是持械者，次目标（被杀者）在其可杀范围内；
+    // 只选持械者（1 目标）也合法——对方若不杀则交出武器
+    if (effInfo.victims) {
+      if (!effInfo.targets.includes(targets[0])) return null;
+      if (targets.length === 2 && !(effInfo.victims[targets[0]] || []).includes(targets[1])) return null;
+      return { use: { cardIds: ids.map((c) => c.id), as, targets } };
+    }
     for (const t of targets) {
       if (!effInfo.targets.includes(t) && effInfo.max > 0) return null;
     }

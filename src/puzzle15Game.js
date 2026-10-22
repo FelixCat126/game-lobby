@@ -44,10 +44,13 @@ function shuffle() {
     if (blank.r < SIZE - 1) moves.push({ dr: 1, dc: 0 });
     if (blank.c > 0) moves.push({ dr: 0, dc: -1 });
     if (blank.c < SIZE - 1) moves.push({ dr: 0, dc: 1 });
-    let pick;
-    do {
-      pick = moves[Math.floor(Math.random() * moves.length)];
-    } while (last && pick.dr + pick.dc + (last.dr + last.dc) === 0);
+    // 排除"立即回头"的走法（过滤而非重试；角落时同号走法会令重试永不停止）
+    let candidates = moves;
+    if (last) {
+      const filtered = moves.filter((m) => m.dr + m.dc + (last.dr + last.dc) !== 0);
+      if (filtered.length) candidates = filtered;
+    }
+    const pick = candidates[Math.floor(Math.random() * candidates.length)];
     const nextR = blank.r + pick.dr;
     const nextC = blank.c + pick.dc;
     b[blank.r][blank.c] = b[nextR][nextC];
@@ -220,8 +223,8 @@ export function createPuzzle15Game(root) {
     destroy() {
       if (timerId) clearInterval(timerId);
       boardEl.removeEventListener('click', onCellClick);
-      root.querySelector('[data-action="new"]').removeEventListener('click', newGame);
-      root.querySelector('[data-action="restart"]').removeEventListener('click', restartGame);
+      root.querySelector('[data-action="new"]')?.removeEventListener('click', newGame);
+      root.querySelector('[data-action="restart"]')?.removeEventListener('click', restartGame);
       root.innerHTML = '';
     },
     resize() {}

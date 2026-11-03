@@ -27,8 +27,8 @@ function newHalfInning() {
 
 function startGame() {
   return {
-    halfInnings: [newHalfInning()],
-    current: { idx: 0, side: 'home' },
+    halfInnings: [newHalfInning()], // 18 个半局按需填充
+    current: { idx: 0, side: 'away' },
     home: { score: 0, hits: 0 },
     away: { score: 0, hits: 0 },
     over: false
@@ -90,18 +90,22 @@ function applyPitch(state) {
       inning.log.push('1B');
       break;
     case 'ball':
-      // 简化：直接保送
+      // 保送：打者上一垒，链式强制推进（满垒得 1 分）
       if (inning.bases[0] && inning.bases[1] && inning.bases[2]) {
         inning.runs += 1;
-      } else {
-        const firstEmpty = inning.bases.findIndex((b) => !b);
-        if (firstEmpty >= 0) {
-          inning.bases[firstEmpty] = 'batter';
-        } else {
+      } else if (inning.bases[0]) {
+        if (inning.bases[1]) {
+          // 一二垒有人：二垒→三垒（三垒回本垒）
+          if (inning.bases[2]) inning.runs += 1;
           inning.bases[2] = inning.bases[1];
+          inning.bases[1] = 'batter';
+        } else {
+          // 仅一垒有人：一垒→二垒
           inning.bases[1] = inning.bases[0];
           inning.bases[0] = 'batter';
         }
+      } else {
+        inning.bases[0] = 'batter';
       }
       inning.log.push('BB');
       break;
@@ -122,15 +126,14 @@ function endHalfInning(state) {
   } else {
     state.away.score += state.halfInnings[state.current.idx].runs;
   }
-  // 检查比赛是否结束
-  if (state.current.idx >= INNINGS - 1) {
+  // 下一半局：idx 为扁平半局索引（0=1上,1=1下,…,17=9下）
+  const nextIdx = state.current.idx + 1;
+  if (nextIdx >= INNINGS * 2) {
     state.over = true;
     return;
   }
-  // 下一半局
-  const nextIdx = state.current.idx + (state.current.side === 'away' ? 1 : 0);
   state.halfInnings[nextIdx] = newHalfInning();
-  state.current = { idx: nextIdx, side: state.current.side === 'home' ? 'away' : 'home' };
+  state.current = { idx: nextIdx, side: nextIdx % 2 === 0 ? 'away' : 'home' };
 }
 
 function rollMultiple(n) {
@@ -193,7 +196,7 @@ export function createBaseballGame(root) {
     awayEl.textContent = String(state.away.score);
     homeEl.textContent = String(state.home.score);
     const sideName = state.current.side === 'home' ? '下' : '上';
-    inningEl.textContent = `${state.current.idx + 1} ${sideName}`;
+    inningEl.textContent = `${Math.floor(state.current.idx / 2) + 1} ${sideName}`;
     const inn = state.halfInnings[state.current.idx];
     outsEl.textContent = `${inn.outs}/3`;
     // 渲染跑垒员

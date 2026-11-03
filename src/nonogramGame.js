@@ -256,19 +256,24 @@ export function createNonogramGame(root) {
     const r = Number(btn.dataset.r);
     const c = Number(btn.dataset.c);
     if (Number.isNaN(r) || Number.isNaN(c)) return;
-    if (event.button === 2) {
-      // 右键：标记 X
-      grid[r][c] = grid[r][c] === 2 ? -1 : 2;
-    } else {
-      // 左键：涂黑
-      grid[r][c] = grid[r][c] === 1 ? -1 : 1;
-    }
+    // 左键：涂黑
+    grid[r][c] = grid[r][c] === 1 ? -1 : 1;
     renderBoard();
     checkWin();
   }
 
   function onContextMenu(event) {
     event.preventDefault();
+    if (won) return;
+    const btn = event.target.closest('.nonogram-cell');
+    if (!(btn instanceof HTMLElement)) return;
+    const r = Number(btn.dataset.r);
+    const c = Number(btn.dataset.c);
+    if (Number.isNaN(r) || Number.isNaN(c)) return;
+    // 右键：标记 X
+    grid[r][c] = grid[r][c] === 2 ? -1 : 2;
+    renderBoard();
+    checkWin();
   }
 
   function newGame() {

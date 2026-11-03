@@ -123,6 +123,7 @@ export function createBlackjackGame(root) {
   function setStatus(label, pageStatus) {
     statusEl.textContent = label;
     document.body.dataset.status = pageStatus;
+    dealButton.textContent = phase === 'done' ? '再来一局' : '发牌';
   }
 
   function renderHand(target, hand, animateIndex) {

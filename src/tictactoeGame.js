@@ -88,6 +88,7 @@ export function createTicTacToeGame(root) {
   const resetButton = root.querySelector('[data-action="reset"]');
 
   let board = emptyBoard();
+  let lastWinner = '';
   let turn = 'sun';
   let moves = 0;
   let lastMove = null;
@@ -125,6 +126,7 @@ export function createTicTacToeGame(root) {
     turnEl.textContent = PLAYERS[turn].label;
 
     if (winner) {
+      lastWinner = winner;
       statusEl.textContent = `${PLAYERS[winner].label}获胜`;
       document.body.dataset.status = 'gameover';
     } else if (moves === SIZE * SIZE) {
@@ -180,6 +182,9 @@ export function createTicTacToeGame(root) {
       resetButton?.removeEventListener('click', onReset);
       root.innerHTML = '';
     },
-    resize() {}
+    resize() {},
+    getResultStats() {
+      return { won: Boolean(lastWinner) };
+    }
   };
 }

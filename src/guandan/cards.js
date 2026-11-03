@@ -27,7 +27,7 @@ export const RANK_LABELS = {
 export function effectiveRank(card, levelRank) {
   if (card.rank === 16) return 16; // 小王
   if (card.rank === 17) return 17; // 大王
-  if (card.rank === levelRank) return 15.5; // 级牌 > A(14) < 小王(16)
+  if (card.rank === levelFaceRank(levelRank)) return 15.5; // 级牌 > A(14) < 小王(16)
   return card.rank;
 }
 
@@ -61,8 +61,12 @@ export function shuffle(deck) {
 }
 
 /** 逢人配：当前级数那张红桃牌 */
+function levelFaceRank(levelRank) {
+  return levelRank === 2 ? 15 : levelRank; // 牌面无 2（2 存为 15）
+}
+
 export function isWildcard(card, levelRank) {
-  return card.suit === 'H' && card.rank === levelRank;
+  return card.suit === 'H' && card.rank === levelFaceRank(levelRank);
 }
 
 export function cardLabel(card) {

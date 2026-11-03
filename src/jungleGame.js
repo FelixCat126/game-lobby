@@ -1,132 +1,150 @@
 /**
- * 斗兽棋（Animal Chess / Jungle）
- * - 8×7 棋盘，中间两行是河；象不能入水，鼠可入水并可阻止象过河。
- * - 8 件：象 8 / 狮 7 / 虎 6 / 豹 5 / 狼 4 / 狗 3 / 猫 2 / 鼠 1。
- * - 吃子规则：等级高吃低 + 鼠能吃象（特殊）；不能跨河（鼠例外）。
- * - 跳河：狮虎可横/竖越河（中间有鼠阻挡则不能跳）。
- * - 入门级 AI：随机合法着。
+ * 斗兽棋（Animal Chess / Jungle）— 标准规则重写版
+ * - 7 列 × 9 行：中央河道（2 行×2 片），兽穴 + 陷阱。
+ * - 每方 8 件：象8 狮7 虎6 豹5 狼4 狗3 猫2 鼠1。
+ * - 等级高或同级可吃；鼠吃象（鼠须在陆上）；象不吃鼠。
+ * - 狮虎可直线越河（对岸或路径上有鼠阻挡则不能）；鼠可入河，入河后不可吃岸上象。
+ * - 胜负：进入对方兽穴，或吃光对方全部棋子。
  */
 
-const ROWS = 7;
-const COLS = 9;
+const ROWS = 9;
+const COLS = 7;
 
 const PIECE_RANK = { elephant: 8, lion: 7, tiger: 6, leopard: 5, wolf: 4, dog: 3, cat: 2, mouse: 1 };
 const RANK_LABEL = { 8: '象', 7: '狮', 6: '虎', 5: '豹', 4: '狼', 3: '狗', 2: '猫', 1: '鼠' };
-const PIECE_NAMES = { elephant: '大象', lion: '狮子', tiger: '老虎', leopard: '花豹', wolf: '狼', dog: '狗', cat: '猫', mouse: '鼠' };
+
+const DENS = { blue: [0, 3], red: [8, 3] };
+const TRAPS = new Set(['0,2', '0,4', '1,3', '8,2', '8,4', '7,3']);
+const RIVERS = new Set(['3,1', '3,2', '3,4', '3,5', '4,1', '4,2', '4,4', '4,5', '5,1', '5,2', '5,4', '5,5']);
+
+function isInRiver(r, c) {
+  return RIVERS.has(`${r},${c}`);
+}
+
+function isOwnDen(side, r, c) {
+  return DENS[side][0] === r && DENS[side][1] === c;
+}
 
 function createInitialBoard() {
   const board = Array.from({ length: ROWS }, () => Array(COLS).fill(null));
-  // 红方（下方）：8 列 [狮, 虎, 豹, 狼, 狗, 猫, 鼠] 不放象，岸 4 个空
-  // 布局：红方底线 = 鼠 猫 狼 豹 虎 狮 （6 件），前 1 行 = 狗 / 象 / 鼠
-  // 为简化：红方底线 [狮, 虎, 豹, 狼, 狗, 猫, 鼠] + 前行 [狗] 跳过
-  // 标准开局（红方坐下方）：
-  board[6] = [null, 'lion', 'tiger', 'leopard', 'wolf', 'dog', 'cat', 'mouse', null];
-  board[5] = ['elephant', null, null, null, null, null, null, null, 'elephant'];
-  // 蓝方（上方）：镜像
-  board[0] = [null, 'mouse', 'cat', 'dog', 'wolf', 'leopard', 'tiger', 'lion', null];
-  board[1] = ['elephant', null, null, null, null, null, null, null, 'elephant'];
+  const place = (side, list) => {
+    for (const [r, c, type] of list) board[r][c] = { type, side };
+  };
+  // 蓝（上）：标准布局；红（下）：180° 镜像
+  place('blue', [
+    [0, 1, 'lion'], [0, 5, 'tiger'],
+    [1, 1, 'dog'], [1, 3, 'cat'], [1, 5, 'leopard'],
+    [2, 0, 'rat'], [2, 2, 'wolf'], [2, 4, 'leopard'], [2, 6, 'elephant']
+  ]);
+  place('red', [
+    [8, 5, 'lion'], [8, 1, 'tiger'],
+    [7, 5, 'dog'], [7, 3, 'cat'], [7, 1, 'leopard'],
+    [6, 6, 'rat'], [6, 4, 'wolf'], [6, 2, 'leopard'], [6, 0, 'elephant']
+  ]);
   return board;
 }
 
-function isInRiver(r, c) {
-  // 河在 row 2, 3
-  return r === 2 || r === 3;
-}
-
-function canEnterWater(piece) {
-  return piece === 'mouse';
-}
-
-function getOpponentAt(target) {
-  // 简易 AI：吃最高等级的对方
-  const enemies = target.filter((p) => p && PIECE_RANK[p] !== undefined);
-  if (enemies.length === 0) return null;
-  // 鼠能吃象
-  if (enemies.includes('mouse') && !enemies.includes('elephant')) return 'mouse';
-  return enemies.sort((a, b) => PIECE_RANK[b] - PIECE_RANK[a])[0];
+function canSwim(type) {
+  return type === 'mouse';
 }
 
 function getValidMoves(board, r, c) {
   const piece = board[r][c];
   if (!piece) return [];
-  const rank = PIECE_RANK[piece];
+  const { type, side } = piece;
+  const rank = PIECE_RANK[type];
   const moves = [];
-  // 普通 4 向
-  const dirs = [[-1, 0], [1, 0], [0, -1], [0, 1]];
-  for (const [dr, dc] of dirs) {
+  for (const [dr, dc] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) {
+    const targets = [];
     const nr = r + dr;
     const nc = c + dc;
     if (nr < 0 || nr >= ROWS || nc < 0 || nc >= COLS) continue;
-    if (isInRiver(nr, nc) && !canEnterWater(piece)) continue;
-    // 狮虎可跳河
-    if ((piece === 'lion' || piece === 'tiger') && isInRiver(nr, nc)) {
-      // 河对岸有鼠阻挡则不能跳
-      const betweenR = r + dr / 2;
-      const betweenC = c + dc / 2;
-      if (isInRiver(betweenR, betweenC) && board[betweenR][betweenC]) {
-        continue;
+    if (isInRiver(nr, nc)) {
+      if (!canSwim(type)) {
+        // 狮虎跳河：沿方向越过连续河格，落在对岸
+        if (type !== 'lion' && type !== 'tiger') continue;
+        let jr = nr;
+        let jc = nc;
+        let blocked = false;
+        while (jr >= 0 && jr < ROWS && jc >= 0 && jc < COLS && isInRiver(jr, jc)) {
+          const occupant = board[jr][jc];
+          if (occupant && occupant.type === 'mouse') blocked = true;
+          jr += dr;
+          jc += dc;
+        }
+        if (blocked || jr < 0 || jr >= ROWS || jc < 0 || jc >= COLS) continue;
+        targets.push([jr, jc]);
+      } else {
+        targets.push([nr, nc]);
       }
-    }
-    const target = board[nr][nc];
-    if (!target) {
-      moves.push([nr, nc]);
     } else {
-      // 鼠在水中，象不能吃
-      if (isInRiver(nr, nc) && piece === 'elephant') continue;
-      // 等级比较
-      if (PIECE_RANK[target] < rank) {
-        // 特殊：象不能吃鼠（鼠能吃象，但象等级高不能吃鼠）
-        if (piece === 'elephant' && target === 'mouse') continue;
-        // 鼠不能吃象除非鼠在陆上（鼠可入水）
-        if (piece === 'mouse' && target === 'elephant' && isInRiver(r, c)) continue;
-        moves.push([nr, nc]);
+      targets.push([nr, nc]);
+    }
+    for (const [tr, tc] of targets) {
+      if (isOwnDen(side, tr, tc)) continue; // 不能进自家兽穴
+      const occupant = board[tr][tc];
+      if (occupant) {
+        if (occupant.side === side) continue;
+        const inWater = isInRiver(tr, tc);
+        const selfInWater = isInRiver(r, c);
+        if (inWater !== selfInWater) continue; // 水陆不能互吃
+        if (type === 'elephant' && occupant.type === 'mouse') continue;
+        if (type === 'mouse' && occupant.type === 'elephant' && selfInWater) continue;
+        const defenderRank = PIECE_RANK[occupant.type];
+        // 陷阱：对方陷阱中的棋子等级视为 0，任何己方棋子可捕食
+        const defenderEffective = TRAPS.has(`${tr},${tc}`) && occupant.side !== side ? 0 : defenderRank;
+        if (rank < defenderEffective) continue;
+        moves.push([tr, tc]);
+      } else {
+        moves.push([tr, tc]);
       }
     }
   }
   return moves;
 }
 
-function isGameOver(board) {
-  for (let c = 0; c < COLS; c += 1) {
-    if (board[6][c] === 'mouse') return 'red'; // 蓝方鼠入红方底 = 红方胜（红方阻止）
-    if (board[0][c] === 'mouse') return 'blue';
+function countSide(board, side) {
+  let count = 0;
+  for (let r = 0; r < ROWS; r += 1) {
+    for (let c = 0; c < COLS; c += 1) {
+      const piece = board[r][c];
+      if (piece && piece.side === side) count += 1;
+    }
   }
-  return null;
+  return count;
 }
 
-function aiTurn(board) {
-  // 简易：枚举蓝方所有合法着，挑一个吃子的
+function allMovesFor(board, side) {
   const moves = [];
   for (let r = 0; r < ROWS; r += 1) {
     for (let c = 0; c < COLS; c += 1) {
       const piece = board[r][c];
-      if (!piece) continue;
-      const isBlue = (r === 0 || r === 1) || (r === 0 || r === 1);
-      if (!(r === 0 || r === 1)) continue;
-      const vm = getValidMoves(board, r, c);
-      for (const [nr, nc] of vm) {
-        const isCapture = board[nr][nc] !== null;
-        moves.push({ from: [r, c], to: [nr, nc], capture: isCapture });
+      if (!piece || piece.side !== side) continue;
+      for (const to of getValidMoves(board, r, c)) {
+        moves.push({ from: [r, c], to, capture: board[to[0]][to[1]] !== null });
       }
     }
   }
-  if (moves.length === 0) return null;
-  // 优先吃子
-  moves.sort((a, b) => (b.capture ? 1 : 0) - (a.capture ? 1 : 0));
-  return moves[Math.floor(Math.random() * Math.min(3, moves.length))];
+  return moves;
 }
 
-function hasLegalMove(board, isRed) {
-  for (let r = 0; r < ROWS; r += 1) {
-    for (let c = 0; c < COLS; c += 1) {
-      const piece = board[r][c];
-      if (!piece) continue;
-      const inRed = (r === 5 || r === 6);
-      if (isRed !== inRed) continue;
-      if (getValidMoves(board, r, c).length > 0) return true;
-    }
-  }
-  return false;
+function aiPickMove(board) {
+  const moves = allMovesFor(board, 'blue');
+  if (moves.length === 0) return null;
+  const scored = moves.map((move) => {
+    const [tr, tc] = move.to;
+    const target = board[tr][tc];
+    const [fr, fc] = move.from;
+    let score = Math.random();
+    if (target) score += 5 + PIECE_RANK[target.type];
+    // 优先逼近红方兽穴
+    score += (8 - Math.abs(tr - DENS.red[0])) * 0.1 + Math.abs(tc - DENS.red[1]) * -0.05;
+    // 避免送入对方陷阱旁的高等级子被白吃：轻量启发，略过
+    void fr; void fc;
+    return { move, score };
+  });
+  scored.sort((a, b) => b.score - a.score);
+  return scored[0].move;
 }
 
 export function createJungleGame(root) {
@@ -134,12 +152,12 @@ export function createJungleGame(root) {
     <section class="panel jungle-game">
       <section class="stats" aria-label="游戏信息">
         <div class="stat-card">
-          <span class="label">红方被吃</span>
-          <strong data-role="red-lost">0/8</strong>
-        </div>
-        <div class="stat-card">
           <span class="label">蓝方被吃</span>
           <strong data-role="blue-lost">0/8</strong>
+        </div>
+        <div class="stat-card">
+          <span class="label">红方被吃</span>
+          <strong data-role="red-lost">0/8</strong>
         </div>
         <div class="stat-card">
           <span class="label">回合</span>
@@ -157,12 +175,12 @@ export function createJungleGame(root) {
 
       <div class="jungle-board" data-role="board"></div>
 
-      <p class="help">红方下蓝方上。点选己方棋子再点合法落点；河中不可入（鼠除外），狮虎可越河（中间无鼠阻挡）。</p>
+      <p class="help">红方先行。等级高或同级可吃；鼠吃象、象不吃鼠；鼠可入河并阻挡狮虎跳河；进入对方兽穴或吃光对方即胜。</p>
     </section>
   `;
 
-  const redLostEl = root.querySelector('[data-role="red-lost"]');
   const blueLostEl = root.querySelector('[data-role="blue-lost"]');
+  const redLostEl = root.querySelector('[data-role="red-lost"]');
   const turnEl = root.querySelector('[data-role="turn"]');
   const statusEl = root.querySelector('[data-role="status"]');
   const boardEl = root.querySelector('[data-role="board"]');
@@ -170,32 +188,30 @@ export function createJungleGame(root) {
   let board = createInitialBoard();
   let selected = null;
   let legalMoves = [];
-  let redLost = 0;
   let blueLost = 0;
+  let redLost = 0;
   let isRedTurn = true;
   let gameOver = false;
   let busy = false;
+  let aiTimerId = 0;
 
-  function pieceAt(r, c) {
-    return board[r][c];
-  }
-
-  function isInRed(piece, r) {
-    return r >= 5; // 红方在下方（行 5、6）
+  function checkGameEnd() {
+    if (blueLost >= 8) return 'red';
+    if (redLost >= 8) return 'blue';
+    for (const [side, [dr, dc]] of Object.entries(DENS)) {
+      const occupant = board[dr][dc];
+      if (occupant && occupant.side !== side) return occupant.side;
+    }
+    if (allMovesFor(board, 'blue').length === 0 && isRedTurn === false) return 'red';
+    if (allMovesFor(board, 'red').length === 0 && isRedTurn === true) return 'blue';
+    return null;
   }
 
   function render() {
-    let redCount = 0, blueCount = 0;
-    for (let r = 0; r < ROWS; r += 1) {
-      for (let c = 0; c < COLS; c += 1) {
-        const p = board[r][c];
-        if (!p) continue;
-        if (isInRed(p, r)) redCount += 1;
-        else blueCount += 1;
-      }
-    }
-    redLostEl.textContent = `${8 - redCount}/8`;
+    const redCount = countSide(board, 'red');
+    const blueCount = countSide(board, 'blue');
     blueLostEl.textContent = `${8 - blueCount}/8`;
+    redLostEl.textContent = `${8 - redCount}/8`;
 
     if (gameOver) {
       turnEl.textContent = isRedTurn ? '红' : '蓝';
@@ -218,14 +234,15 @@ export function createJungleGame(root) {
         const p = board[r][c];
         const classes = ['jungle-cell'];
         if (isInRiver(r, c)) classes.push('river');
+        if (DENS.blue[0] === r && DENS.blue[1] === c) classes.push('den');
+        if (DENS.red[0] === r && DENS.red[1] === c) classes.push('den');
+        if (TRAPS.has(`${r},${c}`)) classes.push('trap');
         if (selected && selected[0] === r && selected[1] === c) classes.push('selected');
-        const isLegal = legalMoves.some((m) => m[0] === r && m[1] === c);
-        if (isLegal) classes.push('legal');
-        if (r === 3 || r === 4) classes.push('river');
-        const pieceLabel = p ? `${RANK_LABEL[PIECE_RANK[p]]}` : '';
-        const redBlue = p ? (isInRed(p, r) ? 'red' : 'blue') : '';
-        cells.push(`<button type="button" class="${classes.join(' ')}" data-r="${r}" data-c="${c}" ${p ? '' : (isLegal ? '' : 'disabled')}>
-          <span class="jungle-piece ${redBlue}">${pieceLabel}</span>
+        if (legalMoves.some((m) => m[0] === r && m[1] === c)) classes.push('legal');
+        const pieceLabel = p ? RANK_LABEL[PIECE_RANK[p.type]] : '';
+        const sideClass = p ? p.side : '';
+        cells.push(`<button type="button" class="${classes.join(' ')}" data-r="${r}" data-c="${c}" ${p || legalMoves.some((m) => m[0] === r && m[1] === c) ? '' : 'disabled'}>
+          <span class="jungle-piece ${sideClass}">${pieceLabel}</span>
         </button>`);
       }
       rows.push(`<div class="jungle-row" data-row="${r}">${cells.join('')}</div>`);
@@ -233,33 +250,9 @@ export function createJungleGame(root) {
     boardEl.innerHTML = rows.join('');
   }
 
-  function onCellClick(event) {
-    if (gameOver || busy || !isRedTurn) return;
-    const btn = event.target.closest('.jungle-cell');
-    if (!(btn instanceof HTMLElement)) return;
-    const r = Number(btn.dataset.r);
-    const c = Number(btn.dataset.c);
-    if (Number.isNaN(r) || Number.isNaN(c)) return;
-
-    if (selected) {
-      const isLegal = legalMoves.some((m) => m[0] === r && m[1] === c);
-      if (isLegal) {
-        doMove(selected, [r, c]);
-        return;
-      }
-      // 切换选择
-      selected = null;
-      legalMoves = [];
-    }
-
-    const p = pieceAt(r, c);
-    if (p && isInRed(p, r)) {
-      selected = [r, c];
-      legalMoves = getValidMoves(board, r, c);
-    } else {
-      selected = null;
-      legalMoves = [];
-    }
+  function finishGame(winner) {
+    gameOver = true;
+    isRedTurn = winner === 'red';
     render();
   }
 
@@ -271,69 +264,78 @@ export function createJungleGame(root) {
     board[tr][tc] = piece;
     board[fr][fc] = null;
     if (captured) {
-      if (isInRed(captured, fr)) blueLost += 1;
-      else redLost += 1;
+      if (captured.side === 'red') redLost += 1;
+      else blueLost += 1;
     }
     selected = null;
     legalMoves = [];
+    render();
 
-    // 胜负：鼠入对方底
-    if (board[0][tc] === 'mouse' && isInRed(piece, fr)) {
-      gameOver = true;
-      isRedTurn = false;
-      render();
-      return;
-    }
-    if (board[6][tc] === 'mouse' && !isInRed(piece, fr)) {
-      gameOver = true;
-      isRedTurn = true;
-      render();
-      return;
-    }
-
-    // 全灭
-    if (redLost >= 8) {
-      gameOver = true;
-      isRedTurn = false;
-      render();
-      return;
-    }
-    if (blueLost >= 8) {
-      gameOver = true;
-      isRedTurn = true;
-      render();
+    const result = checkGameEnd();
+    if (result) {
+      finishGame(result);
       return;
     }
 
     isRedTurn = !isRedTurn;
     render();
-    if (!gameOver) aiTurnLoop();
+    if (!isRedTurn) aiTurnLoop();
   }
 
   function aiTurnLoop() {
     busy = true;
     render();
-    window.setTimeout(() => {
-      const move = aiTurn(board);
+    aiTimerId = window.setTimeout(() => {
+      aiTimerId = 0;
+      if (gameOver) { busy = false; return; }
+      const move = aiPickMove(board);
       if (!move) {
-        // 蓝方无子可走 → 红方胜
-        gameOver = true;
-        isRedTurn = true;
         busy = false;
-        render();
+        finishGame('red');
         return;
       }
-      doMove(move.from, move.to);
       busy = false;
+      doMove(move.from, move.to);
     }, 600);
   }
 
+  function onCellClick(event) {
+    if (gameOver || busy || !isRedTurn) return;
+    const btn = event.target.closest('.jungle-cell');
+    if (!(btn instanceof HTMLElement)) return;
+    const r = Number(btn.dataset.r);
+    const c = Number(btn.dataset.c);
+    if (Number.isNaN(r) || Number.isNaN(c)) return;
+
+    if (selected) {
+      const move = legalMoves.find((m) => m[0] === r && m[1] === c);
+      if (move) {
+        doMove(selected, move);
+        return;
+      }
+      selected = null;
+      legalMoves = [];
+    }
+
+    const p = board[r][c];
+    if (p && p.side === 'red') {
+      selected = [r, c];
+      legalMoves = getValidMoves(board, r, c);
+    } else {
+      selected = null;
+      legalMoves = [];
+    }
+    render();
+  }
+
   function onRestart() {
+    if (aiTimerId) clearTimeout(aiTimerId);
+    aiTimerId = 0;
     board = createInitialBoard();
     selected = null;
     legalMoves = [];
-    redLost = 0;
     blueLost = 0;
+    redLost = 0;
     isRedTurn = true;
     gameOver = false;
     busy = false;
@@ -348,10 +350,14 @@ export function createJungleGame(root) {
 
   return {
     destroy() {
+      if (aiTimerId) clearTimeout(aiTimerId);
       boardEl.removeEventListener('click', onCellClick);
       root.querySelector('[data-action="restart"]')?.removeEventListener('click', onRestart);
       root.innerHTML = '';
     },
-    resize() {}
+    resize() {},
+    getResultStats() {
+      return { won: gameOver && !isRedTurn };
+    }
   };
 }

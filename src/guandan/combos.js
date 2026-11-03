@@ -20,6 +20,27 @@ const TYPE_ORDER = {
 };
 
 /** 按点数分组：{ rank: [cards] }（rank 用 effectiveRank 计算后的原始 rank 值） */
+function maxRunTop(naturals, wilds, unit, length) {
+  // 连续牌型的 key = 可行窗口的最大顶（自上而下扫描，取玩家最有利解释）。
+  // 级牌在连续牌型中按面值参与；王不参与（由调用方先行过滤）。
+  const byRank = new Map();
+  for (const card of naturals) {
+    if (!byRank.has(card.rank)) byRank.set(card.rank, 0);
+    byRank.set(card.rank, byRank.get(card.rank) + 1);
+  }
+  for (let top = 14; top >= length + 2; top -= 1) {
+    let deficit = 0;
+    let feasible = true;
+    for (let r = top - length + 1; r <= top; r += 1) {
+      const need = unit - (byRank.get(r) ?? 0);
+      if (need > 0) deficit += need;
+      if (deficit > wilds.length) { feasible = false; break; }
+    }
+    if (feasible) return top;
+  }
+  return null;
+}
+
 function groupByRank(cards) {
   const groups = new Map();
   for (const card of cards) {
@@ -107,9 +128,7 @@ function identifyFlush(naturals, wilds, levelRank) {
 
   const filled = tryFillRun(naturals, wilds, 1, 5);
   if (!filled) return null;
-
-  const naturalMax = naturals.length ? Math.max(...naturals.map((card) => card.rank)) : 0;
-  return { type: 'flush', key: naturalMax, count: 5, cards: filled, isBomb: true };
+  return { type: 'flush', key: maxRunTop(naturals, wilds, 1, 5), count: 5, cards: filled, isBomb: true };
 }
 
 /** 识别顺子：5 张连续（可含万能牌） */
@@ -117,40 +136,36 @@ function identifyStraight(naturals, wilds, levelRank) {
   if (naturals.length + wilds.length !== 5) return null;
   const filled = tryFillRun(naturals, wilds, 1, 5);
   if (!filled) return null;
-  const naturalMax = naturals.length ? Math.max(...naturals.map((card) => card.rank)) : 0;
-  return { type: 'straight', key: naturalMax, count: 5, cards: filled, isBomb: false };
+  return { type: 'straight', key: maxRunTop(naturals, wilds, 1, 5), count: 5, cards: filled, isBomb: false };
 }
 
 /** 识别连对：≥3 组连续对子 */
 function identifyPairRun(naturals, wilds, length, levelRank) {
-  const totalGroups = naturals.length / 2 + wilds.length / 2;
-  if (totalGroups !== length || naturals.length % 2 !== 0 || wilds.length % 2 !== 0) return null;
+  if (naturals.length + wilds.length !== length * 2) return null;
 
+  // 自然牌每个 rank 最多 2 张（tryFillRun 内同样校验），rank ≥ 15 不参与连对
   const byRank = groupByRank(naturals);
   for (const [rank, cards] of byRank) {
-    if (cards.length !== 2 || rank >= 15) return null;
+    if (cards.length > 2 || rank >= 15) return null;
   }
 
   const filled = tryFillRun(naturals, wilds, 2, length);
   if (!filled) return null;
-  const naturalMax = naturals.length ? Math.max(...naturals.map((card) => card.rank)) : 0;
-  return { type: 'pairRun', key: naturalMax, count: filled.length, cards: filled, isBomb: false };
+  return { type: 'pairRun', key: maxRunTop(naturals, wilds, 2, length), count: filled.length, cards: filled, isBomb: false };
 }
 
 /** 识别钢板：≥2 组连续三张 */
 function identifyTripleRun(naturals, wilds, length, levelRank) {
-  const totalGroups = naturals.length / 3 + wilds.length / 3;
-  if (totalGroups !== length || naturals.length % 3 !== 0 || wilds.length % 3 !== 0) return null;
+  if (naturals.length + wilds.length !== length * 3) return null;
 
   const byRank = groupByRank(naturals);
   for (const [rank, cards] of byRank) {
-    if (cards.length !== 3 || rank >= 15) return null;
+    if (cards.length > 3 || rank >= 15) return null;
   }
 
   const filled = tryFillRun(naturals, wilds, 3, length);
   if (!filled) return null;
-  const naturalMax = naturals.length ? Math.max(...naturals.map((card) => card.rank)) : 0;
-  return { type: 'tripleRun', key: naturalMax, count: filled.length, cards: filled, isBomb: false };
+  return { type: 'tripleRun', key: maxRunTop(naturals, wilds, 3, length), count: filled.length, cards: filled, isBomb: false };
 }
 
 /**
@@ -179,7 +194,7 @@ export function identify(cards, levelRank) {
     const byRank = groupByRank(naturals);
     for (const [rank, group] of byRank) {
       if (group.length + wilds.length === count) {
-        return { type: 'bomb', key: count, count, cards: [...cards], rank, isBomb: true };
+        return { type: 'bomb', key: count, count, cards: [...cards], rank: effectiveRank({ rank, suit: 'S' }, levelRank), isBomb: true };
       }
     }
     if (naturals.length === 0 && wilds.length === count) {
@@ -198,6 +213,10 @@ export function identify(cards, levelRank) {
     }
     if (naturals.length === 1 && wilds.length === 1) {
       return { type: 'pair', key: effectiveRank(naturals[0], levelRank), count: 2, cards: [...cards], isBomb: false };
+    }
+    if (naturals.length === 0 && wilds.length === 2) {
+      // 两张红桃级牌本身就是一对级牌
+      return { type: 'pair', key: 15.5, count: 2, cards: [...cards], isBomb: false };
     }
     return null;
   }

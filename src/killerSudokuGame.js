@@ -235,13 +235,17 @@ export function createKillerSudokuGame(root) {
         cells.push(`
           <div class="killer-cell" data-r="${r}" data-c="${c}">
             ${showCageSum && cage ? `<span class="killer-cage-sum">${cage.sum}</span>` : ''}
-            <button
+            <input
               type="text"
+              inputmode="numeric"
+              maxlength="1"
+              autocomplete="off"
               class="killer-input ${given ? 'given' : ''} ${isRowGroup ? 'row-group' : ''} ${isColGroup ? 'col-group' : ''}"
               data-r="${r}" data-c="${c}"
+              value="${value !== 0 ? value : ''}"
               ${given ? 'readonly' : ''}
               aria-label="第${r + 1}行第${c + 1}列${given ? ' 已知' : ''}"
-            >${value !== 0 ? value : ''}</button>
+            />
           </div>
         `);
       }
@@ -251,10 +255,35 @@ export function createKillerSudokuGame(root) {
 
   function checkWin() {
     if (won) return true;
+    // 规则校验：行列宫各含 1-9 且每笼和等于提示（生成器不保证唯一解，按规则判胜）
+    const seen = () => new Set();
     for (let r = 0; r < SIZE; r += 1) {
+      const row = seen();
+      const col = seen();
       for (let c = 0; c < SIZE; c += 1) {
-        if (values[r][c] !== puzzle.solution[r][c]) return false;
+        const rv = values[r][c];
+        const cv = values[c][r];
+        if (rv < 1 || rv > 9 || row.has(rv)) return false;
+        if (cv < 1 || cv > 9 || col.has(cv)) return false;
+        row.add(rv);
+        col.add(cv);
       }
+    }
+    for (let br = 0; br < SIZE; br += 3) {
+      for (let bc = 0; bc < SIZE; bc += 3) {
+        const box = seen();
+        for (let r = br; r < br + 3; r += 1) {
+          for (let c = bc; c < bc + 3; c += 1) {
+            const v = values[r][c];
+            if (v < 1 || v > 9 || box.has(v)) return false;
+            box.add(v);
+          }
+        }
+      }
+    }
+    for (const cage of puzzle.cages) {
+      const sum = cage.cells.reduce((total, [r, c]) => total + values[r][c], 0);
+      if (sum !== cage.sum) return false;
     }
     return true;
   }

@@ -1,4 +1,4 @@
-import { getMap } from './maps.js?v=20261021-bigmap7';
+import { getMap } from './maps.js?v=715ba55b1574';
 
 export const GROUPS = {
   brown: { name: '东南亚', color: '#9b6a4b', size: 2 },
@@ -10,7 +10,13 @@ export const GROUPS = {
   green: { name: '大洋洲', color: '#62c48b', size: 3 },
   blue: { name: '东亚', color: '#669bee', size: 2 },
   station: { name: '枢纽港', color: '#a8b2c4', size: 4 },
-  utility: { name: '公用事业', color: '#b7a4dc', size: 2 }
+  utility: { name: '公用事业', color: '#b7a4dc', size: 2 },
+  teal: { name: '亚太新港', color: '#45c4b0', size: 4 },
+  violet: { name: '文创都会', color: '#a990e8', size: 4 },
+  coral: { name: '中央商务', color: '#f08a7c', size: 4 },
+  lime: { name: '生态新区', color: '#a4d66d', size: 4 },
+  steel: { name: '科创走廊', color: '#7ea6c9', size: 4 },
+  gold: { name: '金融高地', color: '#e3b85a', size: 4 }
 };
 
 function street(id, name, group, price, rents, houseCost) {
@@ -18,7 +24,7 @@ function street(id, name, group, price, rents, houseCost) {
 }
 
 function station(id, name) {
-  return { id, name, type: 'station', group: 'station', price: 200, rents: [25, 50, 100, 200] };
+  return { id, name, type: 'station', group: 'station', price: 200, rents: [25, 50, 100, 200, 300] };
 }
 
 function utility(id, name) {
@@ -239,9 +245,90 @@ export const COMMUNITY_CARDS = [
   }
 ];
 
-export function createBoard(mapId = 'world') {
+function institution(id, name, kind, icon) {
+  return { id, name, type: 'institution', institution: kind, icon };
+}
+
+// 都会扩展区：接在原 40 格之后，保留全部经典索引与卡牌目的地。
+export const EXPANSION_BOARD = [
+  street('exp-brown', '雅加达', 'brown', 80, [5, 15, 45, 135, 240, 360], 50),
+  institution('exp-airport', '国际机场', 'airport', '✈'),
+  street('exp-lightblue', '伊斯坦布尔', 'lightblue', 130, [8, 45, 120, 340, 480, 680], 75),
+  institution('exp-bank', '世界银行', 'bank', '🏦'),
+  station('exp-station', '环球北站'),
+  street('exp-pink', '柏林', 'pink', 170, [12, 65, 190, 520, 720, 950], 100),
+  institution('exp-stock', '证券交易所', 'stock', '📈'),
+  street('exp-orange', '约翰内斯堡', 'orange', 210, [16, 85, 240, 620, 840, 1080], 100),
+  institution('exp-university', '国立大学', 'university', '🎓'),
+  { id: 'exp-community', name: '社区基金', type: 'community', icon: '▣' },
+  street('exp-red', '多伦多', 'red', 250, [20, 105, 320, 760, 980, 1250], 150),
+  institution('exp-cityhall', '市政厅', 'cityhall', '🏛️'),
+  street('exp-yellow', '布宜诺斯艾利斯', 'yellow', 290, [24, 125, 370, 880, 1100, 1400], 150),
+  institution('exp-construction', '建设局', 'construction', '🏗️'),
+  street('exp-green', '墨尔本', 'green', 330, [28, 140, 420, 980, 1200, 1500], 200),
+  institution('exp-clinic', '区域医院', 'clinic', '✚'),
+  street('exp-blue', '首尔', 'blue', 375, [40, 190, 550, 1200, 1450, 1800], 200),
+  institution('exp-court', '高等法院', 'court', '⚖️'),
+  { id: 'exp-chance', name: '机会', type: 'chance', icon: '？' },
+  institution('exp-park', '中央公园', 'park', '🌳')
+];
+
+function megaStreet(id, name, group, price, rent, houseCost) {
+  return street(id, name, group, price, [rent, rent * 5, rent * 14, rent * 36, rent * 54, rent * 72], houseCost);
+}
+
+// 超级都会外环：六个四城市街区 + 十二个机构，编号 60–99。
+export const METROPOLIS_BOARD = [
+  megaStreet('mega-teal-1', '香港', 'teal', 120, 8, 75),
+  institution('mega-port', '国际港口', 'port', '⚓'),
+  megaStreet('mega-teal-2', '釜山', 'teal', 140, 9, 75),
+  institution('mega-library', '中央图书馆', 'library', '📚'),
+  megaStreet('mega-teal-3', '大阪', 'teal', 160, 10, 75),
+  { id: 'mega-chance1', name: '机会', type: 'chance', icon: '？' },
+  megaStreet('mega-teal-4', '新加坡', 'teal', 180, 12, 75),
+  institution('mega-customs', '海关总署', 'customs', '🛃'),
+  megaStreet('mega-violet-1', '维也纳', 'violet', 180, 12, 100),
+  institution('mega-museum', '国家博物馆', 'museum', '🏛️'),
+  megaStreet('mega-violet-2', '布拉格', 'violet', 200, 14, 100),
+  institution('mega-tv', '国际电视台', 'tv', '📡'),
+  megaStreet('mega-violet-3', '佛罗伦萨', 'violet', 220, 15, 100),
+  { id: 'mega-community1', name: '社区基金', type: 'community', icon: '▣' },
+  megaStreet('mega-violet-4', '阿姆斯特丹', 'violet', 240, 16, 100),
+  institution('mega-sports', '体育中心', 'sports', '🏟️'),
+  megaStreet('mega-coral-1', '旧金山', 'coral', 220, 16, 125),
+  institution('mega-expo', '国际会展中心', 'expo', '🌐'),
+  megaStreet('mega-coral-2', '波士顿', 'coral', 240, 18, 125),
+  institution('mega-lab', '科技实验室', 'lab', '🧪'),
+  megaStreet('mega-coral-3', '休斯顿', 'coral', 260, 19, 125),
+  { id: 'mega-chance2', name: '机会', type: 'chance', icon: '？' },
+  megaStreet('mega-coral-4', '墨西哥城', 'coral', 280, 20, 125),
+  institution('mega-charity', '慈善中心', 'charity', '💗'),
+  megaStreet('mega-lime-1', '惠灵顿', 'lime', 260, 18, 150),
+  institution('mega-trade', '商贸中心', 'tradeCenter', '🏙️'),
+  megaStreet('mega-lime-2', '珀斯', 'lime', 280, 20, 150),
+  institution('mega-tax', '税务总署', 'taxBureau', '🧾'),
+  megaStreet('mega-lime-3', '布里斯班', 'lime', 300, 22, 150),
+  { id: 'mega-community2', name: '社区基金', type: 'community', icon: '▣' },
+  megaStreet('mega-lime-4', '阿德莱德', 'lime', 320, 24, 150),
+  institution('mega-mint', '国家铸币局', 'mint', '🪙'),
+  megaStreet('mega-steel-1', '西雅图', 'steel', 300, 22, 175),
+  megaStreet('mega-steel-2', '奥斯汀', 'steel', 320, 24, 175),
+  megaStreet('mega-steel-3', '班加罗尔', 'steel', 340, 26, 175),
+  megaStreet('mega-steel-4', '深圳', 'steel', 360, 28, 175),
+  megaStreet('mega-gold-1', '伦敦', 'gold', 350, 32, 200),
+  megaStreet('mega-gold-2', '苏黎世', 'gold', 375, 34, 200),
+  megaStreet('mega-gold-3', '法兰克福', 'gold', 400, 38, 200),
+  megaStreet('mega-gold-4', '卢森堡', 'gold', 450, 44, 200)
+];
+
+export function createBoard(mapId = 'world', boardSize = 100) {
   const pack = getMap(mapId);
-  return BOARD.map((tile) => ({
+  const source = boardSize === 40
+    ? BOARD
+    : boardSize === 60
+      ? [...BOARD, ...EXPANSION_BOARD]
+      : [...BOARD, ...EXPANSION_BOARD, ...METROPOLIS_BOARD];
+  return source.map((tile) => ({
     ...tile,
     name: pack.tiles[tile.id] ?? tile.name,
     rents: tile.rents ? [...tile.rents] : undefined,

@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   JAIL_FINE,
+  giveItem,
   buildHouse,
   buyCurrent,
   buyStock,
@@ -15,6 +16,7 @@ import {
   getRent,
   getTaxAmount,
   hospitalRest,
+  hospitalize,
   mortgageProperty,
   movePlayer,
   netWorth,
@@ -44,7 +46,7 @@ function diceSequence(values) {
 }
 
 function game(options = {}) {
-  return createGame({ rng: () => 0.42, ...options });
+  return createGame({ boardSize: 40, rng: () => 0.42, ...options });
 }
 
 function own(state, player, ...indices) {
@@ -441,15 +443,32 @@ test('architect builds at a discount while chain pays extra', () => {
   assert.equal(getPurchasePrice(chain, chain.board[1]), 51); // 60 × 0.85
 });
 
-test('banker mortgages for more and redeems interest-free', () => {
+test('banker redeems interest-free and mortgage-redeem loops never profit', () => {
   const state = game({ characters: ['banker', 'landlady'] });
   own(state, 0, 1);
   const before = state.players[0].cash;
   mortgageProperty(state, 0, 1);
-  assert.equal(state.players[0].cash, before + 33); // 30 × 1.1
-  assert.equal(getRedeemCost(state, 0, state.board[1]), 30);
+  assert.equal(state.players[0].cash, before + 30); // 抵押所得固定半价
+  assert.equal(getRedeemCost(state, 0, state.board[1]), 30); // 免息赎回
   unmortgageProperty(state, 0, 1);
-  assert.equal(state.players[0].cash, before + 3);
+  assert.equal(state.players[0].cash, before); // 来回零收益
+  // 反复抵押/赎回不得产出
+  for (let i = 0; i < 5; i += 1) {
+    mortgageProperty(state, 0, 1);
+    unmortgageProperty(state, 0, 1);
+  }
+  assert.equal(state.players[0].cash, before);
+});
+
+test('remote dice is rejected while in jail', () => {
+  const state = game();
+  state.players[0].inJail = true;
+  state.players[0].position = 10;
+  state.players[0].remoteDice = true;
+  const result = roll(state, { fixedSteps: 6 });
+  assert.equal(result.ok, false);
+  assert.equal(state.players[0].inJail, true);
+  assert.equal(state.players[0].remoteDice, true);
 });
 
 test('traveler earns a travel bonus passing start and lawyer pays reduced fines and tax', () => {
@@ -786,12 +805,117 @@ test('map packs reskin tiles and groups without touching rules', async () => {
   assert.equal(japan.board[39].name, '银座');
   for (const pack of MAPS) {
     const assembled = getMap(pack.id);
-    assert.equal(assembled.coords.length, 40, `${pack.id} needs 40 coordinates`);
+    assert.equal(assembled.coords.length, 100, `${pack.id} needs 100 coordinates`);
     for (const [x, y] of assembled.coords) {
       assert.ok(x >= 3 && x <= 97 && y >= 3 && y <= 95, `${pack.id} coordinate in bounds`);
     }
   }
   assert.equal(getMap('nope').id, 'world');
+});
+
+test('expanded board has 60 playable tiles and wraps through the new district', () => {
+  const state = game({ boardSize: 60 });
+  assert.equal(state.board.length, 60);
+  assert.equal(state.board[40].name, '雅加达');
+  assert.equal(state.board[59].name, '中央公园');
+  assert.equal(state.board.filter((tile) => tile.type === 'institution').length, 9);
+  state.players[0].position = 58;
+  const path = movePlayer(state, 0, 5);
+  assert.deepEqual(path, [59, 0, 1, 2, 3]);
+  assert.equal(state.players[0].position, 3);
+  assert.equal(state.players[0].cash, 1700);
+});
+
+test('fifth station uses the expanded rent tier', () => {
+  const state = game({ boardSize: 60 });
+  own(state, 1, 5, 15, 25, 35, 44);
+  assert.equal(getRent(state, 5), 300);
+});
+
+test('all nine institutions offer real choices that AI can resolve', () => {
+  for (const index of [41, 43, 46, 48, 51, 53, 55, 57, 59]) {
+    const state = game({ boardSize: 60 });
+    state.players[0].position = index;
+    resolveCurrentTile(state);
+    assert.equal(state.phase, 'choice', `${state.board[index].name} 应进入业务抉择`);
+    assert.equal(state.pendingChoice.kind, 'institution');
+    assert.equal(state.pendingChoice.card.options.length, 2);
+    const choice = aiChooseCardOption(state, 0);
+    assert.equal(chooseCardOption(state, choice).ok, true, `${state.board[index].name} 应可办结`);
+    assert.notEqual(state.phase, 'choice');
+  }
+});
+
+test('bank and stock exchange change actual loan and holdings', () => {
+  const bank = game({ boardSize: 60 });
+  bank.players[0].position = 43;
+  resolveCurrentTile(bank);
+  chooseCardOption(bank, 0);
+  assert.equal(bank.players[0].loan, 5);
+  assert.equal(bank.players[0].cash, 1800);
+
+  const exchange = game({ boardSize: 60 });
+  exchange.players[0].position = 46;
+  resolveCurrentTile(exchange);
+  const option = exchange.pendingChoice.card.options[0];
+  chooseCardOption(exchange, 0);
+  assert.equal(exchange.players[0].holdings[option.stock].shares, 2);
+  assert.equal(exchange.players[0].cash, 1500 - option.cost);
+});
+
+test('construction bureau upgrades an eligible property at a discount', () => {
+  const state = game({ boardSize: 60 });
+  own(state, 0, 1, 3, 40);
+  state.players[0].position = 53;
+  resolveCurrentTile(state);
+  const option = state.pendingChoice.card.options[0];
+  assert.equal(option.effect, 'institutionBuild');
+  assert.ok(option.cost < getHouseCost(state, 0, state.board[option.tile]));
+  chooseCardOption(state, 0);
+  assert.equal(state.board[option.tile].houses, 1);
+});
+
+test('super metropolis has 100 tiles, six new complete groups and a working wrap', () => {
+  const state = game({ boardSize: 100 });
+  assert.equal(state.board.length, 100);
+  assert.equal(state.board.slice(60).filter((tile) => tile.type === 'street').length, 24);
+  assert.equal(state.board.slice(60).filter((tile) => tile.type === 'institution').length, 12);
+  for (const group of ['teal', 'violet', 'coral', 'lime', 'steel', 'gold']) {
+    assert.equal(state.board.filter((tile) => tile.group === group).length, 4, `${group} 应为四城市街区`);
+  }
+  own(state, 0, 60, 62, 64, 66);
+  assert.equal(getRent(state, 60), 16, '新颜色街区成套后空地租金翻倍');
+  state.players[0].position = 97;
+  const path = movePlayer(state, 0, 7);
+  assert.deepEqual(path, [98, 99, 0, 1, 2, 3, 4]);
+  assert.equal(state.players[0].cash, 1700);
+});
+
+test('all twelve outer institutions resolve including chained community choices', () => {
+  for (const index of [61, 63, 67, 69, 71, 75, 77, 79, 83, 85, 87, 91]) {
+    const state = game({ boardSize: 100 });
+    state.players[0].position = index;
+    resolveCurrentTile(state);
+    assert.equal(state.phase, 'choice', `${state.board[index].name} 应进入业务抉择`);
+    assert.equal(state.pendingChoice.kind, 'institution');
+    let guard = 0;
+    while (state.phase === 'choice' && guard < 5) {
+      guard += 1;
+      assert.equal(chooseCardOption(state, aiChooseCardOption(state, 0)).ok, true, `${state.board[index].name} 应可办结`);
+    }
+    assert.notEqual(state.phase, 'choice', `${state.board[index].name} 不应卡在连锁抉择`);
+  }
+});
+
+test('outer institutions never trap a cash-poor player in a paid-only choice', () => {
+  for (const index of [71, 79, 85]) {
+    const state = game({ boardSize: 100, startCash: 0 });
+    state.players[0].position = index;
+    resolveCurrentTile(state);
+    assert.ok(state.pendingChoice.card.options.some((option) => (option.cost ?? 0) === 0));
+    assert.equal(chooseCardOption(state, aiChooseCardOption(state, 0)).ok, true);
+    assert.notEqual(state.phase, 'choice');
+  }
 });
 
 test('a full AI game settles on every map', async () => {
@@ -829,4 +953,32 @@ test('a full AI game settles on every map', async () => {
     assert.equal(state.phase, 'gameover', `${pack.id} should settle`);
   }
 
+});
+
+
+test('roadblock stop still grants salary by actual path length', () => {
+  const state = game();
+  state.players[0].position = 38;
+  state.board[2].roadblock = { by: 1 };
+  state.dice = [3, 4];
+  movePlayer(state, 0, 7);
+  assert.equal(state.players[0].cash, 1500 + 200); // 路障在格 2，路径 [39,0,1,2] 已过起点
+});
+
+test('hospitalizing an opponent keeps the current player double-roll bonus', () => {
+  const state = game();
+  state.current = 0;
+  state.rollAgain = true;
+  hospitalize(state, 1, 2, '测试');
+  assert.equal(state.rollAgain, true);
+  hospitalize(state, 0, 2, '测试');
+  assert.equal(state.rollAgain, false);
+});
+
+test('items cannot be granted when the holder is at cap', () => {
+  const state = game();
+  state.players[0].items = ['rob', 'rob', 'rob', 'rob', 'rob'];
+  const before = state.players[0].items.length;
+  giveItem(state, 0);
+  assert.equal(state.players[0].items.length, before);
 });

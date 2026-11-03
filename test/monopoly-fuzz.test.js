@@ -37,7 +37,7 @@ function checkInvariants(state, context) {
   for (const player of state.players) {
     assert.ok(Number.isFinite(player.cash), `${context}: 玩家 ${player.id} 现金非有限数`);
     assert.ok(player.cash >= 0, `${context}: 玩家 ${player.id} 现金为负 ${player.cash}`);
-    assert.ok(Number.isInteger(player.position) && player.position >= 0 && player.position < 40,
+    assert.ok(Number.isInteger(player.position) && player.position >= 0 && player.position < state.board.length,
       `${context}: 玩家 ${player.id} 位置越界 ${player.position}`);
     assert.ok(player.items.length <= ITEM_CAP, `${context}: 玩家 ${player.id} 道具超上限`);
     assert.ok(player.jailCards >= 0 && player.jailAttempts >= 0 && player.jailAttempts <= 2 || player.inJail === false,

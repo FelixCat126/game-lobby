@@ -8,9 +8,23 @@
 const PLAYER = { RED: 0, YELLOW: 1, GREEN: 2, BLUE: 3 };
 const NAMES = ['红', '黄', '绿', '蓝'];
 const COLORS = ['#ff5d6c', '#ffd24a', '#46d697', '#4aa8ff'];
-const N = 52; // 主跑道
-const HOME = 6; // 家路径长度
-const ENTRY = [50, 11, 24, 37]; // 各色进入家路径的入口绝对位置
+const N = 48; // 主跑道（13×13 外圈，含四个臂根格）
+const HOME = 5; // 家路径长度（不含中心）
+// 各色起点（顺时针）：红 (6,0)=5、黄 (0,6)=41、绿 (6,12)=29、蓝 (12,6)=17
+const STARTS = [5, 41, 29, 17];
+const RING = [
+  ...[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((x) => [x, 0]),
+  ...[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((y) => [12, y]),
+  ...[11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0].map((x) => [x, 12]),
+  ...[11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0].map((y) => [0, y])
+];
+const RING_LOOKUP = new Map(RING.map(([x, y], abs) => [`${x},${y}`, abs]));
+const HOME_BARS = [
+  { player: PLAYER.RED, cells: [[6, 1], [6, 2], [6, 3], [6, 4], [6, 5]] },
+  { player: PLAYER.YELLOW, cells: [[1, 6], [2, 6], [3, 6], [4, 6], [5, 6]] },
+  { player: PLAYER.GREEN, cells: [[6, 11], [6, 10], [6, 9], [6, 8], [6, 7]] },
+  { player: PLAYER.BLUE, cells: [[11, 6], [10, 6], [9, 6], [8, 6], [7, 6]] }
+];
 
 function createState() {
   const pieces = [];
@@ -23,7 +37,7 @@ function createState() {
 }
 
 function absIndex(player, rel) {
-  return (ENTRY[player] + rel) % N;
+  return (STARTS[player] + rel) % N;
 }
 
 function rollDice() {
@@ -32,10 +46,6 @@ function rollDice() {
 
 function isAtHome(player, rel) {
   return rel >= N;
-}
-
-function canEnterHome(player, rel, steps) {
-  return rel + steps === N;
 }
 
 function getCellPosition(player, idx) {
@@ -58,18 +68,15 @@ function tryMove(state, piece, steps) {
     }
     return { ok: false, reason: '需骰出 6 才能起飞' };
   }
-  if (ENTRY.includes(absIndex(piece.player, piece.idx))) {
-    if (canEnterHome(piece.player, piece.idx, steps)) {
-      piece.idx = N; // 家路径位置 0
-      piece.finished = true;
-      return { ok: true, home: true };
-    }
-    if (piece.idx + steps - N > HOME - 1) {
-      return { ok: false, reason: '超出家路径' };
-    }
+  const finishAt = N + HOME - 1;
+  const target = piece.idx + steps;
+  if (target > finishAt) return { ok: false, reason: '超出家路径' };
+  piece.idx = target;
+  if (target === finishAt) {
+    piece.finished = true;
+    return { ok: true, home: true };
   }
-  piece.idx += steps;
-  // 检查重叠（撞飞）
+  // 检查重叠（撞飞）——仅主跑道可撞
   if (piece.idx < N) {
     const here = absIndex(piece.player, piece.idx);
     const blocker = state.pieces.find(
@@ -95,35 +102,12 @@ function playerHasWon(state, player) {
 }
 
 function getCellAt(x, y, state) {
-  // 棋盘为环形跑道，13×13 含中央 4 个家路径彩条
-  // 主跑道：周长 52 格，每边 13 格
-  // 上边：y=0, x 1..12
-  // 右边：x=12, y 1..12
-  // 下边：y=12, x 11..1
-  // 左边：x=0, y 11..1
-  // 中央：x=6 或 y=6 是家路径
-  // 4 角：(0,0), (12,0), (12,12), (0,12) 是大本营标记
-  if (x === 6 && y >= 1 && y <= 5) return { type: 'home', player: PLAYER.RED, home: y - 1 };
-  if (y === 6 && x >= 1 && x <= 5) return { type: 'home', player: PLAYER.YELLOW, home: x - 1 };
-  if (x === 6 && y >= 7 && y <= 11) return { type: 'home', player: PLAYER.GREEN, home: 5 - (y - 7) };
-  if (y === 6 && x >= 7 && x <= 11) return { type: 'home', player: PLAYER.BLUE, home: x - 7 };
-
-  if (y === 0 && x >= 1 && x <= 12) {
-    const abs = absIndex(PLAYER.RED, 6 - x);
-    return { type: 'track', abs, x, y };
+  for (const bar of HOME_BARS) {
+    const idx = bar.cells.findIndex(([cx, cy]) => cx === x && cy === y);
+    if (idx >= 0) return { type: 'home', player: bar.player, home: idx };
   }
-  if (x === 12 && y >= 1 && y <= 12) {
-    const abs = absIndex(PLAYER.RED, 6 + y);
-    return { type: 'track', abs, x, y };
-  }
-  if (y === 12 && x >= 1 && x <= 12) {
-    const abs = absIndex(PLAYER.RED, 32 - x);
-    return { type: 'track', abs, x, y };
-  }
-  if (x === 0 && y >= 1 && y <= 12) {
-    const abs = absIndex(PLAYER.RED, 44 - y);
-    return { type: 'track', abs, x, y };
-  }
+  const key = `${x},${y}`;
+  if (RING_LOOKUP.has(key)) return { type: 'track', abs: RING_LOOKUP.get(key), x, y };
   return null;
 }
 
@@ -161,14 +145,10 @@ function aiSelectMove(state, player, steps) {
   // 2) 能吃子
   for (const p of pieces) {
     if (p.idx === -1) continue;
-    const here = absIndex(p.player, p.idx);
     const target = p.idx + steps;
     let tgtAbs = null;
-    if (ENTRY.includes(here) && canEnterHome(p.player, p.idx, steps)) continue;
-    if (target < N) {
-      tgtAbs = absIndex(p.player, target);
-    }
-    if (tgtAbs === null) continue;
+    if (target >= N) continue; // 家路径与归巢无吃子
+    tgtAbs = absIndex(p.player, target);
     const hasEnemy = state.pieces.some(
       (q) => q !== p && q.player !== player && !q.finished && q.idx >= 0 && q.idx < N
         && absIndex(q.player, q.idx) === tgtAbs
@@ -180,7 +160,7 @@ function aiSelectMove(state, player, steps) {
     const snapshot = JSON.parse(JSON.stringify(state));
     const result = tryMove(state, p, steps);
     Object.assign(state, snapshot);
-    if (result.ok) return p;
+    if (result.ok) return state.pieces.find((piece) => piece.id === p.id) ?? p;
   }
   return null;
 }
@@ -290,33 +270,20 @@ export function createLudoGame(root) {
 
   function computeTargets(piece, steps) {
     if (piece.finished || piece.idx === -1) return null;
-    if (ENTRY.includes(absIndex(piece.player, piece.idx))) {
-      if (canEnterHome(piece.player, piece.idx, steps)) {
-        return [{ x: 6, y: 1 }]; // 简化：固定家路径入口
-      }
-    }
+    const finishAt = N + HOME - 1;
     const target = piece.idx + steps;
-    if (target >= N) return null; // 超家路径
+    if (target > finishAt) return null; // 超家路径
+    if (target >= N) {
+      const cell = HOME_BARS[piece.player].cells[target - N];
+      return [{ x: cell[0], y: cell[1] }];
+    }
     const abs = absIndex(piece.player, target);
     return [absToCoord(abs)];
   }
 
   function absToCoord(abs) {
-    // 主跑道 52 格的 4×13 坐标
-    if (abs < 13) {
-      // 上边 0-12 对应 (6,0)→(-6,0)
-      return { x: 6 - abs, y: 0 };
-    }
-    if (abs < 26) {
-      // 右边 13-25 对应 (12,1)→(12,12)
-      return { x: 12, y: abs - 12 };
-    }
-    if (abs < 39) {
-      // 下边 26-38 对应 (11,12)→(-1,12)
-      return { x: 38 - abs, y: 12 };
-    }
-    // 左边 39-51 对应 (0,11)→(0,0)
-    return { x: 0, y: 51 - abs };
+    const [x, y] = RING[abs % N];
+    return { x, y };
   }
 
   function onBoardClick(event) {
@@ -436,7 +403,7 @@ export function createLudoGame(root) {
     if (state.current !== PLAYER.RED) {
       busy = true;
       render();
-      window.setTimeout(() => {
+      aiTimerId = window.setTimeout(() => {
         const value = rollDice();
         lastRoll = value;
         const pick = aiSelectMove(state, state.current, value);
@@ -483,10 +450,10 @@ export function createLudoGame(root) {
       return result.ok;
     });
     if (canMove) {
-      selectPiece(canMove);
+      selectPiece(state.pieces.find((p) => p.id === canMove.id) ?? canMove);
     } else {
       messageEl.textContent = `你掷出 ${value}，无子可走，自动跳过`;
-      window.setTimeout(() => {
+      aiTimerId = window.setTimeout(() => {
         state.current = (state.current + 1) % 4;
         lastRoll = 0;
         render();
@@ -495,7 +462,11 @@ export function createLudoGame(root) {
     }
   }
 
+  let aiTimerId = 0;
+
   function onRestart() {
+    if (aiTimerId) clearTimeout(aiTimerId);
+    aiTimerId = 0;
     state = createState();
     lastRoll = 0;
     selectedPiece = null;
@@ -514,11 +485,15 @@ export function createLudoGame(root) {
 
   return {
     destroy() {
+      if (aiTimerId) clearTimeout(aiTimerId);
       boardEl.removeEventListener('click', onBoardClick);
       root.querySelector('[data-action="roll"]')?.removeEventListener('click', onRoll);
       root.querySelector('[data-action="restart"]')?.removeEventListener('click', onRestart);
       root.innerHTML = '';
     },
-    resize() {}
+    resize() {},
+    getResultStats() {
+      return { won: state.winner === PLAYER.RED };
+    }
   };
 }

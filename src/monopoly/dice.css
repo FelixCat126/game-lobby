@@ -1,0 +1,150 @@
+/* 大富翁骰子：双骰分离弧线、减速落停、无重影的六面立方体。 */
+
+.mnp-dice-stage {
+  --die: clamp(32px, 4vw, 44px);
+  perspective: 900px;
+}
+
+.mnp-die3d-wrap {
+  transform: rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
+  transform-style: preserve-3d;
+}
+
+.mnp-die3d {
+  transform-style: preserve-3d;
+}
+
+/* 旧三平面内核会在翻滚时形成额外重影，新版只保留六个不透明面片。 */
+.mnp-core { display: none !important; }
+
+.mnp-face {
+  border: 1px solid rgba(190, 201, 214, 0.72);
+  border-radius: 9px;
+  background: linear-gradient(145deg, #ffffff 0%, #f7f9fc 58%, #dfe7f0 100%);
+  box-shadow:
+    inset 0 -3px 5px rgba(40, 59, 85, 0.1),
+    inset 0 1px 2px rgba(255, 255, 255, 0.96);
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+/* 轻微覆盖接缝，但不使用夸张放大，避免相邻面互相穿透。 */
+.mnp-face.f1 { transform: translateZ(calc(var(--die) / 2)) scale(1.025); }
+.mnp-face.f6 { transform: rotateY(180deg) translateZ(calc(var(--die) / 2)) scale(1.025); }
+.mnp-face.f3 { transform: rotateY(90deg) translateZ(calc(var(--die) / 2)) scale(1.025); }
+.mnp-face.f4 { transform: rotateY(-90deg) translateZ(calc(var(--die) / 2)) scale(1.025); }
+.mnp-face.f2 { transform: rotateX(90deg) translateZ(calc(var(--die) / 2)) scale(1.025); }
+.mnp-face.f5 { transform: rotateX(-90deg) translateZ(calc(var(--die) / 2)) scale(1.025); }
+
+.mnp-face svg { width: 72%; height: 72%; }
+.mnp-face circle { fill: #22344a; }
+.mnp-face circle.red { fill: #d6454b; }
+
+.mnp-die-shadow {
+  width: 72%;
+  height: 8px;
+  margin-top: 15px;
+  background: radial-gradient(ellipse, rgba(10, 28, 31, 0.42), transparent 70%);
+  filter: blur(1.5px);
+  opacity: 0.58;
+}
+
+.mnp-dice-stage.rolling .mnp-die3d-wrap {
+  animation: mnp-throw-a 820ms cubic-bezier(0.24, 0.68, 0.28, 1) both;
+  will-change: transform;
+}
+
+.mnp-dice-stage.rolling .mnp-die3d-wrap.die-b {
+  animation-name: mnp-throw-b;
+  animation-delay: 80ms;
+}
+
+.mnp-dice-stage.rolling .mnp-die-shadow {
+  animation: mnp-throw-shadow 820ms cubic-bezier(0.24, 0.68, 0.28, 1) both;
+}
+
+.mnp-dice-stage.rolling .mnp-die-col:nth-child(2) .mnp-die-shadow { animation-delay: 80ms; }
+
+/* A 骰向左上方抛出，B 骰走镜像弧线；两骰不会穿过彼此的落点。 */
+@keyframes mnp-throw-a {
+  0% {
+    transform: translate3d(-10px, 5px, 0) rotateX(var(--rx)) rotateY(var(--ry)) rotateZ(-5deg);
+  }
+  14% {
+    transform: translate3d(-20px, -42px, 22px) rotateX(calc(var(--rx) + 105deg)) rotateY(calc(var(--ry) + 42deg)) rotateZ(3deg);
+  }
+  30% {
+    transform: translate3d(-7px, 0, 0) rotateX(calc(var(--rx) + 205deg)) rotateY(calc(var(--ry) + 95deg)) rotateZ(-2deg);
+  }
+  46% {
+    transform: translate3d(2px, -18px, 11px) rotateX(calc(var(--rx) + 300deg)) rotateY(calc(var(--ry) + 150deg)) rotateZ(2deg);
+  }
+  62% {
+    transform: translate3d(1px, 0, 0) rotateX(calc(var(--rx) + 390deg)) rotateY(calc(var(--ry) + 220deg)) rotateZ(-1deg);
+  }
+  78% {
+    transform: translate3d(0, -5px, 3px) rotateX(calc(var(--rx) + 520deg)) rotateY(calc(var(--ry) + 290deg)) rotateZ(0deg);
+  }
+  100% {
+    transform: translate3d(0, 0, 0) rotateX(calc(var(--rx) + 720deg)) rotateY(calc(var(--ry) + 360deg)) rotateZ(0deg);
+  }
+}
+
+@keyframes mnp-throw-b {
+  0% {
+    transform: translate3d(10px, 5px, 0) rotateX(var(--rx)) rotateY(var(--ry)) rotateZ(5deg);
+  }
+  14% {
+    transform: translate3d(20px, -38px, 18px) rotateX(calc(var(--rx) - 80deg)) rotateY(calc(var(--ry) + 55deg)) rotateZ(-3deg);
+  }
+  30% {
+    transform: translate3d(9px, 0, 0) rotateX(calc(var(--rx) - 175deg)) rotateY(calc(var(--ry) + 115deg)) rotateZ(2deg);
+  }
+  46% {
+    transform: translate3d(-2px, -16px, 10px) rotateX(calc(var(--rx) - 255deg)) rotateY(calc(var(--ry) + 175deg)) rotateZ(-2deg);
+  }
+  62% {
+    transform: translate3d(-1px, 0, 0) rotateX(calc(var(--rx) - 350deg)) rotateY(calc(var(--ry) + 240deg)) rotateZ(1deg);
+  }
+  78% {
+    transform: translate3d(0, -5px, 3px) rotateX(calc(var(--rx) - 490deg)) rotateY(calc(var(--ry) + 300deg)) rotateZ(0deg);
+  }
+  100% {
+    transform: translate3d(0, 0, 0) rotateX(calc(var(--rx) - 720deg)) rotateY(calc(var(--ry) + 360deg)) rotateZ(0deg);
+  }
+}
+
+@keyframes mnp-throw-shadow {
+  0%, 100% { transform: scale(0.94); opacity: 0.58; }
+  14% { transform: scale(0.72); opacity: 0.24; }
+  30% { transform: scale(1); opacity: 0.6; }
+  46% { transform: scale(0.82); opacity: 0.36; }
+  62% { transform: scale(0.98); opacity: 0.58; }
+  78% { transform: scale(0.9); opacity: 0.46; }
+}
+
+/* 翻滚已经停在最终点数面；落停只做轻微接触，不再次改变朝向。 */
+.mnp-dice-stage.landed .mnp-die3d-wrap {
+  animation: mnp-contact 160ms ease-out both;
+  will-change: auto;
+}
+
+.mnp-dice-stage.landed .mnp-die3d-wrap.die-b { animation-delay: 35ms; }
+
+@keyframes mnp-contact {
+  0% { transform: translateY(-2px) rotateX(var(--rx)) rotateY(var(--ry)); }
+  55% { transform: translateY(1px) rotateX(var(--rx)) rotateY(var(--ry)); }
+  100% { transform: translateY(0) rotateX(var(--rx)) rotateY(var(--ry)); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mnp-dice-stage.rolling .mnp-die3d-wrap,
+  .mnp-dice-stage.rolling .mnp-die-shadow,
+  .mnp-dice-stage.landed .mnp-die3d-wrap {
+    animation: none !important;
+  }
+
+  .mnp-dice-stage.rolling .mnp-die3d-wrap {
+    transform: rotateX(var(--rx)) rotateY(var(--ry));
+  }
+}

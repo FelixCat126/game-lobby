@@ -20,8 +20,8 @@ import {
   takeLoan,
   unmortgageProperty,
   useItem
-} from './engine.js?v=20261021-bigmap7';
-import { GROUPS, STOCKS } from './data.js?v=20261021-bigmap7';
+} from './engine.js?v=f10fbc8cd39d';
+import { GROUPS, STOCKS } from './data.js?v=587fe2107c58';
 
 export const JAIL_CARD_VALUE = 50;
 
@@ -52,7 +52,7 @@ export function propertyValue(state, playerId, tileIndex) {
   const enemyMax = Math.max(0, ...opponents.map((player) => {
     return getGroupProperties(state, tile.group).filter((item) => item.owner === player.id).length;
   }));
-  const groupSize = GROUPS[tile.group]?.size ?? 1;
+  const groupSize = getGroupProperties(state, tile.group).length;
   let value = tile.price;
 
   if (tile.type === 'station') return 130 + own * 65 + (enemyMax >= 2 ? 25 : 0);
@@ -117,6 +117,15 @@ export function aiChooseCardOption(state, playerId) {
     if (option.effect === 'money') score = option.amount;
     else if (option.effect === 'venture') score = -option.cost + option.win * 0.5 - (player.cash - option.cost < reserveFor(state, playerId) ? 90 : 0);
     else if (option.effect === 'buyJailCard') score = JAIL_CARD_VALUE + 35 - option.cost + (player.cash > 600 ? 40 : 0);
+    else if (option.effect === 'institutionLoan') score = player.cash < 650 ? 190 : 35;
+    else if (option.effect === 'institutionRepay') score = 80 - option.cost;
+    else if (option.effect === 'institutionStockBuy') score = 125 - option.cost * 0.35;
+    else if (option.effect === 'institutionStockSell') score = 95;
+    else if (option.effect === 'institutionCourse') score = 125 - option.cost;
+    else if (option.effect === 'institutionItem') score = 135 - option.cost;
+    else if (option.effect === 'institutionBuild') score = 230 - option.cost * 0.5;
+    else if (option.effect === 'advanceNearest') score = 48;
+    else if (option.effect === 'drawCommunity') score = 45;
     else if (option.effect === 'move') score = option.steps > 0 ? 30 : 10;
     else if (option.effect === 'moveMoney') score = option.amount + (player.cash < 180 ? 60 : 0);
     if (score > bestScore) {
@@ -348,9 +357,9 @@ function strongestOpponent(state, playerId) {
 
 function trapTileAhead(state, fromPosition, distance) {
   for (let step = distance; step <= distance + 6; step += 1) {
-    const index = (fromPosition + step) % 40;
+    const index = (fromPosition + step) % state.board.length;
     const tile = state.board[index];
-    if ([0, 10, 20, 30].includes(index)) continue;
+    if (['go', 'jail', 'parking', 'go-jail'].includes(tile.type)) continue;
     if (tile.roadblock || tile.mine !== undefined) continue;
     return index;
   }
@@ -362,10 +371,10 @@ export function chooseRemoteSteps(state, playerId) {
   let best = null;
   let bestScore = -Infinity;
   for (let steps = 1; steps <= 6; steps += 1) {
-    const index = (player.position + steps) % 40;
+    const index = (player.position + steps) % state.board.length;
     const tile = state.board[index];
     let score = 5;
-    if (index === 30) score = -10000;
+    if (tile.type === 'go-jail') score = -10000;
     else if (tile.mine !== undefined && tile.mine !== playerId) score -= 400;
     else if (tile.type === 'tax') score -= tile.amount;
     else if (['street', 'station', 'utility'].includes(tile.type)) {
@@ -373,15 +382,15 @@ export function chooseRemoteSteps(state, playerId) {
       else if (tile.owner === playerId) score += 25;
       else if (!tile.mortgaged) score -= getRent(state, index, 7);
     }
-    if (player.position + steps >= 40) score += 120;
+    if (player.position + steps >= state.board.length) score += 120;
     if (score > bestScore) {
       bestScore = score;
       best = steps;
     }
   }
   const dangerAhead = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].some((steps) => {
-    const tile = state.board[(player.position + steps) % 40];
-    return tile && tile.owner !== null && tile.owner !== undefined && tile.owner !== playerId && !tile.mortgaged && getRent(state, (player.position + steps) % 40, 7) >= 260;
+    const tile = state.board[(player.position + steps) % state.board.length];
+    return tile && tile.owner !== null && tile.owner !== undefined && tile.owner !== playerId && !tile.mortgaged && getRent(state, (player.position + steps) % state.board.length, 7) >= 260;
   });
   if (bestScore >= 60 || dangerAhead) return best;
   return null;

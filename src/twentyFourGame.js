@@ -151,6 +151,7 @@ export function createTwentyFourGame(root) {
   let solved = 0;
   let tries = 0;
   let startTime = 0;
+  let lastSolveMs = 0;
   let timerId = 0;
 
   function formatTime(ms) {
@@ -217,6 +218,7 @@ export function createTwentyFourGame(root) {
       const result = Function(`"use strict"; return (${expression});`)();
       if (Math.abs(result - 24) < 1e-6) {
         solved += 1;
+        lastSolveMs = performance.now() - startTime;
         statusEl.textContent = '已解';
         document.body.dataset.status = 'gameover';
         messageEl.textContent = `🎉 正确！${expression} = 24`;
@@ -299,6 +301,9 @@ export function createTwentyFourGame(root) {
       root.querySelector('[data-action="submit"]')?.removeEventListener('click', onSubmit);
       root.innerHTML = '';
     },
-    resize() {}
+    resize() {},
+    getResultStats() {
+      return { won: solved > 0, timeMs: lastSolveMs || undefined };
+    }
   };
 }

@@ -306,6 +306,9 @@ export function createYahtzeeGame(root) {
       root.querySelector('[data-action="overlay-reset"]')?.removeEventListener('click', resetGame);
       root.innerHTML = '';
     },
-    resize() {}
+    resize() {},
+    getResultStats() {
+      return { perfect: scores.yahtzee === 50 };
+    }
   };
 }

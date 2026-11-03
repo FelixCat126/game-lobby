@@ -2,78 +2,17 @@
 // 每张地图提供自己的地名、坐标布局、大陆轮廓、主题色与区域名。
 // 大陆轮廓与城市坐标来自 Natural Earth 公共领域数据（见 maps-geo.js，由 scripts/build-monopoly-maps.mjs 生成）。
 
-import { MAP_GEO } from './maps-geo.js?v=20261021-bigmap7';
+import { ASSET_HASHES } from '../manifest.js';
+import { MAP_STATIC } from './maps-static.js';
 
+const mapGeoPromises = new Map();
 
-// ---- 坐标装配：城市按真实经纬度落位；机会/社区/税/角落格自动落在航线中点 ----
-const SPECIAL_OFFSETS = { 0: [0, 0], 10: [0, 0], 20: [0, 0], 30: [0, 0] };
-function assembleCoords(pack) {
-  const geo = MAP_GEO[pack.id];
-  const coords = new Array(40);
-  for (let i = 0; i < 40; i += 1) {
-    const name = pack.tiles[TILE_IDS[i]];
-    if (name && geo.cities[name]) {
-      const [cx, cy] = geo.cities[name];
-      // 边界钳制：边缘城市留出标签空间
-      coords[i] = [Math.min(96.5, Math.max(3.5, cx)), Math.min(92, Math.max(4, cy))];
-    }
+function loadMapGeo(id) {
+  if (!mapGeoPromises.has(id)) {
+    const hash = ASSET_HASHES['monopoly/maps-geo.js'] || 'geo';
+    mapGeoPromises.set(id, import(`./maps-geo.js?v=29a557f60f14`).then((module) => module.MAP_GEO[id]));
   }
-  for (let i = 0; i < 40; i += 1) {
-    if (coords[i]) continue;
-    const prev = coords[(i + 39) % 40];
-    const next = coords[(i + 1) % 40];
-    const [px, py] = prev ?? [50, 50];
-    const [nx, ny] = next ?? [50, 50];
-    // 中点 + 垂直微偏移，避免压线
-    const mx = (px + nx) / 2;
-    const my = (py + ny) / 2;
-    const dx = nx - px;
-    const dy = ny - py;
-    const len = Math.hypot(dx, dy) || 1;
-    const side = i % 2 === 0 ? 1 : -1;
-    coords[i] = [
-      Math.round((mx + (-dy / len) * 2.6 * side) * 10) / 10,
-      Math.round((my + (dx / len) * 2.6 * side) * 10) / 10
-    ];
-  }
-  // 最小间距分离：过近的标记沿二者连线推开（真实城市里巴黎/罗马/东京圈会挤）
-  for (let pass = 0; pass < 6; pass += 1) {
-    for (let i = 0; i < 40; i += 1) {
-      for (let j = i + 1; j < 40; j += 1) {
-        const [x1, y1] = coords[i];
-        const [x2, y2] = coords[j];
-        const dx = x2 - x1;
-        const dy = y2 - y1;
-        const dist = Math.hypot(dx, dy);
-        const minDist = 4.4;
-        if (dist < minDist && dist > 0.01) {
-          const push = (minDist - dist) / 2;
-          const ux = dx / dist;
-          const uy = dy / dist;
-          coords[i] = [x1 - ux * push, y1 - uy * push];
-          coords[j] = [x2 + ux * push, y2 + uy * push];
-        }
-      }
-    }
-  }
-  // 推开后重新钳制
-  for (let i = 0; i < 40; i += 1) {
-    coords[i] = [Math.min(96.5, Math.max(3.5, coords[i][0])), Math.min(93, Math.max(4, coords[i][1]))];
-  }
-  // 标签朝向：邻居在正下方近处时才上翻
-  const labelAbove = new Array(40).fill(false);
-  for (let i = 0; i < 40; i += 1) {
-    const [x, y] = coords[i];
-    for (let j = 0; j < 40; j += 1) {
-      if (i === j) continue;
-      const [ox, oy] = coords[j];
-      if (Math.abs(ox - x) < 4.5 && oy - y > 0.8 && oy - y < 3.4) {
-        labelAbove[i] = true;
-        break;
-      }
-    }
-  }
-  return { coords, labelAbove };
+  return mapGeoPromises.get(id);
 }
 
 const TILE_IDS = [
@@ -170,7 +109,7 @@ export const MAPS = [
     id: 'world',
     name: '世界巡回',
     icon: '🌏',
-    desc: '五大洲 40 城环球航线',
+    desc: '五大洲 100 地点环球都会',
     groups: {
       brown: '东南亚', lightblue: '中东', pink: '欧洲', orange: '非洲',
       red: '北美', yellow: '南美', green: '大洋洲', blue: '东亚',
@@ -193,14 +132,14 @@ export const MAPS = [
       paperA: '#eadcbd', paperB: '#d3c096',
       landA: '#d9c49a', landB: '#b39a68', rim: 'rgba(59, 47, 35, 0.85)',
       cartouche: [3, 88], compass: [91, 4],
-      subtitle: '五大洲四十城 · 环球航线图'
+      subtitle: '五大洲六十地点 · 环球都会图'
     }
   },
   {
     id: 'china',
     name: '神州大地',
     icon: '🇨🇳',
-    desc: '高铁串联 40 座中国城市',
+    desc: '百点城市与机构组成神州都会网',
     groups: {
       brown: '成渝', lightblue: '江南', pink: '中原', orange: '湖广',
       red: '岭南', yellow: '西南', green: '东北', blue: '京沪',
@@ -223,7 +162,7 @@ export const MAPS = [
       paperA: '#eedab6', paperB: '#d7ba8b',
       landA: '#d4a378', landB: '#a97a52', rim: 'rgba(59, 47, 35, 0.85)',
       cartouche: [3, 4], compass: [91, 88],
-      subtitle: '高铁纵横 · 神州四十城'
+      subtitle: '高铁纵横 · 神州六十地点'
     }
   },
   {
@@ -349,16 +288,134 @@ export const MAPS = [
   }
 ];
 
+const EXPANSION_NAMES = {
+  world: {
+    'exp-brown': '雅加达', 'exp-lightblue': '伊斯坦布尔', 'exp-pink': '柏林', 'exp-orange': '约翰内斯堡',
+    'exp-red': '多伦多', 'exp-yellow': '布宜诺斯艾利斯', 'exp-green': '墨尔本', 'exp-blue': '首尔',
+    'exp-airport': '国际机场', 'exp-bank': '世界银行', 'exp-station': '环球北站', 'exp-stock': '环球证交所',
+    'exp-university': '国立大学', 'exp-cityhall': '市政厅', 'exp-construction': '建设局', 'exp-clinic': '区域医院',
+    'exp-court': '高等法院', 'exp-park': '中央公园'
+  },
+  china: {
+    'exp-brown': '绵阳', 'exp-lightblue': '合肥', 'exp-pink': '太原', 'exp-orange': '桂林',
+    'exp-red': '福州', 'exp-yellow': '大理', 'exp-green': '大连', 'exp-blue': '天津',
+    'exp-airport': '国际空港', 'exp-bank': '国家开发银行', 'exp-station': '国家中央站', 'exp-stock': '神州证交所',
+    'exp-university': '京华大学', 'exp-cityhall': '市政务中心', 'exp-construction': '住建大厦', 'exp-clinic': '区域医疗中心',
+    'exp-court': '仲裁法院', 'exp-park': '中央公园'
+  },
+  usa: {
+    'exp-brown': '圣安东尼奥', 'exp-lightblue': '坦帕', 'exp-pink': '明尼阿波利斯', 'exp-orange': '堪萨斯城',
+    'exp-red': '波特兰', 'exp-yellow': '巴尔的摩', 'exp-green': '圣地亚哥', 'exp-blue': '奥斯汀',
+    'exp-airport': '国际机场', 'exp-bank': '联邦银行', 'exp-station': '联合总站', 'exp-stock': '证券交易所',
+    'exp-university': '国立大学', 'exp-cityhall': '市政厅', 'exp-construction': '建设局', 'exp-clinic': '区域医院',
+    'exp-court': '高等法院', 'exp-park': '中央公园'
+  },
+  japan: {
+    'exp-brown': '长崎', 'exp-lightblue': '高松', 'exp-pink': '奈良', 'exp-orange': '岐阜',
+    'exp-red': '宇都宫', 'exp-yellow': '秋田', 'exp-green': '带广', 'exp-blue': '川崎',
+    'exp-airport': '国际空港', 'exp-bank': '中央银行', 'exp-station': '新宿站', 'exp-stock': '东京证交所',
+    'exp-university': '国立大学', 'exp-cityhall': '都厅', 'exp-construction': '建设局', 'exp-clinic': '区域医院',
+    'exp-court': '高等法院', 'exp-park': '中央公园'
+  },
+  india: {
+    'exp-brown': '哥印拜陀', 'exp-lightblue': '苏拉特', 'exp-pink': '坎普尔', 'exp-orange': '阿拉哈巴德',
+    'exp-red': '兰契', 'exp-yellow': '奥兰加巴德', 'exp-green': '科泽科德', 'exp-blue': '新孟买',
+    'exp-airport': '国际机场', 'exp-bank': '国家银行', 'exp-station': '国家中央站', 'exp-stock': '证券交易所',
+    'exp-university': '国立大学', 'exp-cityhall': '市政厅', 'exp-construction': '建设局', 'exp-clinic': '区域医院',
+    'exp-court': '高等法院', 'exp-park': '中央公园'
+  },
+  europe: {
+    'exp-brown': '克拉科夫', 'exp-lightblue': '塞维利亚', 'exp-pink': '佛罗伦萨', 'exp-orange': '萨尔茨堡',
+    'exp-red': '里昂', 'exp-yellow': '赫尔辛基', 'exp-green': '马耳他', 'exp-blue': '日内瓦',
+    'exp-airport': '欧洲航空港', 'exp-bank': '欧洲银行', 'exp-station': '欧洲中央站', 'exp-stock': '欧洲证交所',
+    'exp-university': '国立大学', 'exp-cityhall': '市政厅', 'exp-construction': '建设局', 'exp-clinic': '区域医院',
+    'exp-court': '高等法院', 'exp-park': '中央公园'
+  }
+};
+
+const METROPOLIS_GROUPS = {
+  world: { teal: '亚太新港', violet: '欧洲文艺', coral: '美洲都市', lime: '生态花园', steel: '科创走廊', gold: '金融高地' },
+  china: { teal: '湾区联动', violet: '江南文脉', coral: '中部商务', lime: '生态休闲', steel: '科创走廊', gold: '金融高地' },
+  usa: { teal: '太平洋门户', violet: '历史名城', coral: '阳光商务', lime: '生态休闲', steel: '科创走廊', gold: '金融高地' },
+  japan: { teal: '离岛港湾', violet: '历史町并', coral: '工业都市', lime: '自然度假', steel: '科创走廊', gold: '金融商圈' },
+  india: { teal: '海岸门户', violet: '文化古城', coral: '工业都会', lime: '山城生态', steel: '科创走廊', gold: '金融高地' },
+  europe: { teal: '北海港口', violet: '文艺古城', coral: '工业都会', lime: '山湖生态', steel: '科创走廊', gold: '金融高地' }
+};
+
+const METROPOLIS_NAMES = {
+  world: {
+    'mega-teal-1': '香港', 'mega-teal-2': '釜山', 'mega-teal-3': '大阪', 'mega-teal-4': '新加坡',
+    'mega-violet-1': '维也纳', 'mega-violet-2': '布拉格', 'mega-violet-3': '佛罗伦萨', 'mega-violet-4': '阿姆斯特丹',
+    'mega-coral-1': '旧金山', 'mega-coral-2': '波士顿', 'mega-coral-3': '休斯顿', 'mega-coral-4': '墨西哥城',
+    'mega-lime-1': '惠灵顿', 'mega-lime-2': '珀斯', 'mega-lime-3': '布里斯班', 'mega-lime-4': '阿德莱德',
+    'mega-steel-1': '西雅图', 'mega-steel-2': '奥斯汀', 'mega-steel-3': '班加罗尔', 'mega-steel-4': '深圳',
+    'mega-gold-1': '伦敦', 'mega-gold-2': '苏黎世', 'mega-gold-3': '法兰克福', 'mega-gold-4': '卢森堡'
+  },
+  china: {
+    'mega-teal-1': '香港', 'mega-teal-2': '珠海', 'mega-teal-3': '澳门', 'mega-teal-4': '泉州',
+    'mega-violet-1': '扬州', 'mega-violet-2': '绍兴', 'mega-violet-3': '景德镇', 'mega-violet-4': '曲阜',
+    'mega-coral-1': '芜湖', 'mega-coral-2': '徐州', 'mega-coral-3': '襄阳', 'mega-coral-4': '宜昌',
+    'mega-lime-1': '丽江', 'mega-lime-2': '张家界', 'mega-lime-3': '九寨沟', 'mega-lime-4': '黄山',
+    'mega-steel-1': '东莞', 'mega-steel-2': '佛山', 'mega-steel-3': '无锡', 'mega-steel-4': '中山',
+    'mega-gold-1': '济南', 'mega-gold-2': '青岛', 'mega-gold-3': '宁波', 'mega-gold-4': '温州'
+  },
+  usa: {
+    'mega-teal-1': '安克雷奇', 'mega-teal-2': '圣何塞', 'mega-teal-3': '长滩', 'mega-teal-4': '奥克兰（美国）',
+    'mega-violet-1': '纳什维尔', 'mega-violet-2': '孟菲斯', 'mega-violet-3': '查尔斯顿', 'mega-violet-4': '圣菲',
+    'mega-coral-1': '夏洛特', 'mega-coral-2': '杰克逊维尔', 'mega-coral-3': '里士满', 'mega-coral-4': '罗利',
+    'mega-lime-1': '博尔德', 'mega-lime-2': '太浩湖', 'mega-lime-3': '阿什维尔', 'mega-lime-4': '博伊西',
+    'mega-steel-1': '普莱诺', 'mega-steel-2': '尔湾', 'mega-steel-3': '雷德蒙德', 'mega-steel-4': '安娜堡',
+    'mega-gold-1': '克利夫兰', 'mega-gold-2': '匹兹堡', 'mega-gold-3': '辛辛那提', 'mega-gold-4': '密尔沃基'
+  },
+  japan: {
+    'mega-teal-1': '那霸', 'mega-teal-2': '石垣', 'mega-teal-3': '宫古', 'mega-teal-4': '小仓',
+    'mega-violet-1': '镰仓', 'mega-violet-2': '高山', 'mega-violet-3': '日光', 'mega-violet-4': '仓敷',
+    'mega-coral-1': '滨松', 'mega-coral-2': '冈崎', 'mega-coral-3': '丰田', 'mega-coral-4': '姬路',
+    'mega-lime-1': '轻井泽', 'mega-lime-2': '箱根', 'mega-lime-3': '白川乡', 'mega-lime-4': '屋久岛',
+    'mega-steel-1': '筑波', 'mega-steel-2': '刈谷', 'mega-steel-3': '北九州', 'mega-steel-4': '藤泽',
+    'mega-gold-1': '丸之内', 'mega-gold-2': '梅田', 'mega-gold-3': '荣', 'mega-gold-4': '天神'
+  },
+  india: {
+    'mega-teal-1': '维沙卡帕特南', 'mega-teal-2': '布莱尔港', 'mega-teal-3': '芒格洛尔', 'mega-teal-4': '本地治里',
+    'mega-violet-1': '乌代布尔', 'mega-violet-2': '焦特布尔', 'mega-violet-3': '迈索尔', 'mega-violet-4': '克久拉霍',
+    'mega-coral-1': '艾哈迈达巴德', 'mega-coral-2': '卢迪亚纳', 'mega-coral-3': '贾姆谢德布尔', 'mega-coral-4': '博帕尔',
+    'mega-lime-1': '西姆拉', 'mega-lime-2': '大吉岭', 'mega-lime-3': '乌提', 'mega-lime-4': '斯利那加',
+    'mega-steel-1': '诺伊达', 'mega-steel-2': '古尔冈', 'mega-steel-3': '莫哈利', 'mega-steel-4': '皮拉尼',
+    'mega-gold-1': '巴罗达', 'mega-gold-2': '赖布尔', 'mega-gold-3': '瓜廖尔', 'mega-gold-4': '贾巴尔普尔'
+  },
+  europe: {
+    'mega-teal-1': '鹿特丹', 'mega-teal-2': '安特卫普', 'mega-teal-3': '格但斯克', 'mega-teal-4': '哥德堡',
+    'mega-violet-1': '布鲁日', 'mega-violet-2': '维罗纳', 'mega-violet-3': '托莱多', 'mega-violet-4': '锡耶纳',
+    'mega-coral-1': '汉堡', 'mega-coral-2': '杜塞尔多夫', 'mega-coral-3': '斯图加特', 'mega-coral-4': '马赛',
+    'mega-lime-1': '因斯布鲁克', 'mega-lime-2': '卢塞恩', 'mega-lime-3': '卑尔根', 'mega-lime-4': '湖区',
+    'mega-steel-1': '埃因霍温', 'mega-steel-2': '剑桥', 'mega-steel-3': '图卢兹', 'mega-steel-4': '格勒诺布尔',
+    'mega-gold-1': '摩纳哥', 'mega-gold-2': '列支敦士登', 'mega-gold-3': '安道尔', 'mega-gold-4': '圣马力诺'
+  }
+};
+
+for (const pack of MAPS) {
+  Object.assign(pack.groups, METROPOLIS_GROUPS[pack.id]);
+  Object.assign(pack.tiles, EXPANSION_NAMES[pack.id], METROPOLIS_NAMES[pack.id]);
+}
+
 export function getMap(id) {
   const pack = MAPS.find((map) => map.id === id) ?? MAPS[0];
   if (!pack.coords) {
-    const assembled = assembleCoords(pack);
-    pack.coords = assembled.coords;
-    pack.labelAbove = assembled.labelAbove;
-    pack.land = MAP_GEO[pack.id].land;
-    pack.context = MAP_GEO[pack.id].context;
+    const staticMap = MAP_STATIC[pack.id] ?? MAP_STATIC.world;
+    pack.coords = staticMap.coords;
+    pack.labelAbove = staticMap.labelAbove;
   }
   return pack;
+}
+
+export function hydrateMap(id) {
+  const pack = getMap(id);
+  if (pack.land && pack.context) return Promise.resolve(pack);
+  return loadMapGeo(pack.id).then((geo) => {
+    pack.land = geo.land;
+    pack.context = geo.context;
+    return pack;
+  });
 }
 
 export function tileIds() {

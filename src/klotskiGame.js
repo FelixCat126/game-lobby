@@ -117,6 +117,7 @@ export function createKlotskiGame(root) {
 
   let pieces = [];
   let moves = 0;
+  let startedAt = performance.now();
   let selectedId = null;
   let undoStack = [];
   let solved = false;
@@ -138,6 +139,7 @@ export function createKlotskiGame(root) {
   function resetGame() {
     pieces = clonePieces(START_PIECES);
     moves = 0;
+    startedAt = performance.now();
     selectedId = null;
     undoStack = [];
     solved = false;
@@ -158,6 +160,12 @@ export function createKlotskiGame(root) {
   }
 
   function undo() {
+    if (solved) {
+      solved = false;
+      overlayEl.classList.add('hidden');
+      statusEl.textContent = '进行中';
+      document.body.dataset.status = 'running';
+    }
     const snapshot = undoStack.pop();
     if (!snapshot) {
       return;
@@ -395,6 +403,9 @@ export function createKlotskiGame(root) {
       overlayResetButton?.removeEventListener('click', resetGame);
       root.innerHTML = '';
     },
-    resize() {}
+    resize() {},
+    getResultStats() {
+      return { won: solved, timeMs: solved ? performance.now() - startedAt : 0 };
+    }
   };
 }

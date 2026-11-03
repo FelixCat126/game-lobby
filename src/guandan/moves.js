@@ -33,6 +33,12 @@ function* enumerateGroups(cards, wilds, levelRank) {
     yield [card];
   }
 
+  // 天王炸：四王（两小两大）
+  const jokers = cards.filter((card) => isJoker(card));
+  if (jokers.length === 4) {
+    yield jokers;
+  }
+
   // 对子 / 三张 / 炸弹：枚举自然牌取 0..size 张 + 万能补齐的所有 deficit
   for (const [rank, group] of groups) {
     for (const size of [2, 3, 4, 5, 6, 7, 8]) {

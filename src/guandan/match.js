@@ -15,15 +15,19 @@ export const LEVEL_SEQUENCE = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]; // 2
 
 export function createMatch(options = {}) {
   const startLevel = options.startLevel ?? 2;
-  return {
-    levelRank: startLevel,
-    levels: [startLevel, startLevel], // 两队当前级数（实际全场共用一级，这里记录便于打 A 规则）
+  const match = {
+    levels: [startLevel, startLevel], // 两队各自级数（独立推进）
+    dealerTeam: 0, // 本局按该队的级数打（上局胜方）
     round: 0,
     table: null,
-    tribute: null, // { from, to, card, needReturn }
+    tribute: null, // { from, to, needReturn }
     history: [],
     champion: null, // 通关队
+    get levelRank() {
+      return this.levels[this.dealerTeam];
+    },
   };
+  return match;
 }
 
 export function deal(match, seed) {
@@ -43,33 +47,25 @@ export function settleRound(match, result) {
   const first = places[0];
   const last = places[3];
   const doubleDown = teamOf(places[2]) === teamOf(last) && teamOf(places[3]) === teamOf(last);
+  const playedLevel = match.levelRank;
 
-  // 级数推进
-  const nextLevel = advanceLevel(match.levelRank, levelUp, match.levelRank === 14 && winnerTeam !== null);
-  match.levels[winnerTeam] = nextLevel;
-
-  // 打 A 规则：胜方到 A 后若未能头游则退 A
-  if (match.levelRank === 14 && winnerTeam !== null) {
-    // 头游即通关
+  // 打 A 规则：只有打 A 的一队（级数为 14 的队）自己头游才通关
+  if (playedLevel === 14 && match.levels[winnerTeam] === 14 && teamOf(first) === winnerTeam) {
     match.champion = winnerTeam;
+    match.tribute = null;
+    match.history.push({ places, winnerTeam, levelUp, nextLevel: null, doubleDown, champion: winnerTeam });
     return { levelUp, nextLevel: null, champion: winnerTeam, tribute: null, doubleDown };
   }
 
-  match.levelRank = nextLevel;
+  // 胜方按自身级数推进；败方级数不动（打 A 失败留在 A）
+  const nextLevel = advanceLevel(match.levels[winnerTeam], levelUp);
+  match.levels[winnerTeam] = nextLevel;
+  match.dealerTeam = winnerTeam; // 下一局按胜方级数打
 
-  // 进贡
+  // 进贡：只记录方向，牌在下一局发牌后从新手牌里取（G2）
   let tribute = null;
   if (!doubleDown && winnerTeam !== null) {
-    const loserHand = match.table.hands[last];
-    const biggest = biggestSingle(loserHand, match.levelRank);
-    if (biggest) {
-      tribute = {
-        from: last,
-        to: first,
-        card: biggest,
-        needReturn: true,
-      };
-    }
+    tribute = { from: last, to: first, needReturn: true };
   }
 
   match.tribute = tribute;
@@ -97,11 +93,13 @@ function biggestSingle(hand, levelRank) {
   return best;
 }
 
-/** 执行进贡（从 from 手牌移除 card，交给 to） */
+/** 执行进贡：发牌后从进贡方新手牌里取最大单牌（除逢人配）交给对方 */
 export function applyTribute(match) {
   const tribute = match.tribute;
   if (!tribute) return null;
-  const { from, to, card } = tribute;
+  const { from, to } = tribute;
+  const card = biggestSingle(match.table.hands[from], match.levelRank);
+  if (!card) return null;
   const fromHand = match.table.hands[from];
   const index = fromHand.findIndex((c) => c.id === card.id);
   if (index >= 0) {

@@ -1,0 +1,109 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
+import { dirname, join, normalize, relative } from 'node:path';
+
+const main = readFileSync('src/main.js', 'utf8');
+const manifest = readFileSync('src/manifest.js', 'utf8');
+const index = readFileSync('index.html', 'utf8');
+const globalCss = readFileSync('src/style.css', 'utf8');
+
+const moduleEntries = [...main.matchAll(/^  '([^']+)': \['([^']+\.js)', '(\w+)'\],$/gm)]
+  .map((match) => ({ id: match[1], file: match[2], exportName: match[3] }));
+const styleEntries = [...main.matchAll(/^  '?([\w-]+)'?: \[([^\]]+)\]/gm)]
+  .map((match) => ({
+    id: match[1],
+    files: [...match[2].matchAll(/'([^']+\.css)'/g)].map((file) => file[1])
+  }));
+const stylePaths = styleEntries.flatMap((entry) => entry.files);
+const manifestVersion = manifest.match(/ASSET_VERSION = '([^']+)'/)[1];
+const assetHashes = JSON.parse(manifest.match(/export const ASSET_HASHES = (\{[\s\S]*?\});\n/)[1]);
+
+test('all lazy game modules exist and export their mount factory', () => {
+  assert.equal(moduleEntries.length, 44);
+  for (const { id, file, exportName } of moduleEntries) {
+    const path = `src/${file}`;
+    assert.ok(existsSync(path), `${id}: ${file} 不存在`);
+    const code = readFileSync(path, 'utf8');
+    assert.ok(
+      code.includes(`export function ${exportName}`) || code.includes(`export const ${exportName}`),
+      `${id}: ${file} 未导出 ${exportName}`
+    );
+    assert.ok(manifest.includes(`"${file}"`), `${id}: ${file} 未进入 manifest`);
+  }
+});
+
+test('all lazy styles exist, are manifest-hashed, and keep shared responsive last', () => {
+  assert.ok(stylePaths.length >= 40, '应至少覆盖 40 个有独立/分组样式的游戏');
+  for (const path of stylePaths) {
+    assert.ok(existsSync(`src/${path}`), `${path} 不存在`);
+    assert.ok(manifest.includes(`"${path}"`), `${path} 未进入 manifest`);
+  }
+  for (const { id, files } of styleEntries) {
+    if (files.includes('shared/game-responsive.css')) {
+      assert.equal(files.at(-1), 'shared/game-responsive.css', `${id}: 共享响应式必须放在游戏样式之后`);
+    }
+  }
+});
+
+test('global stylesheet no longer owns game-specific selectors', () => {
+  const forbidden = [
+    '.mnp-header', '.sg-wrap', '.gd-table', '.blackjack-table',
+    '.sudoku-board', '.minesweeper-board', '.reversi-board', '.maze-board', '.cell.snake'
+  ];
+  for (const selector of forbidden) {
+    assert.equal(globalCss.includes(selector), false, `全局 CSS 不应包含 ${selector}`);
+  }
+});
+
+test('index entry versions follow the generated content manifest', () => {
+  assert.ok(index.includes(`src/style.css?v=${manifestVersion}`), 'CSS 入口未使用 manifest 版本');
+  assert.ok(index.includes(`src/main.js?v=${manifestVersion}`), 'JS 入口未使用 manifest 版本');
+  assert.equal(/GAME_MODULE_VERSION\s*=\s*'2026/.test(main), false, 'main.js 不应再维护手工日期版本');
+});
+
+test('nested versioned imports use the content hash of their actual target', () => {
+  function walk(dir) {
+    return readdirSync(dir).flatMap((name) => {
+      if (name.startsWith('.') || name === 'manifest.js') return [];
+      const path = join(dir, name);
+      return statSync(path).isDirectory() ? walk(path) : path.endsWith('.js') ? [path] : [];
+    });
+  }
+  for (const file of walk('src')) {
+    const code = readFileSync(file, 'utf8');
+    for (const match of code.matchAll(/(\.{1,2}\/[^'"`]+?\.js)\?v=([^'"`\s)]+)/g)) {
+      const target = normalize(relative('src', join(dirname(file), match[1]))).replaceAll('\\', '/');
+      assert.equal(match[2], assetHashes[target], `${file}: ${match[1]} 的 query 不是目标内容哈希`);
+    }
+  }
+});
+
+test('idle prefetch never pulls heavyweight games before explicit intent', () => {
+  assert.ok(main.includes("const HEAVY_GAMES = new Set(['sanguosha', 'monopoly', 'guandan'])"), '缺少重型游戏名单');
+  assert.ok(main.includes('!HEAVY_GAMES.has(id)'), '闲时预取必须排除重型游戏');
+});
+
+test('lobby restores the active game from the URL hash after reload', () => {
+  assert.ok(main.includes('function initialGameId()'), '缺少 hash 初始游戏解析');
+  assert.ok(main.includes("localStorage.getItem('lobby:lastGame')"), 'hash 缺失时应回退最后玩过的游戏');
+  assert.ok(main.includes("localStorage.setItem('lobby:lastGame', gameId)"), 'mountGame 必须持久化最后游戏');
+  assert.ok(main.includes("history.replaceState(null, '', `#${gameId}`)"), 'mountGame 必须同步 URL hash');
+});
+
+test('every game with achievement hooks reports getResultStats', () => {
+  const hooksCode = readFileSync('src/achievements.js', 'utf8');
+  const hookBlock = hooksCode.split('GAME_ACHIEVEMENT_HOOKS = {')[1].split('};')[0];
+  const hookGames = [...hookBlock.matchAll(/^\s*'?([\w-]+)'?:/gm)].map((match) => match[1]);
+  const fileFor = (id) => {
+    const entry = moduleEntries.find((item) => item.id === id);
+    if (entry) return entry.file;
+    return { '2048': 'game2048.js' }[id] ?? null;
+  };
+  for (const id of hookGames) {
+    const file = fileFor(id);
+    assert.ok(file, `成就钩子引用了未知游戏 ${id}`);
+    const code = readFileSync(`src/${file}`, 'utf8');
+    assert.ok(code.includes('getResultStats'), `${id}（${file}）缺 getResultStats，成就将永远无法解锁`);
+  }
+});

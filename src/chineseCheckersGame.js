@@ -1,148 +1,175 @@
 /**
- * 中国跳棋进阶版（6 人飞行跳棋）
- * - 6 角星形棋盘，跨 6 行；每方 10 颗棋子。
- * - 普通走：相邻 1 格；跳走：跳过 1 颗己方或对方棋子落到空位（可连跳）。
- * - 全部 10 颗入到对角终点区即胜。
+ * 中国跳棋（6 角星·六边形晶格重写版）
+ * - 标准 121 格六角星：中央六边形 61 格 + 6 个 10 格角营。
+ * - 轴向坐标 (q, r)；移动为 6 个六边方向；跳吃可 BFS 连跳。
+ * - 6 名玩家各 10 子，率先全部进入对面角营即胜。
  */
 
-const ROWS = 19; // 6 边星形尺寸
-const COLS = 13;
+// ---- 六边形几何 ----
 
-const STAR = (() => {
-  // 6 角星形状：6 个三角各 4 行
-  const cells = [];
-  for (let r = 0; r < ROWS; r += 1) {
-    for (let c = 0; c < COLS; c += 1) {
-      if (isStarCell(r, c)) cells.push([r, c]);
+const HEX_DIRS = [
+  [1, 0],   // +q
+  [1, -1],
+  [0, -1],
+  [-1, 0],  // -q
+  [-1, 1],
+  [0, 1]
+];
+
+const key = (q, r) => `${q},${r}`;
+
+function buildStarCells() {
+  const cells = new Set();
+  // 中央六边形 |q|,|r|,|s| ≤ 4
+  for (let q = -4; q <= 4; q += 1) {
+    for (let r = Math.max(-4, -q - 4); r <= Math.min(4, -q + 4); r += 1) {
+      cells.add(key(q, r));
+    }
+  }
+  // 6 个角营：4d + i*d + k*p，i=1..4, k=0..i-1（向外张开的三角）
+  for (let idx = 0; idx < 6; idx += 1) {
+    const [dq, dr] = HEX_DIRS[idx];
+    const [pq, pr] = HEX_DIRS[(idx + 2) % 6];
+    for (let i = 1; i <= 4; i += 1) {
+      for (let k = 0; k < i; k += 1) {
+        cells.add(key(4 * dq + i * dq + k * pq, 4 * dr + i * dr + k * pr));
+      }
     }
   }
   return cells;
-})();
-
-function isStarCell(r, c) {
-  // 六角星 6 角各 4 行：内框 1..3 列 + 中线 + 三角扩散
-  if (r < 4) {
-    if (c < 4 - r || c > 8 + r) return false;
-  } else if (r < 10) {
-    if (c < r - 9 || c > 21 - r) return false;
-  } else if (r < 15) {
-    if (c < 4 - (r - 18) || c > 8 + (r - 18)) return false;
-  } else {
-    if (c < r - 9 || c > 21 - r) return false;
-  }
-  return true;
 }
 
-const CORNER_BASE = {
-  0: [[0, 0], [0, 1], [0, 2], [0, 3], [1, 0], [1, 1], [1, 2], [2, 0], [2, 1], [3, 0]],
-  1: [[0, 9], [0, 10], [0, 11], [0, 12], [1, 10], [1, 11], [1, 12], [2, 11], [2, 12], [3, 12]],
-  2: [[15, 0], [16, 0], [17, 0], [18, 0], [15, 1], [16, 1], [16, 2], [15, 3], [16, 3], [15, 4]],
-  3: [[15, 12], [16, 12], [17, 12], [18, 12], [15, 11], [16, 11], [16, 10], [15, 9], [16, 9], [15, 8]],
-  4: [[4, 0], [4, 1], [5, 0], [5, 1], [6, 0], [6, 1], [7, 0], [7, 1], [8, 0], [8, 1]],
-  5: [[10, 12], [10, 11], [11, 12], [11, 11], [12, 12], [12, 11], [13, 12], [13, 11], [14, 12], [14, 11]]
-};
+const STAR_CELLS = buildStarCells();
 
-const TARGETS = {
-  0: CORNER_BASE[3],
-  1: CORNER_BASE[2],
-  2: CORNER_BASE[1],
-  3: CORNER_BASE[0],
-  4: CORNER_BASE[5],
-  5: CORNER_BASE[4]
-};
-
-const DIRS = [
-  [-1, 0], [1, 0], [0, -1], [0, 1],
-  [-1, -1], [-1, 1], [1, -1], [1, 1]
-];
-
-function initState() {
-  const board = {};
-  for (let r = 0; r < ROWS; r += 1) {
-    for (let c = 0; c < COLS; c += 1) {
-      board[`${r}-${c}`] = null;
+// 每名玩家的角营（player i 的营在 HEX_DIRS[i] 方向），目标是正对面玩家的营
+function campCells(player) {
+  const [dq, dr] = HEX_DIRS[player];
+  const [pq, pr] = HEX_DIRS[(player + 2) % 6];
+  const cells = [];
+  for (let i = 1; i <= 4; i += 1) {
+    for (let k = 0; k < i; k += 1) {
+      cells.push([4 * dq + i * dq + k * pq, 4 * dr + i * dr + k * pr]);
     }
   }
+  return cells;
+}
+
+const CAMPS = Array.from({ length: 6 }, (_, player) => campCells(player));
+const TARGET_SETS = CAMPS.map((_, player) => new Set(CAMPS[(player + 3) % 6].map(([q, r]) => key(q, r))));
+
+// 渲染映射：错行排布到 17×19 网格
+const ROWS = 17;
+const COLS = 19;
+function toGrid(q, r) {
+  return [r + 8, q + 8 + Math.floor((r + 8) / 2)];
+}
+const GRID_TO_CELL = new Map();
+for (const cellKey of STAR_CELLS) {
+  const [q, r] = cellKey.split(',').map(Number);
+  const [row, col] = toGrid(q, r);
+  GRID_TO_CELL.set(`${row}-${col}`, [q, r]);
+}
+
+const NAMES = ['绿', '黄', '蓝', '红', '紫', '橙'];
+const COLORS = ['#46d697', '#ffd24a', '#4aa8ff', '#ff5d6c', '#b18cff', '#ffb05a'];
+
+function initState() {
+  const board = new Map();
+  for (const cellKey of STAR_CELLS) board.set(cellKey, null);
   const pieces = [];
   let id = 0;
   for (let player = 0; player < 6; player += 1) {
-    for (const [r, c] of CORNER_BASE[player]) {
-      board[`${r}-${c}`] = { player, id: id++ };
-      pieces.push({ player, id, r, c, done: false });
+    for (const [q, r] of CAMPS[player]) {
+      const piece = { player, id, q, r, done: false };
+      board.set(key(q, r), piece);
+      pieces.push(piece);
+      id += 1;
     }
   }
   return { board, pieces, current: 0, winner: -1, selected: null };
 }
 
-function isTarget(player, r, c) {
-  for (const [tr, tc] of TARGETS[player]) {
-    if (tr === r && tc === c) return true;
-  }
-  return false;
+function inBoard(q, r) {
+  return STAR_CELLS.has(key(q, r));
 }
 
-function inBoard(r, c) {
-  return r >= 0 && r < ROWS && c >= 0 && c < COLS && isStarCell(r, c);
+function isTarget(player, q, r) {
+  return TARGET_SETS[player].has(key(q, r));
+}
+
+// BFS 连跳：返回从起点可达的所有跳部落点（不含原地）
+function jumpReach(state, fromQ, fromR) {
+  const visited = new Set([key(fromQ, fromR)]);
+  const reachable = new Map();
+  const queue = [[fromQ, fromR]];
+  while (queue.length > 0) {
+    const [q, r] = queue.shift();
+    for (const [dq, dr] of HEX_DIRS) {
+      const mq = q + dq;
+      const mr = r + dr;
+      const jq = q + dq * 2;
+      const jr = r + dr * 2;
+      if (!inBoard(jq, jr)) continue;
+      if (state.board.get(key(mq, mr)) === null || state.board.get(key(mq, mr)) === undefined) continue;
+      if (!state.board.has(key(jq, jr)) || state.board.get(key(jq, jr)) !== null) continue;
+      const landing = key(jq, jr);
+      if (visited.has(landing)) continue;
+      visited.add(landing);
+      reachable.set(landing, { kind: 'jump', to: [jq, jr] });
+      queue.push([jq, jr]);
+    }
+  }
+  return [...reachable.values()];
 }
 
 function getMoves(state, piece) {
   const moves = [];
-  // 普通走
-  for (const [dr, dc] of DIRS) {
+  for (const [dq, dr] of HEX_DIRS) {
+    const nq = piece.q + dq;
     const nr = piece.r + dr;
-    const nc = piece.c + dc;
-    if (!inBoard(nr, nc)) continue;
-    if (state.board[`${nr}-${nc}`] !== null) continue;
-    moves.push({ kind: 'step', to: [nr, nc] });
+    if (!inBoard(nq, nr)) continue;
+    if (state.board.get(key(nq, nr)) !== null) continue;
+    moves.push({ kind: 'step', to: [nq, nr] });
   }
-  // 跳走
-  for (const [dr, dc] of DIRS) {
-    const mr = piece.r + dr;
-    const mc = piece.c + dc;
-    const jr = piece.r + dr * 2;
-    const jc = piece.c + dc * 2;
-    if (!inBoard(mr, mc)) continue;
-    if (state.board[`${mr}-${mc}`] === null) continue;
-    if (!inBoard(jr, jc)) continue;
-    if (state.board[`${jr}-${jc}`] !== null) continue;
-    moves.push({ kind: 'jump', to: [jr, nc === undefined ? jc : jc] });
-  }
-  // 连跳省略
+  moves.push(...jumpReach(state, piece.q, piece.r));
   return moves;
 }
 
 function applyMove(state, piece, move) {
-  state.board[`${piece.r}-${piece.c}`] = null;
-  piece.r = move.to[0];
-  piece.c = move.to[1];
-  state.board[`${piece.r}-${piece.c}`] = piece;
+  state.board.set(key(piece.q, piece.r), null);
+  piece.q = move.to[0];
+  piece.r = move.to[1];
+  state.board.set(key(piece.q, piece.r), piece);
 }
 
 function aiMove(state) {
-  const movable = state.pieces.filter((p) => p.player === state.current && !p.done);
-  for (const piece of movable) {
-    const moves = getMoves(state, piece);
-    if (moves.length > 0) {
-      // 优先走到自己目标
-      const targetMove = moves.find((m) => isTarget(state.current, m.to[0], m.to[1]));
-      if (targetMove) return { piece, move: targetMove };
-      return { piece, move: moves[0] };
+  const candidates = state.pieces.filter((p) => p.player === state.current && !isTarget(state.current, p.q, p.r));
+  let best = null;
+  let bestScore = -Infinity;
+  for (const piece of candidates) {
+    for (const move of getMoves(state, piece)) {
+      // 贪心：朝目标营方向前进（目标在对家方向），跳吃优先
+      const [tq, tr] = move.to;
+      const [sq, sr] = [piece.q, piece.r];
+      const goal = HEX_DIRS[(state.current + 3) % 6];
+      const progress = (tq - sq) * goal[0] + (tr - sr) * goal[1];
+      const score = progress + (move.kind === 'jump' ? 0.5 : 0) + Math.random() * 0.1;
+      if (score > bestScore) {
+        bestScore = score;
+        best = { piece, move };
+      }
     }
   }
-  return null;
+  return best;
 }
 
 function checkWin(state) {
   for (let p = 0; p < 6; p += 1) {
-    if (state.pieces.filter((piece) => piece.player === p).every((piece) => isTarget(p, piece.r, piece.c))) {
-      return p;
-    }
+    const own = state.pieces.filter((piece) => piece.player === p);
+    if (own.every((piece) => isTarget(p, piece.q, piece.r))) return p;
   }
   return -1;
 }
-
-const NAMES = ['绿', '黄', '蓝', '红', '紫', '橙'];
-const COLORS = ['#46d697', '#ffd24a', '#4aa8ff', '#ff5d6c', '#b18cff', '#ffb05a'];
 
 export function createChineseCheckersGame(root) {
   root.innerHTML = `
@@ -173,7 +200,7 @@ export function createChineseCheckersGame(root) {
 
       <div class="cc-board" data-role="board"></div>
 
-      <p class="help" data-role="message">点选自己的棋子再点合法落点；可跳过相邻棋子（任意颜色）实现连跳；率先全部归位即胜。</p>
+      <p class="help" data-role="message">点选自己的棋子再点合法落点；可跳过相邻棋子并连跳；率先 10 子全部进入对面角营即胜。</p>
     </section>
   `;
 
@@ -187,11 +214,12 @@ export function createChineseCheckersGame(root) {
   let state = initState();
   let moves = 0;
   let busy = false;
-  const HUMAN = 0; // 玩家是绿队
+  let aiTimerId = 0;
+  const HUMAN = 0;
 
   function render() {
     turnEl.textContent = NAMES[state.current];
-    const home = state.pieces.filter((p) => p.player === HUMAN && isTarget(HUMAN, p.r, p.c)).length;
+    const home = state.pieces.filter((p) => p.player === HUMAN && isTarget(HUMAN, p.q, p.r)).length;
     homeEl.textContent = `${home}/10`;
     movesEl.textContent = String(moves);
     if (state.winner >= 0) {
@@ -207,14 +235,19 @@ export function createChineseCheckersGame(root) {
 
     boardEl.style.setProperty('--cc-cols', String(COLS));
     const cells = [];
-    for (let r = 0; r < ROWS; r += 1) {
-      for (let c = 0; c < COLS; c += 1) {
-        if (!inBoard(r, c)) {
-          cells.push(`<div class="cc-cell void"></div>`);
+    for (let row = 0; row < ROWS; row += 1) {
+      for (let col = 0; col < COLS; col += 1) {
+        const cell = GRID_TO_CELL.get(`${row}-${col}`);
+        if (!cell) {
+          cells.push('<div class="cc-cell void"></div>');
           continue;
         }
-        const piece = state.board[`${r}-${c}`];
-        const target = isTarget(state.current, r, c);
+        const [q, r] = cell;
+        const piece = state.board.get(key(q, r));
+        const target = state.selected !== null && state.current === HUMAN
+          ? getMoves(state, state.pieces.find((p) => p.id === state.selected) ?? { q: 99, r: 99 })
+            .some((m) => m.to[0] === q && m.to[1] === r)
+          : false;
         const classes = ['cc-cell'];
         if (target) classes.push('target');
         if (piece) {
@@ -222,13 +255,13 @@ export function createChineseCheckersGame(root) {
           if (isSelected) classes.push('selected');
           cells.push(`
             <button type="button" class="cc-cell-piece ${classes.join(' ')}"
-              data-r="${r}" data-c="${c}" data-piece-id="${piece.id}"
+              data-r="${r}" data-q="${q}"
               style="background: ${COLORS[piece.player]}"
               aria-label="${NAMES[piece.player]} 棋子"
             >${piece.id + 1}</button>
           `);
         } else {
-          cells.push(`<div class="cc-cell ${classes.join(' ')}" data-r="${r}" data-c="${c}"></div>`);
+          cells.push(`<div class="cc-cell ${classes.join(' ')}" data-r="${r}" data-q="${q}"></div>`);
         }
       }
     }
@@ -239,24 +272,24 @@ export function createChineseCheckersGame(root) {
     if (state.winner >= 0 || busy || state.current !== HUMAN) return;
     const pieceEl = event.target.closest('.cc-cell-piece');
     if (pieceEl instanceof HTMLElement) {
-      const id = Number(pieceEl.dataset.pieceId);
-      const piece = state.pieces.find((p) => p.id === id);
+      const q = Number(pieceEl.dataset.q);
+      const r = Number(pieceEl.dataset.r);
+      const piece = state.pieces.find((p) => p.q === q && p.r === r);
       if (piece && piece.player === HUMAN) {
-        state.selected = id;
+        state.selected = state.selected === piece.id ? null : piece.id;
         render();
         return;
       }
     }
     const cellEl = event.target.closest('.cc-cell:not(.cc-cell-piece)');
     if (cellEl instanceof HTMLElement && state.selected !== null) {
+      const q = Number(cellEl.dataset.q);
       const r = Number(cellEl.dataset.r);
-      const c = Number(cellEl.dataset.c);
       const piece = state.pieces.find((p) => p.id === state.selected);
       if (!piece) return;
-      const moves = getMoves(state, piece);
-      const m = moves.find((mv) => mv.to[0] === r && mv.to[1] === c);
-      if (m) {
-        applyMove(state, piece, m);
+      const move = getMoves(state, piece).find((mv) => mv.to[0] === q && mv.to[1] === r);
+      if (move) {
+        applyMove(state, piece, move);
         moves += 1;
         const win = checkWin(state);
         if (win >= 0) {
@@ -276,18 +309,16 @@ export function createChineseCheckersGame(root) {
     if (state.current !== HUMAN) {
       busy = true;
       render();
-      window.setTimeout(() => {
-        // AI 走一步
+      aiTimerId = window.setTimeout(() => {
+        aiTimerId = 0;
+        if (state.winner >= 0) { busy = false; return; }
         const move = aiMove(state);
         if (move) {
           applyMove(state, move.piece, move.move);
           moves += 1;
           const win = checkWin(state);
-          if (win >= 0) {
-            state.winner = win;
-          } else {
-            nextTurn();
-          }
+          if (win >= 0) state.winner = win;
+          else nextTurn();
         } else {
           nextTurn();
         }
@@ -300,6 +331,8 @@ export function createChineseCheckersGame(root) {
   }
 
   function onRestart() {
+    if (aiTimerId) clearTimeout(aiTimerId);
+    aiTimerId = 0;
     state = initState();
     moves = 0;
     busy = false;
@@ -308,7 +341,7 @@ export function createChineseCheckersGame(root) {
   }
 
   function onEnd() {
-    if (state.current === HUMAN) {
+    if (state.current === HUMAN && state.winner < 0) {
       nextTurn();
     }
   }
@@ -321,11 +354,15 @@ export function createChineseCheckersGame(root) {
 
   return {
     destroy() {
+      if (aiTimerId) clearTimeout(aiTimerId);
       boardEl.removeEventListener('click', onBoardClick);
       root.querySelector('[data-action="restart"]')?.removeEventListener('click', onRestart);
       root.querySelector('[data-action="end"]')?.removeEventListener('click', onEnd);
       root.innerHTML = '';
     },
-    resize() {}
+    resize() {},
+    getResultStats() {
+      return { won: state.winner === 0 };
+    }
   };
 }

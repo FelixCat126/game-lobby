@@ -259,6 +259,7 @@ export function createBridgeGame(root) {
   let selected = new Set();
   let phase = 'idle';
   let busy = false;
+  let epoch = 0;
   let revealDealer = false;
   let animatePlayerIndex = -1;
   let animateDealerIndex = -1;
@@ -361,6 +362,8 @@ export function createBridgeGame(root) {
     }
 
     busy = true;
+    epoch += 1;
+    const myEpoch = epoch;
     deck = createDeck();
     player = [];
     dealer = [];
@@ -373,6 +376,7 @@ export function createBridgeGame(root) {
     for (let i = 0; i < 5; i += 1) {
       await dealAnimated('player', 1);
       await dealAnimated('dealer', 1);
+      if (myEpoch !== epoch) return; // 中途重开：丢弃旧续体
     }
 
     phase = 'draw';
@@ -404,6 +408,7 @@ export function createBridgeGame(root) {
   }
 
   async function showdown() {
+    if (player.length === 0 || dealer.length === 0) return;
     if (busy || (phase !== 'draw' && phase !== 'swap')) {
       return;
     }
@@ -432,6 +437,7 @@ export function createBridgeGame(root) {
   }
 
   function resetGame() {
+    epoch += 1;
     deck = [];
     player = [];
     dealer = [];

@@ -128,6 +128,8 @@ export function createUnoGame(root) {
   let busy = false;
   let winner = -1;
   let skipNext = false;
+  let aiTimerId = 0;
+  let destroyed = false;
 
   function cardLabel(card) {
     if (card.type === TYPE.NUMBER) return String(card.value);
@@ -149,6 +151,8 @@ export function createUnoGame(root) {
   }
 
   function newGame() {
+    if (aiTimerId) clearTimeout(aiTimerId);
+    aiTimerId = 0;
     deck = makeDeck();
     hands = [[], [], []];
     for (let p = 0; p < 3; p += 1) {
@@ -243,46 +247,40 @@ export function createUnoGame(root) {
     }
 
     // 触发效果
+    let extraSkip = 0;
     if (card.type === TYPE.SKIP) {
-      skipNext = true;
+      extraSkip = 1;
     } else if (card.type === TYPE.REVERSE) {
       direction = -direction;
     } else if (card.type === TYPE.DRAW2) {
-      drawn += 2;
+      drawn = 2;
     } else if (card.type === TYPE.WILD4) {
-      drawn += 4;
+      drawn = 4;
     }
 
-    advanceTurn(player);
+    advanceTurn(player, extraSkip);
   }
 
-  function advanceTurn(from) {
+  function advanceTurn(from, extraSkip = 0) {
     if (winner >= 0) {
       render();
       return;
     }
-    let next = from;
-    if (!skipNext) {
-      next = from + direction;
-    } else {
-      skipNext = false;
-      next = from + direction * 2;
-    }
-    // 处理 抽 2 / 4 累积
-    if (drawn > 0 && next !== from) {
-      const target = (next + 3) % 3;
-      // 给 target 抽 drawn 张
+    let next = from + direction * (1 + (skipNext ? 1 : 0) + extraSkip);
+    skipNext = false;
+    // 处理 抽 2 / 4：受害者抽牌并被跳过
+    if (drawn > 0) {
+      const target = ((next % 3) + 3) % 3;
       for (let i = 0; i < drawn; i += 1) {
         if (deck.length === 0) {
-          const top = discard.shift();
+          const top = discard.pop();
           deck = shuffle(discard);
           discard = [top];
         }
         hands[target].push(deck.pop());
       }
       drawn = 0;
-      // target 跳过
-      skipNext = true;
+      next += direction; // 受害者被跳过
     }
     current = ((next % 3) + 3) % 3;
     if (current === 0) {
@@ -290,7 +288,9 @@ export function createUnoGame(root) {
     } else {
       busy = true;
       render();
-      window.setTimeout(() => {
+      aiTimerId = window.setTimeout(() => {
+        aiTimerId = 0;
+        if (destroyed || winner >= 0) { busy = false; return; }
         busy = false;
         aiTurn(current);
         render();
@@ -306,7 +306,7 @@ export function createUnoGame(root) {
     if (playable.length === 0) {
       // 抽牌
       if (deck.length === 0) {
-        const t = discard.shift();
+        const t = discard.pop();
         deck = shuffle(discard);
         discard = [t];
       }
@@ -340,7 +340,7 @@ export function createUnoGame(root) {
   function onDraw() {
     if (busy || winner >= 0 || current !== 0) return;
     if (deck.length === 0) {
-      const t = discard.shift();
+      const t = discard.pop();
       deck = shuffle(discard);
       discard = [t];
     }
@@ -376,7 +376,12 @@ export function createUnoGame(root) {
 
   function onPlayClick() {
     if (current !== 0 || busy || winner >= 0) return;
-    if (selected) playCard(0, selected);
+    if (!selected) return;
+    if ((selected.type === TYPE.WILD || selected.type === TYPE.WILD4) && !selected.chosenColor) {
+      messageEl.textContent = '请先选择颜色';
+      return;
+    }
+    playCard(0, selected);
   }
   discardEl.addEventListener('click', onCardClick);
   handEl.addEventListener('click', onCardClick);
@@ -389,6 +394,8 @@ export function createUnoGame(root) {
 
   return {
     destroy() {
+      destroyed = true;
+      if (aiTimerId) clearTimeout(aiTimerId);
       discardEl.removeEventListener('click', onCardClick);
       handEl.removeEventListener('click', onCardClick);
       drawButton.removeEventListener('click', onDraw);

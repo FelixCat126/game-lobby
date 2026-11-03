@@ -213,11 +213,15 @@ export function createSnakesLaddersGame(root) {
     }
     render();
     if (!over && side === 'player') {
-      window.setTimeout(() => takeTurn('ai'), 650);
+      aiTimerId = window.setTimeout(() => takeTurn('ai'), 650);
     }
   }
 
+  let aiTimerId = 0;
+
   function restart() {
+    if (aiTimerId) clearTimeout(aiTimerId);
+    aiTimerId = 0;
     positions = { player: 0, ai: 0 };
     busy = false;
     over = false;
@@ -241,6 +245,7 @@ export function createSnakesLaddersGame(root) {
     destroy() {
       rollButton.removeEventListener('click', onRoll);
       restartButton.removeEventListener('click', restart);
+      if (aiTimerId) clearTimeout(aiTimerId);
       root.innerHTML = '';
     },
     resize() {}

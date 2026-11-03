@@ -1,5 +1,5 @@
-import { BOARD, CHANCE_CARDS, COMMUNITY_CARDS, CHARACTERS, EVENTS, GROUPS, ITEMS, ITEM_CAP, LOAN_AMOUNT, LOAN_INSTALLMENT, LOAN_INSTALLMENTS, STOCKS, createBoard } from './data.js?v=20261021-bigmap7';
-import { getMap } from './maps.js?v=20261021-bigmap7';
+import { CHANCE_CARDS, COMMUNITY_CARDS, CHARACTERS, EVENTS, GROUPS, ITEMS, ITEM_CAP, LOAN_AMOUNT, LOAN_INSTALLMENT, LOAN_INSTALLMENTS, STOCKS, createBoard } from './data.js?v=587fe2107c58';
+import { getMap } from './maps.js?v=715ba55b1574';
 
 export const START_CASH = 1500;
 export const GO_SALARY = 200;
@@ -88,10 +88,10 @@ export function getSalary(state, playerId) {
   return base + bonus;
 }
 
-export function getPurchasePrice(state, tile) {
+export function getPurchasePrice(state, tile, buyerId = state.current) {
   let price = tile.price;
   if (state.event?.mods.purchase) price *= state.event.mods.purchase;
-  if (state.players[state.current]?.character === 'chain') price *= 0.85;
+  if (state.players[buyerId]?.character === 'chain') price *= 0.85;
   return Math.round(price);
 }
 
@@ -116,9 +116,9 @@ export function getJailFine(state, playerId) {
 }
 
 export function getMortgageProceeds(state, playerId, tile) {
+  // 银行家只保留“免息赎回”，抵押所得不提高：否则 抵押→赎回 可无限刷钱
   let proceeds = Math.floor(tile.price / 2);
   if (state.event?.mods.mortgage) proceeds *= state.event.mods.mortgage;
-  if (state.players[playerId]?.character === 'banker') proceeds *= 1.1;
   return Math.round(proceeds);
 }
 
@@ -171,7 +171,10 @@ function finishGame(state, winner, reason) {
 
 function finishByNetWorth(state) {
   const ranking = activePlayers(state).sort((a, b) => {
-    return netWorth(state, b.id) - netWorth(state, a.id) || b.cash - a.cash || a.id - b.id;
+    return netWorth(state, b.id) - netWorth(state, a.id)
+      || b.cash - a.cash
+      || getPlayerProperties(state, b.id).length - getPlayerProperties(state, a.id).length
+      || a.id - b.id;
   });
   const winner = ranking[0];
   finishGame(state, winner.id, `${state.maxRounds} 轮结算，总资产 $${netWorth(state, winner.id)}`);
@@ -369,7 +372,10 @@ export function sellStock(state, playerId, stockId, count = 1) {
 
 export function giveItem(state, playerId, itemId = null) {
   const player = state.players[playerId];
-  if (player.items.length >= ITEM_CAP) return { ok: false, error: '道具卡已满' };
+  if (player.items.length >= ITEM_CAP) {
+    log(state, `${player.name} 的道具卡已满，本次奖励作废`, 'warn');
+    return { ok: false, error: '道具卡已满' };
+  }
   const item = itemId ?? ITEMS[Math.floor(state.rng() * ITEMS.length)].id;
   player.items.push(item);
   const meta = ITEMS.find((entry) => entry.id === item);
@@ -383,7 +389,8 @@ export function hospitalize(state, playerId, turns, reason) {
   player.hospitalTurns = turns;
   player.inJail = false;
   player.jailAttempts = 0;
-  state.rollAgain = false;
+  player.remoteDice = false;
+  if (playerId === state.current) state.rollAgain = false;
   log(state, `${player.name} ${reason}，住院 ${turns} 回合`, 'danger');
 }
 
@@ -446,7 +453,7 @@ export function useItem(state, playerId, itemId, target = {}) {
   } else if (itemId === 'roadblock' || itemId === 'mine') {
     const tile = state.board[target.tile];
     if (!tile || [0, JAIL_INDEX, HOSPITAL_INDEX, 30].includes(target.tile)) return { ok: false, error: '角落格不能放置' };
-    if (tile.roadblock || tile.mine) return { ok: false, error: '该格已有机关' };
+    if (tile.roadblock || tile.mine !== undefined) return { ok: false, error: '该格已有机关' };
     if (itemId === 'roadblock') tile.roadblock = { by: playerId };
     else tile.mine = playerId;
   } else if (itemId === 'missile') {
@@ -498,7 +505,7 @@ export function createGame(options = {}) {
   const state = {
     mapId: pack.id,
     groupNames: pack.groups,
-    board: createBoard(pack.id),
+    board: createBoard(pack.id, options.boardSize ?? 100),
     players: Array.from({ length: playerCount }, (_, id) => ({
       id,
       name: id === 0 ? '你' : PLAYER_NAMES[id],
@@ -562,7 +569,7 @@ export function movePlayer(state, playerId, steps) {
   const path = [];
   let blockedAt = null;
   for (let i = 1; i <= Math.abs(steps); i += 1) {
-    const index = (oldPosition + direction * i + BOARD.length * 2) % BOARD.length;
+    const index = (oldPosition + direction * i + state.board.length * 2) % state.board.length;
     path.push(index);
     if (direction === 1 && state.board[index].roadblock) {
       delete state.board[index].roadblock;
@@ -572,13 +579,13 @@ export function movePlayer(state, playerId, steps) {
     }
   }
   const actualSteps = direction * path.length;
-  player.position = (oldPosition + actualSteps + BOARD.length * 2) % BOARD.length;
-  if (direction === 1 && blockedAt === null && oldPosition + steps >= BOARD.length) {
+  player.position = (oldPosition + actualSteps + state.board.length * 2) % state.board.length;
+  if (direction === 1 && oldPosition + path.length >= state.board.length) {
     const salary = getSalary(state, playerId);
     player.cash += salary;
     log(state, `${player.name} 经过起点，领取 $${salary}`, 'money');
   }
-  if (direction === 1 && oldPosition + path.length >= BOARD.length) {
+  if (direction === 1 && oldPosition + path.length >= state.board.length) {
     giveItem(state, playerId);
   }
   return path;
@@ -589,6 +596,7 @@ function goToJail(state, playerId) {
   player.position = JAIL_INDEX;
   player.inJail = true;
   player.jailAttempts = 0;
+  player.remoteDice = false;
   state.rollAgain = false;
   state.doublesCount = 0;
   log(state, `${player.name} 被送进监狱`, 'danger');
@@ -679,21 +687,21 @@ function applyCard(state, kind, card) {
     return;
   }
   if (card.effect === 'advanceTo') {
-    const distance = (card.index - player.position + BOARD.length) % BOARD.length;
+    const distance = (card.index - player.position + state.board.length) % state.board.length;
     movePlayer(state, player.id, distance);
     resolveCurrentTile(state, { fromCard: true });
     return;
   }
   if (card.effect === 'advanceNearest') {
     let target = player.position;
-    for (let step = 1; step <= BOARD.length; step += 1) {
-      const index = (player.position + step) % BOARD.length;
+    for (let step = 1; step <= state.board.length; step += 1) {
+      const index = (player.position + step) % state.board.length;
       if (state.board[index].type === card.targetType) {
         target = index;
         break;
       }
     }
-    movePlayer(state, player.id, (target - player.position + BOARD.length) % BOARD.length);
+    movePlayer(state, player.id, (target - player.position + state.board.length) % state.board.length);
     resolveCurrentTile(state, { fromCard: true });
     return;
   }
@@ -701,6 +709,188 @@ function applyCard(state, kind, card) {
     movePlayer(state, player.id, -card.steps);
     resolveCurrentTile(state, { fromCard: true });
   }
+}
+
+function institutionCard(state, tile) {
+  const player = currentPlayer(state);
+  let options;
+  switch (tile.institution) {
+    case 'airport':
+      options = [
+        { label: '搭乘枢纽航线：前往最近车站', effect: 'advanceNearest', targetType: 'station' },
+        { label: '公务出行：前进 4 格', effect: 'move', steps: 4 }
+      ];
+      break;
+    case 'bank':
+      options = [
+        player.loan === 0
+          ? { label: `申请经营贷款 $${LOAN_AMOUNT}（${LOAN_INSTALLMENTS} 期，每期 $${LOAN_INSTALLMENT}）`, effect: 'institutionLoan' }
+          : { label: `提前偿还一期贷款 $${LOAN_INSTALLMENT}（剩余 ${player.loan} 期）`, effect: 'institutionRepay', cost: LOAN_INSTALLMENT },
+        { label: '办理稳健理财：获得 $30', effect: 'money', amount: 30 }
+      ];
+      break;
+    case 'stock': {
+      const stock = [...state.stocks].sort((a, b) => a.price - b.price)[0];
+      const cost = Math.max(10, Math.round(stock.price * 2 * 0.9));
+      const held = Object.entries(player.holdings).filter(([, holding]) => holding.shares > 0).sort((a, b) => b[1].shares - a[1].shares)[0];
+      options = [
+        { label: `九折买入 ${stock.icon}${stock.name} 2 股（$${cost}）`, effect: 'institutionStockBuy', stock: stock.id, shares: 2, cost },
+        held
+          ? { label: `按市价卖出 ${state.stocks.find((item) => item.id === held[0]).name} ${Math.ceil(held[1].shares / 2)} 股`, effect: 'institutionStockSell', stock: held[0], shares: Math.ceil(held[1].shares / 2) }
+          : { label: '参加投研讲座：获得 $35', effect: 'money', amount: 35 }
+      ];
+      break;
+    }
+    case 'university':
+      options = [
+        player.items.length < ITEM_CAP
+          ? { label: '进修商业课程：付 $70 获得一张随机道具', effect: 'institutionCourse', cost: 70 }
+          : { label: '参加公开答辩：获得 $50', effect: 'money', amount: 50 },
+        { label: '领取研究补贴：获得 $30', effect: 'money', amount: 30 }
+      ];
+      break;
+    case 'cityhall':
+      options = [
+        player.items.length < ITEM_CAP
+          ? { label: '缴纳 $40 城市维护费，获得财神卡', effect: 'institutionItem', item: 'fortune', cost: 40 }
+          : { label: '领取市政退税：获得 $50', effect: 'money', amount: 50 },
+        { label: '领取公共服务补贴：获得 $30', effect: 'money', amount: 30 }
+      ];
+      break;
+    case 'construction': {
+      const candidates = getPlayerProperties(state, player.id).filter((item) => {
+        if (item.type !== 'street' || item.houses >= 5 || !ownsFullGroup(state, player.id, item.group)) return false;
+        const group = getGroupProperties(state, item.group);
+        return !group.some((entry) => entry.mortgaged) && item.houses === Math.min(...group.map((entry) => entry.houses));
+      }).sort((a, b) => getHouseCost(state, player.id, a) - getHouseCost(state, player.id, b));
+      const target = candidates[0];
+      const cost = target ? Math.max(30, Math.round(getHouseCost(state, player.id, target) * 0.65)) : 0;
+      options = [
+        target
+          ? { label: `快速审批：${target.name} 升一级（$${cost}）`, effect: 'institutionBuild', tile: state.board.indexOf(target), cost }
+          : { label: '规划踏勘：前进 3 格', effect: 'move', steps: 3 },
+        { label: '出售剩余建材：获得 $40', effect: 'money', amount: 40 }
+      ];
+      break;
+    }
+    case 'clinic':
+      options = [
+        player.items.length < ITEM_CAP
+          ? { label: '购买急救包：付 $40 获得急救卡', effect: 'institutionItem', item: 'heal', cost: 40 }
+          : { label: '领取医疗补助：获得 $50', effect: 'money', amount: 50 },
+        { label: '参加健康讲座：获得 $25', effect: 'money', amount: 25 }
+      ];
+      break;
+    case 'court':
+      options = [
+        { label: '申请法律援助：付 $50 获得一张免狱卡', effect: 'buyJailCard', cost: 50 },
+        { label: '接受仲裁调解：获得 $25', effect: 'money', amount: 25 }
+      ];
+      break;
+    case 'port':
+      options = [
+        { label: '搭乘港口联运：前往最近车站', effect: 'advanceNearest', targetType: 'station' },
+        { label: '领取联运补贴 $20 并前进 4 格', effect: 'moveMoney', steps: 4, amount: 20 }
+      ];
+      break;
+    case 'customs':
+      options = [
+        player.items.length < ITEM_CAP
+          ? { label: '办理通行许可：付 $45 获得路障卡', effect: 'institutionItem', item: 'roadblock', cost: 45 }
+          : { label: '领取关税退税：获得 $50', effect: 'money', amount: 50 },
+        { label: '快速清关：获得 $30', effect: 'money', amount: 30 }
+      ];
+      break;
+    case 'library':
+      options = [
+        { label: '研读城市档案：抽取一张社区基金卡', effect: 'drawCommunity' },
+        { label: '领取文献补贴：获得 $25', effect: 'money', amount: 25 }
+      ];
+      break;
+    case 'museum':
+      options = [
+        player.items.length < ITEM_CAP
+          ? { label: '参加文化策展：付 $35 获得免租券', effect: 'institutionItem', item: 'rentShield', cost: 35 }
+          : { label: '领取文化补贴：获得 $50', effect: 'money', amount: 50 },
+        { label: '参观公共展览：获得 $25', effect: 'money', amount: 25 }
+      ];
+      break;
+    case 'tv':
+      options = [
+        player.items.length < ITEM_CAP
+          ? { label: '发布利好报道：付 $45 获得利好内幕', effect: 'institutionItem', item: 'stockPump', cost: 45 }
+          : { label: '领取媒体合作费：获得 $50', effect: 'money', amount: 50 },
+        player.items.length < ITEM_CAP
+          ? { label: '发布利空评论：付 $45 获得利空传闻', effect: 'institutionItem', item: 'stockDump', cost: 45 }
+          : { label: '领取广告分红：获得 $40', effect: 'money', amount: 40 },
+        { label: '暂不办理，离开电视台', effect: 'money', amount: 0 }
+      ];
+      break;
+    case 'sports':
+      options = [
+        { label: '参加城市马拉松：前进 5 格', effect: 'move', steps: 5 },
+        { label: '健身休整：后退 2 格并领取 $25', effect: 'moveMoney', steps: -2, amount: 25 }
+      ];
+      break;
+    case 'expo':
+      options = [
+        player.items.length < ITEM_CAP
+          ? { label: '举办商业会展：付 $55 获得财神卡', effect: 'institutionItem', item: 'fortune', cost: 55 }
+          : { label: '领取会展分红：获得 $50', effect: 'money', amount: 50 },
+        { label: '领取参展补贴：获得 $35', effect: 'money', amount: 35 }
+      ];
+      break;
+    case 'lab':
+      options = [
+        player.items.length < ITEM_CAP
+          ? { label: '参与导航实验：付 $55 获得遥控骰子', effect: 'institutionItem', item: 'remoteDice', cost: 55 }
+          : { label: '领取科研补助：获得 $50', effect: 'money', amount: 50 },
+        player.items.length < ITEM_CAP
+          ? { label: '参与市场实验：付 $45 获得利好内幕', effect: 'institutionItem', item: 'stockPump', cost: 45 }
+          : { label: '领取数据补贴：获得 $40', effect: 'money', amount: 40 },
+        { label: '暂不参与，离开实验室', effect: 'money', amount: 0 }
+      ];
+      break;
+    case 'charity':
+      options = [
+        player.items.length < ITEM_CAP
+          ? { label: '参与公益募捐：付 $40 获得均富卡', effect: 'institutionItem', item: 'equalize', cost: 40 }
+          : { label: '领取公益配捐：获得 $50', effect: 'money', amount: 50 },
+        { label: '参加志愿活动：获得 $30', effect: 'money', amount: 30 }
+      ];
+      break;
+    case 'tradeCenter':
+      options = [
+        player.items.length < ITEM_CAP
+          ? { label: '布置商业防线：付 $50 获得地雷卡', effect: 'institutionItem', item: 'mine', cost: 50 }
+          : { label: '领取商贸分红：获得 $50', effect: 'money', amount: 50 },
+        player.items.length < ITEM_CAP
+          ? { label: '设置交通疏导：付 $40 获得路障卡', effect: 'institutionItem', item: 'roadblock', cost: 40 }
+          : { label: '领取物流补贴：获得 $40', effect: 'money', amount: 40 },
+        { label: '暂不布置，离开商贸中心', effect: 'money', amount: 0 }
+      ];
+      break;
+    case 'taxBureau':
+      options = [
+        player.items.length < ITEM_CAP
+          ? { label: '申请稽查协助：付 $45 获得查税卡', effect: 'institutionItem', item: 'taxAudit', cost: 45 }
+          : { label: '领取税务返还：获得 $50', effect: 'money', amount: 50 },
+        { label: '办理税务减免：获得 $25', effect: 'money', amount: 25 }
+      ];
+      break;
+    case 'mint':
+      options = [
+        { label: '付 $100 参与纪念币投资（50% 概率得 $300）', effect: 'venture', cost: 100, win: 300 },
+        { label: '领取铸币分红：获得 $20', effect: 'money', amount: 20 }
+      ];
+      break;
+    default:
+      options = [
+        { label: '休闲露营：后退 2 格并领取 $20', effect: 'moveMoney', steps: -2, amount: 20 },
+        { label: '健身步道：前进 3 格', effect: 'move', steps: 3 }
+      ];
+  }
+  return { id: `institution-${tile.id}`, text: `${tile.name}：请选择要办理的业务`, options };
 }
 
 export function chooseCardOption(state, optionIndex) {
@@ -756,6 +946,77 @@ export function chooseCardOption(state, optionIndex) {
     completeLanding(state);
     return { ok: true };
   }
+  if (option.effect === 'institutionLoan') {
+    player.loan = LOAN_INSTALLMENTS;
+    player.cash += LOAN_AMOUNT;
+    log(state, `${player.name} 在银行办理贷款 $${LOAN_AMOUNT}，之后 ${LOAN_INSTALLMENTS} 期还款`, 'money');
+    completeLanding(state);
+    return { ok: true };
+  }
+  if (option.effect === 'institutionRepay') {
+    player.cash -= option.cost;
+    player.loan = Math.max(0, player.loan - 1);
+    log(state, `${player.name} 提前偿还一期贷款（剩余 ${player.loan} 期）`, 'money');
+    completeLanding(state);
+    return { ok: true };
+  }
+  if (option.effect === 'institutionStockBuy') {
+    const stock = state.stocks.find((item) => item.id === option.stock);
+    player.cash -= option.cost;
+    const holding = player.holdings[stock.id] ?? { shares: 0, cost: 0 };
+    holding.shares += option.shares;
+    holding.cost += option.cost;
+    player.holdings[stock.id] = holding;
+    log(state, `${player.name} 通过证券交易所九折买入 ${stock.icon}${stock.name} ${option.shares} 股`, 'money');
+    completeLanding(state);
+    return { ok: true };
+  }
+  if (option.effect === 'institutionStockSell') {
+    const stock = state.stocks.find((item) => item.id === option.stock);
+    const holding = player.holdings[stock.id];
+    const amount = Math.min(option.shares, holding?.shares ?? 0);
+    if (amount < 1) return { ok: false, error: '没有可卖出的持仓' };
+    const proceeds = stock.price * amount;
+    holding.cost = Math.round(holding.cost * (1 - amount / holding.shares));
+    holding.shares -= amount;
+    if (holding.shares === 0) delete player.holdings[stock.id];
+    player.cash += proceeds;
+    log(state, `${player.name} 通过证券交易所卖出 ${stock.name} ${amount} 股，回笼 $${proceeds}`, 'money');
+    completeLanding(state);
+    return { ok: true };
+  }
+  if (option.effect === 'institutionCourse' || option.effect === 'institutionItem') {
+    player.cash -= option.cost;
+    giveItem(state, player.id, option.item ?? null);
+    completeLanding(state);
+    return { ok: true };
+  }
+  if (option.effect === 'institutionBuild') {
+    const tile = state.board[option.tile];
+    if (!tile || tile.owner !== player.id || tile.houses >= 5) return { ok: false, error: '该物业当前不能升级' };
+    player.cash -= option.cost;
+    tile.houses += 1;
+    log(state, `${player.name} 通过建设局快速审批，在 ${tile.name} ${tile.houses === 5 ? '建成酒店' : '升一级'}（$${option.cost}）`, 'success');
+    completeLanding(state);
+    return { ok: true };
+  }
+  if (option.effect === 'drawCommunity') {
+    applyCard(state, 'community', drawCard(state, 'community'));
+    return { ok: true };
+  }
+  if (option.effect === 'advanceNearest') {
+    let target = player.position;
+    for (let step = 1; step <= state.board.length; step += 1) {
+      const index = (player.position + step) % state.board.length;
+      if (state.board[index].type === option.targetType) {
+        target = index;
+        break;
+      }
+    }
+    movePlayer(state, player.id, (target - player.position + state.board.length) % state.board.length);
+    resolveCurrentTile(state, { fromCard: true });
+    return { ok: true };
+  }
   if (option.effect === 'move') {
     movePlayer(state, player.id, option.steps);
     resolveCurrentTile(state, { fromCard: true });
@@ -808,6 +1069,14 @@ export function resolveCurrentTile(state, options = {}) {
     }
     log(state, `${player.name} 回到自己的 ${tile.name}`);
     completeLanding(state);
+    return;
+  }
+
+  if (tile.type === 'institution' && !options.fromCard) {
+    const card = institutionCard(state, tile);
+    state.pendingChoice = { type: 'institution', kind: 'institution', tileIndex, card };
+    state.phase = 'choice';
+    log(state, `${player.name} 来到 ${tile.name}，可以办理机构业务`, 'info');
     return;
   }
 
@@ -866,6 +1135,8 @@ export function roll(state, options = {}) {
   state.lastCard = null;
 
   if (options.fixedSteps !== undefined) {
+    // 狱中/住院一律不允许遥控骰子移动（只能正常掷骰或缴费/用卡离开）
+    if (player.inJail || player.hospitalTurns > 0) return { ok: false, error: '狱中或住院时不能使用遥控骰子' };
     if (!player.remoteDice) return { ok: false, error: '需要先使用遥控骰子' };
     const steps = Math.max(1, Math.min(6, Math.floor(options.fixedSteps)));
     player.remoteDice = false;
@@ -1175,6 +1446,10 @@ export function executeTrade(state, offer) {
   }
   if (state.current !== from && state.current !== to) return { ok: false, error: '只能在任一方回合内交易' };
   if (state.debt || !['roll', 'end'].includes(state.phase)) return { ok: false, error: '当前状态不能交易' };
+  give.cash = Math.floor(give.cash);
+  receive.cash = Math.floor(receive.cash);
+  give.jailCards = Math.floor(give.jailCards);
+  receive.jailCards = Math.floor(receive.jailCards);
   if (give.cash < 0 || receive.cash < 0 || give.jailCards < 0 || receive.jailCards < 0) {
     return { ok: false, error: '交易数量不能为负数' };
   }

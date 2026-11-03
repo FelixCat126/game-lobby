@@ -9,67 +9,170 @@
  * 筛选：搜索文本 + 当前分类 + 收藏过滤
  */
 
-import { create2048Game } from './game2048.js?v=20261022-sweep4';
-import { createBaseballGame } from './baseballGame.js?v=20261022-sweep4';
-import { createBattleshipGame } from './battleshipGame.js?v=20261022-sweep4';
-import { createBlackjackGame } from './blackjackGame.js?v=20261022-sweep4';
-import { createBreakoutGame } from './breakoutGame.js?v=20261022-sweep4';
-import { createBridgeGame } from './bridgeGame.js?v=20261022-sweep4';
-import { createCheckersGame } from './checkersGame.js?v=20261022-sweep4';
-import { createChineseCheckersGame } from './chineseCheckersGame.js?v=20261022-sweep4';
-import { createDominoGame } from './dominoGame.js?v=20261022-sweep4';
-import { createDotsGame } from './dotsGame.js?v=20261022-sweep4';
-import { createFreecellGame } from './freecellGame.js?v=20261022-sweep4';
-import { createGuessNumberGame } from './guessNumberGame.js?v=20261022-sweep4';
-import { createGuandanGame } from './guandanGame.js?v=20261022-sweep4';
-import { createIdiomGame } from './idiomGame.js?v=20261022-sweep4';
-import { createJungleGame } from './jungleGame.js?v=20261022-sweep4';
-import { createKillerSudokuGame } from './killerSudokuGame.js?v=20261022-sweep4';
-import { createKlotskiGame } from './klotskiGame.js?v=20261022-sweep4';
-import { createLinkGame } from './linkGame.js?v=20261022-sweep4';
-import { createLightsGame } from './lightsGame.js?v=20261022-sweep4';
-import { createLudoGame } from './ludoGame.js?v=20261022-sweep4';
-import { createMazeGame } from './mazeGame.js?v=20261022-sweep4';
-import { createMemoryGame } from './memoryGame.js?v=20261022-sweep4';
-import { createMinesweeperGame } from './minesweeperGame.js?v=20261022-sweep4';
-import { createMonopolyGame } from './monopolyGame.js?v=20261022-sweep4';
-import { createNonogramGame } from './nonogramGame.js?v=20261022-sweep4';
-import { createPegSolitaireGame } from './pegSolitaireGame.js?v=20261022-sweep4';
-import { createPingPongGame } from './pingPongGame.js?v=20261022-sweep4';
-import { createPuzzle15Game } from './puzzle15Game.js?v=20261022-sweep4';
-import { createReactionGame } from './reactionGame.js?v=20261022-sweep4';
-import { createReversiGame } from './reversiGame.js?v=20261022-sweep4';
-import { createSanguoshaGame } from './sanguoshaGame.js?v=20261022-sweep4';
-import { createSimonGame } from './simonGame.js?v=20261022-sweep4';
-import { createSnakeGame } from './snakeGame.js?v=20261022-sweep4';
-import { createSnakesLaddersGame } from './snakesLaddersGame.js?v=20261022-sweep4';
-import { createSokobanGame } from './sokobanGame.js?v=20261022-sweep4';
-import { createSolitaireGame } from './solitaireGame.js?v=20261022-sweep4';
-import { createSpiderGame } from './spiderGame.js?v=20261022-sweep4';
-import { createSudokuGame } from './sudokuGame.js?v=20261022-sweep4';
-import { createTetrisGame } from './tetrisGame.js?v=20261022-sweep4';
-import { createTicTacToeGame } from './tictactoeGame.js?v=20261022-sweep4';
-import { createTwentyFourGame } from './twentyFourGame.js?v=20261022-sweep4';
-import { createUnoGame } from './unoGame.js?v=20261022-sweep4';
-import { createWaterSortGame } from './waterSortGame.js?v=20261022-sweep4';
-import { createWhackGame } from './whackGame.js?v=20261022-sweep4';
-import { createXiangqiGame } from './xiangqiGame.js?v=20261022-sweep4';
-import { createYahtzeeGame } from './yahtzeeGame.js?v=20261022-sweep4';
-import { recordResult } from './achievements.js?v=20261022-sweep4';
-import { mountAchievementsUi } from './achievementsUi.js?v=20261022-sweep4';
+import { recordResult } from './achievements.js';
+import { mountAchievementsUi } from './achievementsUi.js';
+import { assetUrl } from './manifest.js';
+
+const GAME_MODULES = {
+  'snake': ['snakeGame.js', 'createSnakeGame'],
+  'reaction': ['reactionGame.js', 'createReactionGame'],
+  'whack': ['whackGame.js', 'createWhackGame'],
+  'breakout': ['breakoutGame.js', 'createBreakoutGame'],
+  'maze': ['mazeGame.js', 'createMazeGame'],
+  'sokoban': ['sokobanGame.js', 'createSokobanGame'],
+  'ping-pong': ['pingPongGame.js', 'createPingPongGame'],
+  'memory': ['memoryGame.js', 'createMemoryGame'],
+  'lights': ['lightsGame.js', 'createLightsGame'],
+  'sudoku': ['sudokuGame.js', 'createSudokuGame'],
+  'puzzle15': ['puzzle15Game.js', 'createPuzzle15Game'],
+  'killer-sudoku': ['killerSudokuGame.js', 'createKillerSudokuGame'],
+  'nonogram': ['nonogramGame.js', 'createNonogramGame'],
+  'klotski': ['klotskiGame.js', 'createKlotskiGame'],
+  'link': ['linkGame.js', 'createLinkGame'],
+  '2048': ['game2048.js', 'create2048Game'],
+  'guess': ['guessNumberGame.js', 'createGuessNumberGame'],
+  'simon': ['simonGame.js', 'createSimonGame'],
+  'water-sort': ['waterSortGame.js', 'createWaterSortGame'],
+  'idiom': ['idiomGame.js', 'createIdiomGame'],
+  'peg': ['pegSolitaireGame.js', 'createPegSolitaireGame'],
+  'minesweeper': ['minesweeperGame.js', 'createMinesweeperGame'],
+  'tictactoe': ['tictactoeGame.js', 'createTicTacToeGame'],
+  'reversi': ['reversiGame.js', 'createReversiGame'],
+  'xiangqi': ['xiangqiGame.js', 'createXiangqiGame'],
+  'chinese-checkers': ['chineseCheckersGame.js', 'createChineseCheckersGame'],
+  'jungle': ['jungleGame.js', 'createJungleGame'],
+  'dots': ['dotsGame.js', 'createDotsGame'],
+  'spider': ['spiderGame.js', 'createSpiderGame'],
+  'freecell': ['freecellGame.js', 'createFreecellGame'],
+  'domino': ['dominoGame.js', 'createDominoGame'],
+  'uno': ['unoGame.js', 'createUnoGame'],
+  'blackjack': ['blackjackGame.js', 'createBlackjackGame'],
+  'bridge': ['bridgeGame.js', 'createBridgeGame'],
+  'guandan': ['guandanGame.js', 'createGuandanGame'],
+  'sanguosha': ['sanguoshaGame.js', 'createSanguoshaGame'],
+  'solitaire': ['solitaireGame.js', 'createSolitaireGame'],
+  'monopoly': ['monopolyGame.js', 'createMonopolyGame'],
+  'twenty-four': ['twentyFourGame.js', 'createTwentyFourGame'],
+  'ludo': ['ludoGame.js', 'createLudoGame'],
+  'snakes-ladders': ['snakesLaddersGame.js', 'createSnakesLaddersGame'],
+  'yahtzee': ['yahtzeeGame.js', 'createYahtzeeGame'],
+  'baseball': ['baseballGame.js', 'createBaseballGame'],
+  'tetris': ['tetrisGame.js', 'createTetrisGame'],
+};
+
+const GAME_STYLES = {
+  monopoly: ['monopoly/monopoly.css', 'monopoly/diorama.css', 'monopoly/dice.css'],
+  sanguosha: ['sanguosha/sanguosha.css'],
+  guandan: ['guandan/guandan.css'],
+  blackjack: ['card-games/cards.css', 'shared/game-responsive.css'],
+  bridge: ['card-games/cards.css', 'shared/game-responsive.css'],
+  solitaire: ['card-games/cards.css', 'shared/game-responsive.css'],
+  spider: ['card-games/cards.css', 'shared/game-responsive.css'],
+  uno: ['card-games/uno.css'],
+  snake: ['arcade-games/snake.css'],
+  reaction: ['arcade-games/arcade.css', 'shared/game-responsive.css'],
+  whack: ['arcade-games/arcade.css', 'shared/game-responsive.css'],
+  breakout: ['arcade-games/arcade.css', 'shared/game-responsive.css'],
+  maze: ['arcade-games/arcade.css', 'shared/game-responsive.css'],
+  sokoban: ['arcade-games/arcade.css', 'shared/game-responsive.css'],
+  memory: ['puzzle-games/puzzle.css', 'shared/game-responsive.css'],
+  lights: ['puzzle-games/puzzle.css', 'shared/game-responsive.css'],
+  sudoku: ['puzzle-games/puzzle.css', 'shared/game-responsive.css'],
+  puzzle15: ['puzzle-games/puzzle.css', 'shared/game-responsive.css'],
+  'killer-sudoku': ['puzzle-games/puzzle.css', 'shared/game-responsive.css'],
+  nonogram: ['puzzle-games/puzzle.css', 'shared/game-responsive.css'],
+  klotski: ['puzzle-games/puzzle.css', 'shared/game-responsive.css'],
+  link: ['puzzle-games/puzzle.css', 'shared/game-responsive.css'],
+  2048: ['puzzle-games/puzzle.css', 'shared/game-responsive.css'],
+  guess: ['puzzle-games/puzzle.css', 'shared/game-responsive.css'],
+  simon: ['puzzle-games/puzzle.css', 'shared/game-responsive.css'],
+  'water-sort': ['puzzle-games/puzzle.css', 'shared/game-responsive.css'],
+  idiom: ['puzzle-games/puzzle.css', 'shared/game-responsive.css'],
+  peg: ['puzzle-games/puzzle.css', 'shared/game-responsive.css'],
+  dots: ['board-games/board.css', 'shared/game-responsive.css'],
+  minesweeper: ['board-games/board.css', 'shared/game-responsive.css'],
+  tictactoe: ['board-games/board.css', 'shared/game-responsive.css'],
+  reversi: ['board-games/board.css', 'shared/game-responsive.css'],
+  xiangqi: ['board-games/board.css', 'shared/game-responsive.css'],
+  battleship: ['board-games/board.css', 'shared/game-responsive.css'],
+  checkers: ['board-games/board.css', 'shared/game-responsive.css'],
+  'chinese-checkers': ['board-games/board.css', 'shared/game-responsive.css'],
+  jungle: ['board-games/board.css', 'shared/game-responsive.css'],
+  ludo: ['board-games/board.css', 'shared/game-responsive.css'],
+  yahtzee: ['dice-games/dice.css'],
+  'snakes-ladders': ['dice-games/dice.css']
+};
+
+const HEAVY_GAMES = new Set(['sanguosha', 'monopoly', 'guandan']);
+
+const gameModulePromises = new Map();
+const gameStylePromises = new Map();
+
+function loadStylesheet(path) {
+  const href = assetUrl(path);
+  const existing = document.querySelector(`link[data-game-style="${path}"]`);
+  if (existing) return Promise.resolve(existing);
+  return new Promise((resolve, reject) => {
+    const link = document.createElement('link');
+    link.rel = 'stylesheet';
+    link.href = href;
+    link.dataset.gameStyle = path;
+    link.onload = () => resolve(link);
+    link.onerror = () => reject(new Error(`样式加载失败：${path}`));
+    document.head.appendChild(link);
+  });
+}
+
+function loadGameStyles(id) {
+  const files = GAME_STYLES[id] || [];
+  if (files.length === 0) return Promise.resolve([]);
+  if (!gameStylePromises.has(id)) {
+    const promise = Promise.all(files.map(loadStylesheet)).catch((error) => {
+      gameStylePromises.delete(id);
+      throw error;
+    });
+    gameStylePromises.set(id, promise);
+  }
+  return gameStylePromises.get(id);
+}
+
+function loadGame(id) {
+  const entry = GAME_MODULES[id];
+  if (!entry) return Promise.resolve(null);
+  if (!gameModulePromises.has(id)) {
+    const promise = import(assetUrl(entry[0]))
+      .then((module) => module[entry[1]])
+      .catch((error) => {
+        gameModulePromises.delete(id);
+        throw error;
+      });
+    gameModulePromises.set(id, promise);
+  }
+  return gameModulePromises.get(id);
+}
+
+function prefetchGame(id) {
+  if (!gameModulePromises.has(id)) {
+    loadGame(id).catch(() => {});
+  }
+  if (!gameStylePromises.has(id)) {
+    loadGameStyles(id).catch(() => {});
+  }
+}
+
 
 const FAV_KEY = 'lobby:favorites';
 const RECENT_KEY = 'lobby:recent';
 const CATEGORY_KEY = 'lobby:lastCategory';
 
 const categoryOrder = [
-  { key: 'all', label: '全部' },
-  { key: 'favorites', label: '★ 收藏' },
-  { key: 'arcade', label: '街机' },
-  { key: 'puzzle', label: '益智' },
-  { key: 'board', label: '棋盘' },
-  { key: 'dice', label: '骰子' },
-  { key: 'card', label: '纸牌' }
+  { key: 'all', label: '全部', icon: '✦' },
+  { key: 'favorites', label: '收藏', icon: '★' },
+  { key: 'arcade', label: '街机', icon: '🕹️' },
+  { key: 'puzzle', label: '益智', icon: '🧩' },
+  { key: 'board', label: '棋盘', icon: '♟️' },
+  { key: 'dice', label: '骰子', icon: '🎲' },
+  { key: 'card', label: '纸牌', icon: '🃏' }
 ];
 
 const categoryLabelMap = {
@@ -79,57 +182,6 @@ const categoryLabelMap = {
   '骰子桌游': 'dice',
   '纸牌桌游': 'card'
 };
-
-// 集中映射 id → mount 函数（避免在 games 数组里手写每个 mount）
-function mountFor(id) {
-  switch (id) {
-    case 'snake': return createSnakeGame;
-    case 'reaction': return createReactionGame;
-    case 'whack': return createWhackGame;
-    case 'breakout': return createBreakoutGame;
-    case 'maze': return createMazeGame;
-    case 'sokoban': return createSokobanGame;
-    case 'ping-pong': return createPingPongGame;
-    case 'memory': return createMemoryGame;
-    case 'lights': return createLightsGame;
-    case 'sudoku': return createSudokuGame;
-    case 'puzzle15': return createPuzzle15Game;
-    case 'killer-sudoku': return createKillerSudokuGame;
-    case 'nonogram': return createNonogramGame;
-    case 'klotski': return createKlotskiGame;
-    case 'link': return createLinkGame;
-    case '2048': return create2048Game;
-    case 'guess': return createGuessNumberGame;
-    case 'simon': return createSimonGame;
-    case 'water-sort': return createWaterSortGame;
-    case 'idiom': return createIdiomGame;
-    case 'peg': return createPegSolitaireGame;
-    case 'minesweeper': return createMinesweeperGame;
-    case 'tictactoe': return createTicTacToeGame;
-    case 'reversi': return createReversiGame;
-    case 'xiangqi': return createXiangqiGame;
-    case 'chinese-checkers': return createChineseCheckersGame;
-    case 'jungle': return createJungleGame;
-    case 'dots': return createDotsGame;
-    case 'spider': return createSpiderGame;
-    case 'freecell': return createFreecellGame;
-    case 'domino': return createDominoGame;
-    case 'uno': return createUnoGame;
-    case 'blackjack': return createBlackjackGame;
-    case 'bridge': return createBridgeGame;
-    case 'guandan': return createGuandanGame;
-    case 'sanguosha': return createSanguoshaGame;
-    case 'solitaire': return createSolitaireGame;
-    case 'monopoly': return createMonopolyGame;
-    case 'twenty-four': return createTwentyFourGame;
-    case 'ludo': return createLudoGame;
-    case 'snakes-ladders': return createSnakesLaddersGame;
-    case 'yahtzee': return createYahtzeeGame;
-    case 'baseball': return createBaseballGame;
-    case 'tetris': return createTetrisGame;
-    default: return null;
-  }
-}
 
 const games = [
   { id: 'snake', name: '经典贪吃蛇', icon: '🐍', tag: '街机', category: '街机动作', keywords: ['蛇', '方向键', '生存', '滑动'], summary: '经典生存吃分，手机上直接滑动操控。' },
@@ -169,7 +221,7 @@ const games = [
   { id: 'bridge', name: '五张梭哈', icon: '♣️', tag: '卡牌', category: '纸牌桌游', keywords: ['扑克', '牌型', '开牌'], summary: '发五张牌后可换最多 3 张，按牌型高低开牌决胜。' },
   { id: 'guandan', name: '掼蛋', icon: '🃏', tag: '卡牌', category: '纸牌桌游', keywords: ['掼蛋', '逢人配', '升级', '2v2'], summary: '江苏休闲规则人机 2v2，能压可不压，逢人配变牌、进贡升级。' },
   { id: 'solitaire', name: '纸牌接龙', icon: '♠️', tag: '卡牌', category: '纸牌桌游', keywords: ['扑克', '接龙', '基础堆'], summary: '经典单人接龙，抽牌、移牌并把牌送入基础堆。' },
-  { id: 'monopoly', name: '大富翁', icon: '🏘️', tag: '经营', category: '纸牌桌游', keywords: ['大富翁', 'Monopoly', '投骰', '买地', '收租', '建房', '交易', '拍卖', '大亨'], summary: '地产大亨·风云：世界巡回地图 40 城，8 位技能大亨、股票操纵、14 种道具互坑、住院坐牢、全场拍卖，AI 会埋雷射弹。' },
+  { id: 'monopoly', name: '大富翁', icon: '🏘️', tag: '经营', category: '纸牌桌游', keywords: ['大富翁', 'Monopoly', '投骰', '买地', '收租', '建房', '交易', '拍卖', '大亨'], summary: '地产大亨·风云：6 张真实地图各 100 地点（可选 60/40），三圈立体城市与缩略导航，21 类机构、股票、道具，AI 全策略。' },
   { id: 'twenty-four', name: '24 点', icon: '🔢', tag: '计算', category: '益智谜题', keywords: ['24点', '算术', '口算', '凑数'], summary: '4 张牌用 + - × ÷ 凑 24，提示解法、自动换题。' },
   { id: 'ludo', name: '飞行棋', icon: '🛫', tag: '骰子', category: '骰子桌游', keywords: ['飞行棋', 'Ludo', '骰子', '赛跑'], summary: '4 色经典飞行棋：骰出 6 起飞 + 撞飞对手 + 精确归巢。' },
   { id: 'snakes-ladders', name: '蛇梯棋', icon: '🪜', tag: '骰子', category: '骰子桌游', keywords: ['蛇梯棋', '梯子', '赛跑', '骰子'], summary: '掷骰爬梯避蛇，抢先精确抵达第 100 格。' },
@@ -178,7 +230,7 @@ const games = [
   { id: 'tetris', name: '俄罗斯方块', icon: '🟦', tag: '街机', category: '街机动作', keywords: ['俄罗斯方块', 'Tetris', '消行', '方块'], summary: '经典 7-bag 出牌 + SRS 旋转 + 硬降/软降 + 暂存 + 等级。' }
 ];
 
-const gameById = new Map(games.map((g) => [g.id, { ...g, mount: mountFor(g.id) }]));
+const gameById = new Map(games.map((g) => [g.id, g]));
 
 /* ============ 存储 ============ */
 
@@ -232,6 +284,17 @@ function saveLastCategory(key) {
   }
 }
 
+function loadPlayCounts() {
+  try {
+    const raw = JSON.parse(localStorage.getItem('lobby:play-counts') || '{}');
+    return raw && typeof raw === 'object' ? raw : {};
+  } catch {
+    return {};
+  }
+}
+
+let playCounts = loadPlayCounts();
+
 /* ============ DOM 元素 ============ */
 
 const sidebar = document.querySelector('#sidebar');
@@ -255,7 +318,19 @@ const gameShell = document.querySelector('#game-shell');
 const topbarFavorite = document.querySelector('#topbar-favorite');
 const fabFavorite = document.querySelector('#fab-favorite');
 
-let activeGameId = games[0].id;
+function initialGameId() {
+  const hash = window.location.hash.slice(1);
+  if (gameById.has(hash)) return hash;
+  try {
+    const lastGame = localStorage.getItem('lobby:lastGame');
+    if (lastGame && gameById.has(lastGame)) return lastGame;
+  } catch {
+    /* 忽略 */
+  }
+  return games[0].id;
+}
+
+let activeGameId = initialGameId();
 let activeInstance = null;
 let activeCategory = loadLastCategory();
 let searchText = '';
@@ -304,21 +379,27 @@ function formatRelativeTime(ms) {
 }
 
 function renderCategoryTabs() {
-  // 根据是否收藏决定显示哪些 tab
+  // 根据是否收藏决定显示哪些 tab，并直接显示数量，降低扫视成本
   const tabs = categoryOrder.filter((tab) => {
     if (tab.key === 'favorites' && favorites.length === 0) return false;
     if (tab.key === 'recent' && recent.length === 0) return false;
     return true;
   });
+  const countFor = (key) => {
+    if (key === 'all') return games.length;
+    if (key === 'favorites') return favorites.length;
+    return games.filter((game) => categoryLabelMap[game.category] === key).length;
+  };
   categoryTabs.innerHTML = tabs
     .map((tab) => `
       <button
         type="button"
         role="tab"
+        aria-label="${tab.label}，${countFor(tab.key)} 款"
         aria-checked="${tab.key === activeCategory}"
         class="sidebar-tab ${tab.key === activeCategory ? 'active' : ''}"
         data-category="${tab.key}"
-      >${tab.label}</button>
+      ><span class="sidebar-tab-icon" aria-hidden="true">${tab.icon}</span><span>${tab.label}</span><small>${countFor(tab.key)}</small></button>
     `)
     .join('');
 }
@@ -379,6 +460,7 @@ function sortGames(list) {
 }
 
 function renderGameList() {
+  playCounts = loadPlayCounts();
   const filtered = games.filter(matchesGame);
   if (filtered.length === 0) {
     gameList.innerHTML = `
@@ -413,11 +495,13 @@ function renderGameList() {
 
 function renderNavItem(game) {
   const fav = isFavorite(game.id);
+  const plays = playCounts[game.id] || 0;
+  const meta = plays >= 3 ? `常玩 ×${plays}` : plays > 0 ? `玩过 ×${plays}` : game.tag;
   return `
-    <div class="game-nav-item ${game.id === activeGameId ? 'active' : ''}" data-game-id="${game.id}" role="button" tabindex="0" title="${game.name}">
+    <div class="game-nav-item ${game.id === activeGameId ? 'active' : ''}" data-game-id="${game.id}" role="button" tabindex="0" title="${game.name} · ${game.tag}">
       <button type="button" class="game-fav-pin" data-fav-id="${game.id}" aria-label="收藏" aria-pressed="${fav}">${fav ? '★' : '☆'}</button>
       <span class="game-nav-icon" aria-hidden="true">${game.icon}</span>
-      <span class="game-nav-name">${game.name}</span>
+      <span class="game-nav-name"><span>${game.name}</span><small>${meta}</small></span>
     </div>
   `;
 }
@@ -435,11 +519,32 @@ function updateTopbarFavorite() {
   }
 }
 
-function mountGame(gameId) {
+let mountToken = 0;
+
+function renderGameSkeleton(game) {
+  gameShell.innerHTML = `
+    <section class="panel game-loading" aria-busy="true" aria-label="${game.name} 正在加载">
+      <div class="game-loading-hero">
+        <span>${game.icon}</span>
+        <div>
+          <strong>${game.name}</strong>
+          <small>${game.summary}</small>
+        </div>
+      </div>
+      <div class="game-loading-board">
+        <i></i><i></i><i></i><i></i>
+      </div>
+      <p>正在加载游戏模块…</p>
+    </section>
+  `;
+}
+
+async function mountGame(gameId) {
   const nextGame = gameById.get(gameId);
   if (!nextGame || !gameShell) {
     return;
   }
+  const token = ++mountToken;
 
   if (activeInstance && typeof activeInstance.destroy === 'function') {
     try {
@@ -449,19 +554,44 @@ function mountGame(gameId) {
       // 静默失败
     }
     activeInstance.destroy();
+    activeInstance = null;
   }
 
   activeGameId = gameId;
+  try {
+    localStorage.setItem('lobby:lastGame', gameId);
+  } catch {
+    /* 忽略 */
+  }
+  history.replaceState(null, '', `#${gameId}`);
   document.body.dataset.status = 'running';
   gameTitle.textContent = `${nextGame.icon} ${nextGame.name}`;
   gameSubtitle.textContent = nextGame.summary;
   gameTag.textContent = nextGame.tag;
-  const previousHtml = gameShell.innerHTML;
-  gameShell.innerHTML = '';
+  renderGameList();
+  updateTopbarFavorite();
+  renderGameSkeleton(nextGame);
+
   try {
-    activeInstance = nextGame.mount(gameShell);
+    const [mount] = await Promise.all([
+      loadGame(gameId),
+      loadGameStyles(gameId)
+    ]);
+    if (token !== mountToken) return;
+    if (typeof mount !== 'function') throw new Error(`未找到 ${nextGame.name} 的启动模块`);
+    gameShell.innerHTML = '';
+    activeInstance = mount(gameShell);
+    if (token !== mountToken) {
+      activeInstance?.destroy?.();
+      return;
+    }
+    gameShell.classList.remove('game-enter');
+    void gameShell.offsetWidth;
+    gameShell.classList.add('game-enter');
   } catch (err) {
+    if (token !== mountToken) return;
     console.error("[Game Lobby] mount failed:", gameId, err);
+    document.body.dataset.status = 'gameover';
     gameShell.innerHTML = `
       <div class="mount-error" style="padding:20px;border-radius:14px;background:rgba(255,90,90,0.12);border:1px solid rgba(255,90,90,0.4);color:#ffd0d0;margin:14px;">
         <h3 style="margin:0 0 8px 0;">⚠️ 游戏加载失败</h3>
@@ -470,14 +600,11 @@ function mountGame(gameId) {
         <pre style="margin-top:10px;white-space:pre-wrap;font-size:11px;opacity:0.7;max-height:200px;overflow:auto;">${(err && err.stack || String(err)).replace(/</g, '&lt;')}</pre>
       </div>
     `;
-    // 绑定重试
-    gameShell.querySelector('[data-action="retry"]')?.addEventListener('click', () => mountGame(gameId));
+    gameShell.querySelector('[data-action="retry"]')?.addEventListener('click', () => void mountGame(gameId));
     return;
   }
-  renderGameList();
   markPlayed(gameId);
   updateRecent();
-  updateTopbarFavorite();
 
   if (isSidebarOverlayMode()) {
     setSidebarOpen(false);
@@ -548,7 +675,7 @@ gameList?.addEventListener('click', (event) => {
     setSidebarOpen(false);
     return;
   }
-  mountGame(id);
+  void mountGame(id);
   setSidebarOpen(false);
 });
 
@@ -560,6 +687,12 @@ gameList?.addEventListener('keydown', (event) => {
   if (event.target.classList.contains('game-fav-pin')) return;
   event.preventDefault();
   item.click();
+});
+
+gameList?.addEventListener('pointerover', (event) => {
+  const item = event.target.closest('.game-nav-item');
+  if (!(item instanceof HTMLElement) || !item.dataset.gameId) return;
+  prefetchGame(item.dataset.gameId);
 });
 
 favoritesGrid?.addEventListener('click', (event) => {
@@ -575,14 +708,14 @@ favoritesGrid?.addEventListener('click', (event) => {
   }
   const btn = event.target.closest('[data-game-id]');
   if (!(btn instanceof HTMLElement)) return;
-  mountGame(btn.dataset.gameId);
+  void mountGame(btn.dataset.gameId);
   setSidebarOpen(false);
 });
 
 recentList?.addEventListener('click', (event) => {
   const btn = event.target.closest('[data-game-id]');
   if (!(btn instanceof HTMLElement)) return;
-  mountGame(btn.dataset.gameId);
+  void mountGame(btn.dataset.gameId);
   setSidebarOpen(false);
 });
 
@@ -594,11 +727,27 @@ sidebarBackdrop?.addEventListener('click', () => {
   setSidebarOpen(false);
 });
 
+function isTypingTarget(target) {
+  return target instanceof HTMLElement && (
+    target instanceof HTMLInputElement
+    || target instanceof HTMLTextAreaElement
+    || target instanceof HTMLSelectElement
+    || target.isContentEditable
+  );
+}
+
 document.addEventListener('keydown', (event) => {
   if (event.key === 'Escape') {
     if (!document.body.classList.contains('sidebar-open')) return;
     setSidebarOpen(false);
+    return;
   }
+  const wantsSearch = event.key === '/' || ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k');
+  if (!wantsSearch || isTypingTarget(event.target) || !gameSearch) return;
+  event.preventDefault();
+  if (isSidebarOverlayMode()) setSidebarOpen(true);
+  gameSearch.focus();
+  gameSearch.select();
 });
 
 topbarFavorite?.addEventListener('click', () => toggleFavorite(activeGameId));
@@ -633,6 +782,21 @@ function flashHeart() {
   window.setTimeout(() => fabFavorite.classList.remove('heartbeat'), 700);
 }
 
+function scheduleIdlePrefetch() {
+  const ids = [...new Set([
+    ...favorites.slice(0, 3),
+    ...recent.slice(0, 2).map((entry) => entry.id)
+  ])].filter((id) => id !== activeGameId && gameById.has(id) && !HEAVY_GAMES.has(id));
+  if (!ids.length) return;
+  const run = () => {
+    ids.slice(0, 3).forEach((id, index) => {
+      window.setTimeout(() => prefetchGame(id), index * 600);
+    });
+  };
+  if ('requestIdleCallback' in window) window.requestIdleCallback(run, { timeout: 2500 });
+  else window.setTimeout(run, 900);
+}
+
 /* ============ 启动 ============ */
 
 if (gameCount) {
@@ -644,4 +808,5 @@ updateRecent();
 renderCategoryTabs();
 renderGameList();
 mountAchievementsUi(document);
-mountGame(activeGameId);
+void mountGame(activeGameId);
+scheduleIdlePrefetch();

@@ -296,7 +296,7 @@ export function createSnakeGame(root) {
     },
     getResultStats() {
       return {
-        won: state.status === 'gameover',
+        won: false,
         score: state.score,
         perfect: false,
         timeMs: state.startTime ? performance.now() - state.startTime : 0

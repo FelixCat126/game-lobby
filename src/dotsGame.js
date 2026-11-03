@@ -103,6 +103,20 @@ function chooseAiEdge(state) {
   return safe[0];
 }
 
+function applyEdge(stateArg, edge, owner) {
+  // 与 playEdge 相同的状态变更，但作用于任意状态（AI 模拟用）
+  if (edge.type === 'h') {
+    stateArg.hEdges[edge.y][edge.x] = owner;
+  } else {
+    stateArg.vEdges[edge.y][edge.x] = owner;
+  }
+  edgeNeighborBoxes(edge).forEach(([x, y]) => {
+    if (inBounds(x, y) && !stateArg.boxes[y][x] && boxEdgeCount(stateArg, x, y) === 4) {
+      stateArg.boxes[y][x] = owner;
+    }
+  });
+}
+
 function simulateGiveAwayChain(state, edge) {
   // 模拟下 edge（必然送格）后，对手吃掉 chain 还会迫使我方再送的边数
   const test = cloneState(state);

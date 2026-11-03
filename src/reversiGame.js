@@ -255,6 +255,8 @@ export function createReversiGame(root) {
   let ended = false;
   let skipped = false;
   let busy = false;
+  let aiTimerId = 0;
+  let aiEpoch = 0;
 
   function currentHuman() {
     if (mode === 'pvp') return true;
@@ -315,7 +317,9 @@ export function createReversiGame(root) {
     }
     busy = true;
     render();
-    window.setTimeout(() => {
+    const myEpoch = aiEpoch;
+    aiTimerId = window.setTimeout(() => {
+      if (myEpoch !== aiEpoch) { busy = false; return; }
       const move = aiMove(board, current);
       busy = false;
       if (!move) {
@@ -370,6 +374,9 @@ export function createReversiGame(root) {
   }
 
   function onReset() {
+    aiEpoch += 1;
+    if (aiTimerId) clearTimeout(aiTimerId);
+    aiTimerId = 0;
     board = createBoard();
     current = 'black';
     ended = false;
@@ -406,8 +413,17 @@ export function createReversiGame(root) {
       boardEl.removeEventListener('click', onBoardClick);
       resetButton.removeEventListener('click', onReset);
       modeEl.removeEventListener('click', onModeClick);
+      aiEpoch += 1;
+      if (aiTimerId) clearTimeout(aiTimerId);
       root.innerHTML = '';
     },
-    resize() {}
+    resize() {},
+    getResultStats() {
+      if (!ended) return { won: false };
+      const black = countPieces(board, 'black');
+      const white = countPieces(board, 'white');
+      const humanColor = mode === 'ai-black' ? 'white' : 'black';
+      return { won: humanColor === 'black' ? black > white : white > black };
+    }
   };
 }

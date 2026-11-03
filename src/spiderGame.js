@@ -139,6 +139,7 @@ export function createSpiderGame(root) {
   let columns = [];
   let stock = [];
   let completed = 0;
+  let won = false;
   let moves = 0;
   let selected = null; // { col, index }
   let undoStack = [];
@@ -250,6 +251,7 @@ export function createSpiderGame(root) {
         if (allSameSuit && descending && fromKing && tail.every((card) => card.faceUp)) {
           column.splice(-13);
           completed += 1;
+          if (completed === 8) won = true;
           revealTops();
           collected = true;
           again = true;
@@ -564,6 +566,9 @@ export function createSpiderGame(root) {
       difficultyEl.removeEventListener('click', onDifficultyClick);
       root.innerHTML = '';
     },
-    resize() {}
+    resize() {},
+    getResultStats() {
+      return { won };
+    }
   };
 }

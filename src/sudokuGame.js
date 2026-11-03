@@ -349,6 +349,9 @@ export function createSudokuGame(root) {
       difficultyEl.removeEventListener('click', onDifficultyClick);
       root.innerHTML = '';
     },
-    resize() {}
+    resize() {},
+    getResultStats() {
+      return { won, timeMs: won && startTime ? performance.now() - startTime : 0 };
+    }
   };
 }

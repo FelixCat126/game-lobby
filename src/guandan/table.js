@@ -104,11 +104,10 @@ export function playCards(table, seat, cards) {
       return { ok: true, finished: true, place: table.finishedSeats.length, immediate: true };
     }
 
-    // 头游后其队友继续；头游固定下一家出牌
+    // 头游后其队友继续；最后一手保留在场，其余玩家仍可炸/压（G11）
     if (table.finishedSeats.length === 1) {
       table.turn = nextSeat(seat);
-      table.current = null;
-      table.lastPlay = null;
+      table.current = { seat, combo };
       table.passes = 0;
       return { ok: true, finished: true, place: 1, nextTurn: table.turn };
     }

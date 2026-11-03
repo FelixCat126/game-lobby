@@ -184,7 +184,7 @@ export function createBattleshipGame(root) {
     if (outcome?.result === 'miss') {
       phase = 'enemy-turn';
       render();
-      window.setTimeout(enemyFire, 700);
+      aiTimerId = window.setTimeout(enemyFire, 700);
     }
   }
 
@@ -299,7 +299,11 @@ export function createBattleshipGame(root) {
     playerFire(Number(cell.dataset.x), Number(cell.dataset.y));
   }
 
+  let aiTimerId = 0;
+
   function onRestart() {
+    if (aiTimerId) clearTimeout(aiTimerId);
+    aiTimerId = 0;
     deploy();
   }
 
@@ -314,6 +318,7 @@ export function createBattleshipGame(root) {
       enemyGridEl.removeEventListener('click', onEnemyClick);
       redeployButton.removeEventListener('click', deploy);
       restartButton.removeEventListener('click', onRestart);
+      if (aiTimerId) clearTimeout(aiTimerId);
       root.innerHTML = '';
     },
     resize() {}

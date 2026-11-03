@@ -47,15 +47,16 @@ const SHAPES = {
 };
 
 // SRS 踢墙偏移（JLSTZ 通用，I 单独）
+// 标准 SRS（y 向上约定，tryRotate 里用 piece.y - ky 应用）
 const KICKS_JLSTZ = {
-  '0>1': [[0,0],[-1,0],[-1,-1],[0,2],[-1,2]],
-  '1>0': [[0,0],[1,0],[1,1],[0,-2],[1,-2]],
-  '1>2': [[0,0],[1,0],[1,1],[0,-2],[1,-2]],
-  '2>1': [[0,0],[-1,0],[-1,-1],[0,2],[-1,2]],
-  '2>3': [[0,0],[1,0],[1,-1],[0,2],[1,2]],
-  '3>2': [[0,0],[-1,0],[-1,1],[0,-2],[-1,-2]],
-  '3>0': [[0,0],[-1,0],[-1,1],[0,-2],[-1,-2]],
-  '0>3': [[0,0],[1,0],[1,-1],[0,2],[1,2]]
+  '0>1': [[0,0],[-1,0],[-1,1],[0,-2],[-1,-2]],
+  '1>0': [[0,0],[1,0],[1,-1],[0,2],[1,2]],
+  '1>2': [[0,0],[1,0],[1,-1],[0,2],[1,2]],
+  '2>1': [[0,0],[-1,0],[-1,1],[0,-2],[-1,-2]],
+  '2>3': [[0,0],[1,0],[1,1],[0,-2],[1,-2]],
+  '3>2': [[0,0],[-1,0],[-1,-1],[0,2],[-1,2]],
+  '3>0': [[0,0],[-1,0],[-1,-1],[0,2],[-1,2]],
+  '0>3': [[0,0],[1,0],[1,1],[0,-2],[1,-2]]
 };
 
 const KICKS_I = {
@@ -112,7 +113,9 @@ function movePiece(piece, dx, dy) {
 function tryRotate(board, piece, dir) {
   const from = piece.rot;
   const to = (from + dir + 4) % 4;
-  const newCells = SHAPES[piece.type][to].map(([x, y]) => ({ x, y }));
+  const shapeStates = SHAPES[piece.type];
+  if (shapeStates.length === 1) return piece; // O 块旋转无效
+  const newCells = (shapeStates[to] ?? shapeStates[from]).map(([x, y]) => ({ x, y }));
   const kicks = piece.type === 'I' ? KICKS_I : KICKS_JLSTZ;
   const list = kicks[`${from}>${to}`] || [[0, 0]];
   for (const [kx, ky] of list) {
@@ -286,50 +289,40 @@ export function createTetrisGame(root) {
   }
 
   function drawBoard() {
-    const rows = [];
+    // 二维网格统一合成：锁定格 + 影子 + 活动块，避免字符串手术错位
+    const grid = [];
     for (let y = HIDDEN_ROWS; y < TOTAL_ROWS; y += 1) {
-      const cells = [];
+      const rowCells = [];
       for (let x = 0; x < COLS; x += 1) {
         const v = board[y][x];
-        if (v) {
-          cells.push(`<div class="ts-cell locked" style="background:${cellColor(v)}"></div>`);
-        } else {
-          cells.push(`<div class="ts-cell empty"></div>`);
-        }
+        rowCells.push(v ? { cls: 'locked', color: cellColor(v) } : { cls: 'empty', color: '' });
       }
-      rows.push(cells.join(''));
+      grid.push(rowCells);
     }
-    // 叠加当前 piece + 影子
     if (piece) {
       const ghost = ghostPosition(board, piece);
-      // 影子
       for (const c of ghost.cells) {
         const x = c.x + ghost.x;
         const y = c.y + ghost.y;
         if (y < HIDDEN_ROWS || y >= TOTAL_ROWS) continue;
         if (x < 0 || x >= COLS) continue;
-        const idx = (y - HIDDEN_ROWS) * COLS + x;
-        const html = rows[Math.floor(idx / COLS)];
-        if (html) {
-          const segs = html.match(/<div class="ts-cell[^"]*"><\/div>/g);
-          if (segs && segs[idx % COLS]) {
-            rows[y - HIDDEN_ROWS] = rows[y - HIDDEN_ROWS].replace(segs[idx % COLS], `<div class="ts-cell ghost"></div>`);
-          }
+        if (grid[y - HIDDEN_ROWS][x].cls === 'empty') {
+          grid[y - HIDDEN_ROWS][x] = { cls: 'ghost', color: '' };
         }
       }
-      // 主体
       for (const c of piece.cells) {
         const x = c.x + piece.x;
         const y = c.y + piece.y;
         if (y < HIDDEN_ROWS || y >= TOTAL_ROWS) continue;
         if (x < 0 || x >= COLS) continue;
-        const cell = `<div class="ts-cell active" style="background:${cellColor(piece.type)}"></div>`;
-        const before = rows[y - HIDDEN_ROWS].slice(0, x * 50);
-        const after = rows[y - HIDDEN_ROWS].slice((x + 1) * 50);
-        rows[y - HIDDEN_ROWS] = before + cell + after;
+        grid[y - HIDDEN_ROWS][x] = { cls: 'active', color: cellColor(piece.type) };
       }
     }
-    boardEl.innerHTML = rows.join('');
+    boardEl.innerHTML = grid.map((row) => row.map((cell) => {
+      if (cell.cls === 'locked') return `<div class="ts-cell locked" style="background:${cell.color}"></div>`;
+      if (cell.cls === 'active') return `<div class="ts-cell active" style="background:${cell.color}"></div>`;
+      return `<div class="ts-cell ${cell.cls}"></div>`;
+    }).join('')).join('');
   }
 
   function render() {
@@ -363,11 +356,10 @@ export function createTetrisGame(root) {
 
   function spawn() {
     if (nextType === null) {
-      nextQueue = nextQueue.concat(makeBag());
-      nextType = nextQueue.shift();
+      nextType = nextFromQueue();
     }
     const type = nextType;
-    nextType = nextQueue.shift();
+    nextType = nextFromQueue();
     const fresh = makePiece(type);
     if (!tryMove(board, fresh, 0, 0)) {
       phase = 'over';
@@ -389,6 +381,8 @@ export function createTetrisGame(root) {
     phase = 'playing';
     spawn();
     lastDrop = performance.now();
+    if (dropTimer) cancelAnimationFrame(dropTimer);
+    gameLoop();
     render();
   }
 

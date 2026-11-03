@@ -37,11 +37,27 @@ function createBoard() {
     board.push(line);
   }
 
+  return board;
+}
+
+function placeMines(board, safeRow, safeCol) {
+  // 首点及其 8 邻域保持无雷
+  const forbidden = new Set();
+  for (let dy = -1; dy <= 1; dy += 1) {
+    for (let dx = -1; dx <= 1; dx += 1) {
+      const row = safeRow + dy;
+      const col = safeCol + dx;
+      if (row >= 0 && row < ROWS && col >= 0 && col < COLS) forbidden.add(`${row},${col}`);
+    }
+  }
+
   let placed = 0;
-  while (placed < MINE_COUNT) {
+  let guard = 0;
+  while (placed < MINE_COUNT && guard < 10000) {
+    guard += 1;
     const row = Math.floor(Math.random() * ROWS);
     const col = Math.floor(Math.random() * COLS);
-    if (board[row][col].mine) {
+    if (board[row][col].mine || forbidden.has(`${row},${col}`)) {
       continue;
     }
     board[row][col].mine = true;
@@ -118,6 +134,7 @@ export function createMinesweeperGame(root) {
   applyBoardSpec();
   let board = createBoard();
   let status = 'running';
+  let minesPlaced = false;
   let flagMode = false;
 
   function countFlags() {
@@ -234,6 +251,7 @@ export function createMinesweeperGame(root) {
   function resetGame() {
     board = createBoard();
     status = 'running';
+    minesPlaced = false;
     renderBoard();
   }
 
@@ -252,6 +270,11 @@ export function createMinesweeperGame(root) {
     const cell = board[row][col];
     if (cell.flagged || cell.revealed) {
       return;
+    }
+
+    if (!minesPlaced) {
+      placeMines(board, row, col);
+      minesPlaced = true;
     }
 
     if (cell.mine) {
@@ -368,6 +391,9 @@ export function createMinesweeperGame(root) {
       flagModeButton?.removeEventListener('click', onFlagMode);
       root.innerHTML = '';
     },
-    resize() {}
+    resize() {},
+    getResultStats() {
+      return { won: status === 'won' };
+    }
   };
 }

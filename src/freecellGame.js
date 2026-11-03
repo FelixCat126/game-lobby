@@ -213,6 +213,7 @@ export function createFreecellGame(root) {
   const freecellEl = root.querySelector('[data-role="freecells"]');
 
   let table = null;
+  let won = false;
   let history = [];
   let timerId = 0;
 
@@ -228,6 +229,7 @@ export function createFreecellGame(root) {
     freeEl.textContent = String(freeCellCount(table));
     timeEl.textContent = formatTime(performance.now() - table.startTime);
     if (table.won) {
+      won = true;
       statusEl && (statusEl.textContent = '通关');
     }
 
@@ -283,7 +285,7 @@ export function createFreecellGame(root) {
     if (!table.selected) return false;
     const col = table.tableau[colIndex];
     const top = col.slice(-1)[0];
-    const cards = table.selected.cards;
+    const cards = table.selected.cards ?? (table.selected.cell !== undefined ? [table.freeCells[table.selected.cell]].filter(Boolean) : []);
     if (cards.length === 0) return false;
     if (cards.length === 1) {
       // 单张：可去花色堆或接龙位或空列
@@ -382,7 +384,7 @@ export function createFreecellGame(root) {
     // 落点
     if (target.dataset.foundation) {
       const suit = target.dataset.foundation;
-      const card = cards[0];
+      const card = getSelectedCards()[0];
       if (card && canPlaceOnFoundation(table.foundations[suit], card)) {
         moveTo({ foundation: suit });
         return;
@@ -459,6 +461,9 @@ export function createFreecellGame(root) {
       root.querySelector('[data-action="restart"]')?.removeEventListener('click', onRestart);
       root.innerHTML = '';
     },
-    resize() {}
+    resize() {},
+    getResultStats() {
+      return { won };
+    }
   };
 }

@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "node scripts/dev-server.mjs",
-    "test": "node --test"
+    "test": "node --test",
+    "manifest": "node scripts/build-manifest.mjs"
   }
 }

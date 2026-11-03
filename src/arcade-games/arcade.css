@@ -1,0 +1,319 @@
+/* ============================================================
+   街机动作组专用样式（反应 / 打地鼠 / 打砖块 / 迷宫 / 推箱子）
+   由全局 style.css 拆分而来；进入对应游戏时按需加载。
+   ============================================================ */
+
+/* ============================================================
+   街机动作
+   ============================================================ */
+
+.reaction-stage {
+  flex: 1;
+  min-height: 280px;
+  position: relative;
+  border-radius: 22px;
+  border: 1px solid rgba(126, 178, 224, 0.12);
+  background:
+    radial-gradient(circle at 50% 20%, rgba(74, 176, 224, 0.13), transparent 26%),
+    linear-gradient(180deg, rgba(11, 27, 41, 0.95), rgba(5, 17, 27, 0.98));
+  overflow: hidden;
+}
+
+.reaction-overlay {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  gap: 10px;
+  text-align: center;
+  padding: 24px;
+  background: rgba(3, 10, 18, 0.42);
+  color: var(--text);
+  z-index: 2;
+}
+
+.reaction-overlay strong {
+  font-size: 28px;
+  letter-spacing: 0.4px;
+}
+
+.reaction-overlay span {
+  color: var(--muted);
+  line-height: 1.5;
+}
+
+.reaction-target {
+  position: absolute;
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 204, 126, 0.4);
+  background:
+    radial-gradient(circle at 35% 30%, rgba(255, 250, 224, 0.8), transparent 24%),
+    linear-gradient(180deg, #ffca60, #e15e1c);
+  color: #2d1308;
+  font-size: 18px;
+  font-weight: 700;
+  box-shadow:
+    0 14px 30px rgba(2, 8, 20, 0.4),
+    0 0 24px rgba(255, 170, 70, 0.3),
+    inset 0 1px 0 rgba(255, 255, 255, 0.28);
+  cursor: pointer;
+  animation: target-pop 160ms ease;
+}
+
+@keyframes target-pop {
+  from {
+    transform: scale(0.6);
+    opacity: 0;
+  }
+  to {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+.whack-board {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  max-width: 620px;
+  width: 100%;
+  margin: 10px auto 0;
+}
+
+.whack-hole {
+  aspect-ratio: 1;
+  border-radius: 24px;
+  position: relative;
+  overflow: hidden;
+  border: 1px solid rgba(126, 178, 224, 0.13);
+  background:
+    linear-gradient(180deg, rgba(20, 46, 68, 0.95), rgba(8, 22, 34, 0.98));
+}
+
+.whack-hole::before {
+  content: "";
+  position: absolute;
+  inset: auto 14% 14% 14%;
+  height: 26%;
+  border-radius: 999px;
+  background: linear-gradient(180deg, rgba(11, 24, 36, 0.98), rgba(4, 10, 16, 0.98));
+}
+
+.whack-hole-inner {
+  position: absolute;
+  left: 50%;
+  bottom: -42%;
+  transform: translateX(-50%);
+  width: 54%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: clamp(22px, 2.6vw, 34px);
+  font-weight: 800;
+  color: #2b1208;
+  background:
+    radial-gradient(circle at 35% 30%, rgba(255, 236, 215, 0.88), transparent 24%),
+    linear-gradient(180deg, #ffbf80, #c7692a);
+  transition: bottom 140ms ease;
+}
+
+.whack-hole.active .whack-hole-inner {
+  bottom: 18%;
+}
+
+.maze-board {
+  display: grid;
+  grid-template-columns: repeat(var(--maze-size, 13), minmax(0, 1fr));
+  gap: 4px;
+  max-width: 600px;
+  width: 100%;
+  margin: 8px auto 0;
+  padding: 12px;
+  border-radius: 20px;
+  border: 1px solid rgba(126, 178, 224, 0.14);
+  background:
+    radial-gradient(circle at top, rgba(56, 132, 178, 0.16), transparent 38%),
+    linear-gradient(180deg, rgba(14, 33, 52, 0.96), rgba(5, 15, 26, 0.98));
+}
+
+.maze-cell {
+  aspect-ratio: 1;
+  border-radius: 7px;
+  background: rgba(140, 200, 240, 0.16);
+  transition: background 120ms ease, opacity 160ms ease;
+}
+
+.maze-cell.wall {
+  background:
+    linear-gradient(180deg, rgba(37, 69, 92, 0.96), rgba(12, 29, 44, 0.98));
+}
+
+.maze-cell.exit {
+  background:
+    linear-gradient(180deg, #ffc05e, #bf6922);
+  box-shadow: 0 0 14px rgba(255, 192, 94, 0.4);
+}
+
+.maze-cell.player {
+  background:
+    radial-gradient(circle at 35% 30%, rgba(255, 255, 255, 0.72), transparent 24%),
+    linear-gradient(180deg, #58dba0, #19734c);
+  box-shadow: 0 0 14px rgba(88, 219, 160, 0.5);
+}
+
+.maze-cell.fog-hidden {
+  background: rgba(4, 10, 20, 0.92);
+  box-shadow: none;
+}
+
+.maze-cell.fog-hidden.exit-beacon {
+  background:
+    radial-gradient(circle at 50% 50%, rgba(255, 192, 94, 0.32), rgba(4, 10, 20, 0.92) 68%);
+  box-shadow: 0 0 10px rgba(255, 192, 94, 0.14);
+  animation: beacon-pulse 2.4s ease-in-out infinite;
+}
+
+@keyframes beacon-pulse {
+  0%, 100% { opacity: 0.7; }
+  50% { opacity: 1; }
+}
+
+.maze-cell.fog-dim {
+  opacity: 0.42;
+}
+
+.maze-controls {
+  margin-top: 12px;
+}
+
+.sokoban-board {
+  --sokoban-cols: 8;
+  display: grid;
+  grid-template-columns: repeat(var(--sokoban-cols), minmax(0, 42px));
+  gap: 4px;
+  width: max-content;
+  max-width: 100%;
+  margin: 8px auto 0;
+  padding: 10px;
+  border-radius: 20px;
+  border: 1px solid rgba(126, 178, 224, 0.14);
+  background:
+    radial-gradient(circle at top, rgba(56, 132, 178, 0.16), transparent 38%),
+    linear-gradient(180deg, rgba(14, 33, 52, 0.96), rgba(5, 15, 26, 0.98));
+}
+
+.sokoban-cell {
+  width: 42px;
+  height: 42px;
+  border-radius: 11px;
+  background: linear-gradient(180deg, rgba(22, 50, 72, 0.94), rgba(10, 26, 38, 0.98));
+  position: relative;
+}
+
+.sokoban-cell.wall {
+  background:
+    linear-gradient(180deg, rgba(84, 104, 118, 0.98), rgba(34, 45, 54, 0.98));
+}
+
+.sokoban-cell.target::after {
+  content: "";
+  position: absolute;
+  inset: 11px;
+  border-radius: 50%;
+  border: 2px dashed rgba(255, 211, 118, 0.72);
+}
+
+.sokoban-cell.box::before {
+  content: "";
+  position: absolute;
+  inset: 7px;
+  border-radius: 9px;
+  background:
+    linear-gradient(180deg, #ffc96c, #b66526);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28);
+}
+
+.sokoban-cell.filled::before {
+  background:
+    linear-gradient(180deg, #69e79f, #1d7b4a);
+}
+
+.sokoban-cell.player::after {
+  content: "";
+  position: absolute;
+  inset: 9px;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 35% 30%, rgba(255, 255, 255, 0.72), transparent 24%),
+    linear-gradient(180deg, #6edcff, #1679a4);
+}
+
+.breakout-canvas {
+  width: 100%;
+  max-width: 560px;
+  aspect-ratio: 3 / 2;
+  margin: 8px auto 0;
+  border-radius: 20px;
+  border: 1px solid rgba(126, 178, 224, 0.14);
+  background: #08131f;
+  display: block;
+  touch-action: none;
+  cursor: grab;
+}
+
+.breakout-controls {
+  margin-top: 12px;
+}
+
+/* ---------- 反应挑战：飘字 / 待机视觉 / 目标脉冲 ---------- */
+
+.reaction-overlay-icon {
+  font-size: 44px;
+  line-height: 1;
+  filter: drop-shadow(0 6px 14px rgba(2, 8, 20, 0.5));
+}
+
+.reaction-target-glow {
+  position: absolute;
+  width: 220px;
+  height: 220px;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 170, 70, 0.14), transparent 62%);
+  pointer-events: none;
+}
+
+.reaction-target::after {
+  content: "";
+  position: absolute;
+  inset: -9px;
+  border-radius: 50%;
+  border: 2px dashed rgba(255, 214, 140, 0.65);
+  animation: target-ring 1.6s linear infinite;
+}
+
+@keyframes target-ring {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+.reaction-float {
+  position: absolute;
+  z-index: 3;
+  font-size: 15px;
+  font-weight: 800;
+  color: #ffe9b8;
+  text-shadow: 0 2px 6px rgba(2, 8, 20, 0.6);
+  pointer-events: none;
+  animation: float-up 600ms ease-out forwards;
+}
+
+@keyframes float-up {
+  from { opacity: 1; transform: translateY(0); }
+  to { opacity: 0; transform: translateY(-26px); }
+}

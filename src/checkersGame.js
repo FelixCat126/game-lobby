@@ -252,6 +252,10 @@ export function createCheckersGame(root) {
     // 点选棋子
     const piece = board[y][x];
     if (piece && piece.side === PLAYER.BLACK) {
+      if (selected && legalMoves.length > 0) {
+        // 强制连吃中：只允许走当前 legalMoves 目标
+        return;
+      }
       const moves = listAllMoves(board, PLAYER.BLACK).filter((m) => m.from.x === x && m.from.y === y);
       if (moves.length > 0) {
         selected = { x, y };
@@ -286,9 +290,14 @@ export function createCheckersGame(root) {
         selected = { x, y };
         legalMoves = moreJumps;
         render();
-        // AI 不会强制连吃（黑方是玩家）
         if (turn === PLAYER.BLACK) {
           messageEl.textContent = '继续吃子！';
+        } else {
+          // AI 连吃未完：继续调度，否则轮次卡死
+          window.setTimeout(() => {
+            const jump = listJumpMoves(board, move.to.x, move.to.y)[0];
+            if (jump && turn === PLAYER.WHITE) doMove(jump);
+          }, 600);
         }
         return;
       }
@@ -318,7 +327,8 @@ export function createCheckersGame(root) {
     }
     render();
     if (turn === PLAYER.WHITE) {
-      window.setTimeout(() => {
+      aiTimerId = window.setTimeout(() => {
+        aiTimerId = 0;
         const move = aiMove(board, PLAYER.WHITE);
         if (move) doMove(move);
       }, 600);
@@ -326,6 +336,8 @@ export function createCheckersGame(root) {
   }
 
   function onRestart() {
+    if (aiTimerId) clearTimeout(aiTimerId);
+    aiTimerId = 0;
     board = createBoard();
     turn = PLAYER.BLACK;
     selected = null;
@@ -336,6 +348,7 @@ export function createCheckersGame(root) {
   }
 
   // 补充缺失变量（移上来修个小遗漏）
+  let aiTimerId = 0;
   let messageEl = null;
   messageEl = root.querySelector('.help');
   if (!messageEl) {
@@ -351,6 +364,7 @@ export function createCheckersGame(root) {
     destroy() {
       boardEl.removeEventListener('click', onBoardClick);
       root.querySelector('[data-action="restart"]')?.removeEventListener('click', onRestart);
+      if (aiTimerId) clearTimeout(aiTimerId);
       root.innerHTML = '';
     },
     resize() {}

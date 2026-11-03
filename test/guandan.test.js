@@ -75,9 +75,9 @@ test('同花顺 vs 普通顺子', () => {
 test('连对与钢板', () => {
   assert.equal(id(['6S', '6D', '7S', '7H', '8S', '8D']).type, 'pairRun');
   assert.equal(id(['6S', '6D', '7S', '7D', '8S', '8D']).type, 'pairRun'); // 万能不缺位
-  assert.equal(id(['6S', '6D', '7S', '8S', '8D', '5H']), null); // 自然牌散，万能凑不齐
+  assert.equal(id(['6S', '6D', '7S', '8S', '8D', '5H']).type, 'pairRun'); // 单张万能可补连对缺口（G4）
   assert.equal(id(['9S', '9D', '9H', '10S', '10D', '10H']).type, 'tripleRun');
-  assert.equal(id(['9S', '9D', '10S', '10D', '10H', '5H']), null); // 钢板三张必须完整
+  assert.equal(id(['9S', '9D', '10S', '10D', '10H', '5H']).type, 'tripleRun'); // 单张万能可补钢板缺口（G4）
 });
 
 test('炸弹识别', () => {

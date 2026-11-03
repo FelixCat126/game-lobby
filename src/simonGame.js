@@ -133,16 +133,17 @@ export function createSimonGame(root) {
       return;
     }
 
-    await flashPad(key);
-
+    // 先同步校验并推进，再播放闪烁：快速连点不会并发读到旧 playerIndex
     if (sequence[playerIndex] !== key) {
       locked = true;
       syncStatus('失败', 'gameover');
+      flashPad(key);
       return;
     }
 
     playerIndex += 1;
     syncStatus('作答中', 'running');
+    flashPad(key);
 
     if (playerIndex === sequence.length) {
       locked = true;

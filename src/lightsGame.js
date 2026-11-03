@@ -4,21 +4,29 @@ function keyFor(row, col) {
   return `${row}-${col}`;
 }
 
+function toggleSet(lit, row, col) {
+  const cellKey = keyFor(row, col);
+  if (lit.has(cellKey)) lit.delete(cellKey);
+  else lit.add(cellKey);
+  for (const [dr, dc] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) {
+    const nr = row + dr;
+    const nc = col + dc;
+    if (nr < 0 || nr >= GRID_SIZE || nc < 0 || nc >= GRID_SIZE) continue;
+    const k = keyFor(nr, nc);
+    if (lit.has(k)) lit.delete(k);
+    else lit.add(k);
+  }
+}
+
 function createGrid() {
+  // 从全灭状态随机施加点击生成：保证必然可解
   const lit = new Set();
-
-  for (let row = 0; row < GRID_SIZE; row += 1) {
-    for (let col = 0; col < GRID_SIZE; col += 1) {
-      if (Math.random() > 0.5) {
-        lit.add(keyFor(row, col));
-      }
-    }
+  const clicks = 3 + Math.floor(Math.random() * 5); // 3~7 次
+  for (let i = 0; i < clicks; i += 1) {
+    const row = Math.floor(Math.random() * GRID_SIZE);
+    const col = Math.floor(Math.random() * GRID_SIZE);
+    toggleSet(lit, row, col);
   }
-
-  if (lit.size === 0) {
-    lit.add(keyFor(2, 2));
-  }
-
   return lit;
 }
 
@@ -65,18 +73,6 @@ export function createLightsGame(root) {
     return lit.has(keyFor(row, col));
   }
 
-  function toggle(row, col) {
-    if (row < 0 || row >= GRID_SIZE || col < 0 || col >= GRID_SIZE) {
-      return;
-    }
-
-    const key = keyFor(row, col);
-    if (lit.has(key)) {
-      lit.delete(key);
-    } else {
-      lit.add(key);
-    }
-  }
 
   function syncStatus() {
     movesEl.textContent = String(moves);
@@ -144,11 +140,7 @@ export function createLightsGame(root) {
     }
 
     moves += 1;
-    toggle(row, col);
-    toggle(row - 1, col);
-    toggle(row + 1, col);
-    toggle(row, col - 1);
-    toggle(row, col + 1);
+    toggleSet(lit, row, col);
     syncStatus();
     renderGrid();
   }

@@ -114,6 +114,8 @@ export function createGuandanGame(root) {
   let table = null;
   let selected = new Set(); // 选中的牌 id
   let busy = false;
+  let destroyed = false;
+  let aiTimerId = 0;
   let pendingSettle = null; // { result, settle } 待处理的局结算
 
   function log(text) {
@@ -128,9 +130,10 @@ export function createGuandanGame(root) {
 
   function render() {
     if (!table) return;
-    levelEl.textContent = RANK_LABELS[match.levelRank] ?? String(match.levelRank);
-    team0El.textContent = RANK_LABELS[match.levelRank] ?? String(match.levelRank);
-    team1El.textContent = RANK_LABELS[match.levelRank] ?? String(match.levelRank);
+    const label = (team) => RANK_LABELS[match.levels[team]] ?? String(match.levels[team]);
+    levelEl.textContent = `${label(0)} : ${label(1)}`;
+    team0El.textContent = label(0);
+    team1El.textContent = label(1);
 
     // 各座位出牌区与剩余数
     for (let seat = 0; seat < 4; seat += 1) {
@@ -204,7 +207,7 @@ export function createGuandanGame(root) {
     // 延迟开新局，让玩家看到结算
     window.setTimeout(() => {
       if (settle.champion !== null) {
-        startMatch();
+        startRound();
         return;
       }
       nextRound(settle);
@@ -249,7 +252,8 @@ export function createGuandanGame(root) {
 
     busy = true;
     render();
-    window.setTimeout(() => {
+    aiTimerId = window.setTimeout(() => {
+      if (destroyed) return;
       const seat = table.turn;
       const decision = decide(table, seat, opponentsRemaining(seat));
       if (decision === 'pass') {
@@ -359,12 +363,17 @@ export function createGuandanGame(root) {
 
   return {
     destroy() {
+      destroyed = true;
+      if (aiTimerId) clearTimeout(aiTimerId);
       handEl.removeEventListener('click', onHandClick);
       playButton.removeEventListener('click', onPlay);
       passButton.removeEventListener('click', onPass);
       restartButton.removeEventListener('click', onRestart);
       root.innerHTML = '';
     },
-    resize() {}
+    resize() {},
+    getResultStats() {
+      return { won: pendingSettle?.settle?.champion === 0 };
+    }
   };
 }

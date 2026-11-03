@@ -303,6 +303,10 @@ export function createMemoryGame(root) {
       themeEl.removeEventListener('click', onThemeClick);
       root.innerHTML = '';
     },
-    resize() {}
+    resize() {},
+    getResultStats() {
+      const totalPairs = state.cards.length / 2;
+      return { perfect: totalPairs > 0 && state.matches === totalPairs && state.moves === totalPairs };
+    }
   };
 }

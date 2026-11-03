@@ -2,20 +2,21 @@
 // 引擎通过 io.askHuman(question) 向人类提问，UI 渲染题板并把点击结果 resolve 回去。
 
 import { publicPiles, createActionTimeline, actionDuration } from './sanguosha/presentation.js';
-import { createAudio } from './sanguosha/audio.js?v=20261007-official-audio-v12';
-import { createAudioCues } from './sanguosha/audio-cues.js?v=20261007-official-audio-v12';
+import { createAudio } from './sanguosha/audio.js?v=86ab95023ab7';
+import { createAudioCues } from './sanguosha/audio-cues.js?v=48fd0301a2b6';
 import { createState, distanceTo, hasSkill } from './sanguosha/state.js';
 import { runGame } from './sanguosha/actions.js';
 import { cardLabel, CARD_NAMES } from './sanguosha/cards.js';
 import { GENERALS, SKILL_INFO, findGeneral } from './sanguosha/generals.js';
 import { generalPortraitSvg, cardIconSvg, cardStyleType } from './sanguosha/art.js';
-import { OFFICIAL_ART } from './sanguosha/artwork-assets.js?v=20261007-official-audio-v12';
+import { OFFICIAL_ART } from './sanguosha/artwork-assets.js?v=98725fe713f8';
 
-// ---------- 自定义美术探测（artwork/ 目录有同名图则替换默认素材） ----------
+// ---------- 自定义美术探测（只加载当前可见武将/卡牌，默认素材先渲染） ----------
 
 const ART_BASE = './src/sanguosha/artwork';
+const ART_EXTS = ['png', 'jpg', 'webp'];
 const artUrls = { general: new Map(), card: new Map() };
-let artProbePromise = null;
+const artPending = { general: new Set(), card: new Set() };
 
 function probeImage(url) {
   return new Promise((resolve) => {
@@ -34,16 +35,18 @@ async function probeFirst(paths) {
   return null;
 }
 
-async function probeArtwork() {
-  if (artProbePromise) return artProbePromise;
-  const exts = ['png', 'jpg', 'webp'];
-  const cardSubs = [...new Set([...Object.keys(CARD_NAMES), ...Object.keys(OFFICIAL_ART.cards)])];
-  return artProbePromise = Promise.all([
-    ...GENERALS.map((g) => probeFirst([OFFICIAL_ART.generals[g.id]?.path, ...exts.map((e) => `${ART_BASE}/generals/${g.id}.${e}`)].filter(Boolean))
-      .then((u) => { if (u) artUrls.general.set(g.id, u); })),
-    ...cardSubs.map((sub) => probeFirst([OFFICIAL_ART.cards[sub]?.path, ...exts.map((e) => `${ART_BASE}/cards/${sub}.${e}`)].filter(Boolean))
-      .then((u) => { if (u) artUrls.card.set(sub, u); }))
-  ]);
+function queueArtwork(kind, id) {
+  const official = kind === 'general' ? OFFICIAL_ART.generals[id]?.path : OFFICIAL_ART.cards[id]?.path;
+  const candidates = [official, ...ART_EXTS.map((ext) => `${ART_BASE}/${kind === 'general' ? 'generals' : 'cards'}/${id}.${ext}`)].filter(Boolean);
+  if (!candidates.length || artUrls[kind].has(id) || artPending[kind].has(id)) return;
+  artPending[kind].add(id);
+  probeFirst(candidates).then((url) => {
+    artPending[kind].delete(id);
+    if (url) {
+      artUrls[kind].set(id, url);
+      if (!destroyed) scheduleRender();
+    }
+  }).catch(() => artPending[kind].delete(id));
 }
 
 const IDENTITY_LABEL = { lord: '主公', loyal: '忠臣', rebel: '反贼', spy: '内奸' };
@@ -143,14 +146,18 @@ export function createSanguoshaGame(root, options = {}) {
   audio = (options.createAudio || createAudio)({ volume: 0.65, onChange: renderAudioButton });
   audio.setMuted(!audioOn);
   renderAudioButton();
-  audio.probe().then(renderAudioButton);
+  function probeAudio() {
+    if (!audioOn || audio.ready || audio.probing) return;
+    audio.unlock();
+    audio.probe().then(renderAudioButton);
+  }
   function playCue(key) {
     if (destroyed || document.hidden || (spectateBoost && !['win', 'lose'].includes(key))) return;
     audio.play(key);
   }
   const audioCues = createAudioCues(playCue);
   const onAudioGesture = (e) => {
-    if (!destroyed && audioOn && e.isTrusted && (!('key' in e) || ['Enter', ' '].includes(e.key))) audio.unlock();
+    if (!destroyed && audioOn && e.isTrusted && (!('key' in e) || ['Enter', ' '].includes(e.key))) probeAudio();
   };
   const onAudioVisibility = () => { if (document.hidden) audio.stopAll(); };
   root.addEventListener('pointerdown', onAudioGesture, true);
@@ -337,6 +344,7 @@ export function createSanguoshaGame(root, options = {}) {
   function generalArtHtml(generalId) {
     const art = generalId ? artUrls.general.get(generalId) : null;
     if (art) return `<img class="sg-art-img" src="${art}" alt="" draggable="false">`;
+    if (generalId) queueArtwork('general', generalId);
     return generalId ? generalPortraitSvg(generalId) : `<div class="sg-portrait-empty">?</div>`;
   }
 
@@ -362,6 +370,7 @@ export function createSanguoshaGame(root, options = {}) {
         ${card.type === 'equip' && card.range ? `<span class="sg-cf-range">范围${card.range}</span>` : ''}
       `;
     }
+    queueArtwork('card', cardArtworkKey(card));
     return `
       <span class="sg-cf-corner ${red ? 'sg-red' : 'sg-black'}">${card.suit}${rankText(card)}</span>
       <span class="sg-cf-icon">${cardIconSvg(card.sub)}</span>
@@ -1558,13 +1567,7 @@ export function createSanguoshaGame(root, options = {}) {
   const onRestart = () => startGame();
   refs.restartBtn.addEventListener('click', onRestart);
 
-  // 探测自定义美术资源；完成后重渲染（探测不到则保持默认素材）
-  probeArtwork()
-    .then(() => {
-      window.__sgArtDone = { general: artUrls.general.size, card: artUrls.card.size };
-      if (!destroyed) scheduleRender();
-    })
-    .catch((e) => { window.__sgArtErr = String(e && e.stack || e); });
+  // 美术资源不再开局全量预取；武将/卡牌首次可见时由 queueArtwork 后台补图。
 
   startGame();
 

@@ -61,10 +61,16 @@ function playPiece(state, player, piece, side) {
     }
   } else {
     if (side === 'left' || (side === 'auto' && (piece.a === leftEnd || piece.b === leftEnd))) {
+      if (piece.a !== leftEnd && piece.b !== leftEnd) {
+        return false; // 与左端不匹配，拒绝
+      }
       const newLeft = piece.a === leftEnd ? piece.b : piece.a;
       board.unshift({ piece, side: 'left' });
       leftEnd = newLeft;
     } else {
+      if (side === 'right' && piece.a !== rightEnd && piece.b !== rightEnd) {
+        return false; // 与右端不匹配，拒绝
+      }
       const newRight = piece.a === rightEnd ? piece.b : piece.a;
       board.push({ piece, side: 'right' });
       rightEnd = newRight;
@@ -150,6 +156,7 @@ export function createDominoGame(root) {
   let selectedPiece = null;
   let selectedSide = 'auto';
   let busy = false;
+  let aiTimerId = 0;
 
   function render() {
     playerHandEl.textContent = String(state.hands[0].length);
@@ -250,14 +257,33 @@ export function createDominoGame(root) {
   function onPass() {
     if (state.winner >= 0 || busy) return;
     if (state.current !== 0) return;
+    if (canPlay(state, 0)) {
+      messageEl.textContent = '你还有可出的牌，不能跳过';
+      render();
+      return;
+    }
     state.passCount += 1;
+    if (settleLockedBoard()) return;
     state.current = (state.current + 1) % NUM_PLAYERS;
     messageEl.textContent = '你跳过';
     render();
-    if (state.passCount >= 1 && state.current === 1) {
-      // 电脑回合
+    if (state.passCount < 2 && state.current === 1) {
       aiTurn();
     }
+  }
+
+  // 双方连续 pass（且底牌已空）→ 锁定局：手牌点数少者胜
+  function settleLockedBoard() {
+    if (state.passCount < 2 || state.stock.length > 0) return false;
+    const pip = (hand) => hand.reduce((sum, p) => sum + p.a + p.b, 0);
+    const humanPips = pip(state.hands[0]);
+    const aiPips = pip(state.hands[1]);
+    state.winner = humanPips <= aiPips ? 0 : 1;
+    busy = false;
+    messageEl.textContent = `锁定局：你 ${humanPips} 点，电脑 ${aiPips} 点，${state.winner === 0 ? '你胜' : '电脑胜'}`;
+    document.body.dataset.status = 'gameover';
+    render();
+    return true;
   }
 
   function onDraw() {
@@ -275,7 +301,7 @@ export function createDominoGame(root) {
   function aiTurn() {
     busy = true;
     render();
-    window.setTimeout(() => {
+    aiTimerId = window.setTimeout(() => {
       const pick = aiPlay(state);
       if (pick) {
         const side = pick.a === state.leftEnd || pick.b === state.leftEnd ? 'left'
@@ -289,10 +315,16 @@ export function createDominoGame(root) {
           const card = state.stock.pop();
           state.hands[1].push(card);
           messageEl.textContent = `电脑摸底牌`;
-        } else {
-          messageEl.textContent = '电脑跳过';
+          state.passCount = 0;
+          busy = false;
+          state.current = 1; // 摸牌后继续电脑回合
+          render();
+          window.setTimeout(() => aiTurn(), 400);
+          return;
         }
+        messageEl.textContent = '电脑跳过';
         state.passCount += 1;
+        if (settleLockedBoard()) { busy = false; return; }
         state.current = 0;
       }
       if (checkWin(state) >= 0) {
@@ -346,6 +378,7 @@ export function createDominoGame(root) {
       root.querySelector('[data-action="draw"]')?.removeEventListener('click', onDraw);
       root.querySelector('[data-action="restart"]')?.removeEventListener('click', onRestart);
       submitBtn.removeEventListener('click', onSubmitClick);
+      if (aiTimerId) clearTimeout(aiTimerId);
       root.innerHTML = '';
     },
     resize() {}

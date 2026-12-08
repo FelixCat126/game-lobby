@@ -44,8 +44,8 @@
 
 .reaction-target {
   position: absolute;
-  width: 72px;
-  height: 72px;
+  width: var(--size, 72px);
+  height: var(--size, 72px);
   border-radius: 50%;
   border: 1px solid rgba(255, 204, 126, 0.4);
   background:
@@ -316,4 +316,170 @@
 @keyframes float-up {
   from { opacity: 1; transform: translateY(0); }
   to { opacity: 0; transform: translateY(-26px); }
+}
+
+/* ---------- 反应挑战 v2：计时条 / 连击 / 炸弹 / 火花 ---------- */
+
+.reaction-timer {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 4px;
+  background: rgba(8, 16, 30, 0.72);
+  z-index: 2;
+}
+
+.reaction-timer i {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, var(--accent), var(--accent-2));
+  transform-origin: left center;
+  box-shadow: 0 0 10px rgba(53, 226, 197, 0.5);
+}
+
+.reaction-timer i.urgent {
+  background: linear-gradient(90deg, var(--warm), var(--danger));
+  box-shadow: 0 0 10px rgba(255, 111, 111, 0.55);
+}
+
+.reaction-combo {
+  position: absolute;
+  top: 12px;
+  left: 14px;
+  z-index: 3;
+  padding: 6px 13px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 800;
+  color: #ffe9b8;
+  background: rgba(43, 28, 8, 0.78);
+  border: 1px solid rgba(255, 179, 71, 0.45);
+  box-shadow: 0 6px 18px rgba(2, 8, 20, 0.45);
+  pointer-events: none;
+}
+
+.reaction-combo.max {
+  color: #2d1308;
+  background: linear-gradient(120deg, #ffca60, #e15e1c);
+  border-color: rgba(255, 214, 140, 0.7);
+}
+
+.reaction-combo.bump {
+  animation: combo-bump 180ms ease;
+}
+
+@keyframes combo-bump {
+  0% { transform: scale(1); }
+  45% { transform: scale(1.14); }
+  100% { transform: scale(1); }
+}
+
+.reaction-targets {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+}
+
+.reaction-target {
+  z-index: 1;
+}
+
+.reaction-decoy {
+  position: absolute;
+  width: var(--size, 60px);
+  height: var(--size, 60px);
+  border-radius: 50%;
+  border: 1px solid rgba(255, 111, 111, 0.5);
+  background:
+    radial-gradient(circle at 35% 30%, rgba(255, 214, 214, 0.5), transparent 26%),
+    linear-gradient(180deg, #e2503f, #8f1d17);
+  color: #ffe3dc;
+  font-size: 20px;
+  font-weight: 800;
+  cursor: not-allowed;
+  box-shadow:
+    0 12px 26px rgba(2, 8, 20, 0.42),
+    inset 0 1px 0 rgba(255, 255, 255, 0.16);
+  animation: decoy-wobble 1.4s ease-in-out infinite;
+}
+
+@keyframes decoy-wobble {
+  0%, 100% { transform: rotate(-6deg); }
+  50% { transform: rotate(6deg); }
+}
+
+.reaction-decoy.boom {
+  animation: decoy-boom 360ms ease-out forwards;
+}
+
+@keyframes decoy-boom {
+  0% { transform: scale(1); filter: brightness(1); }
+  40% { transform: scale(1.28); filter: brightness(1.8); }
+  100% { transform: scale(0.9); opacity: 0.25; }
+}
+
+.reaction-fx {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+}
+
+.reaction-float.bullseye {
+  color: #7dffb9;
+  font-size: 17px;
+}
+
+.reaction-float.miss {
+  color: #9fb3d9;
+  font-weight: 600;
+}
+
+.reaction-float.bomb {
+  color: #ff9c8a;
+  font-size: 17px;
+}
+
+.reaction-spark {
+  position: absolute;
+  width: 6px;
+  height: 6px;
+  margin: -3px 0 0 -3px;
+  border-radius: 50%;
+  background: #ffd98a;
+  box-shadow: 0 0 8px rgba(255, 217, 138, 0.8);
+  animation: spark-fly 440ms ease-out forwards;
+}
+
+.reaction-spark.bullseye {
+  background: #7dffb9;
+  box-shadow: 0 0 8px rgba(125, 255, 185, 0.8);
+}
+
+.reaction-spark.bomb {
+  background: #ff9c8a;
+  box-shadow: 0 0 10px rgba(255, 156, 138, 0.85);
+}
+
+@keyframes spark-fly {
+  from { opacity: 1; transform: translate(0, 0) scale(1); }
+  to { opacity: 0; transform: translate(var(--dx, 0px), var(--dy, -30px)) scale(0.5); }
+}
+
+.reaction-stage.shake {
+  animation: reaction-shake 320ms ease;
+}
+
+@keyframes reaction-shake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-7px); }
+  45% { transform: translateX(6px); }
+  70% { transform: translateX(-4px); }
+  88% { transform: translateX(2px); }
+}
+
+.reaction-overlay-foot {
+  color: var(--muted-2) !important;
+  font-size: 12.5px;
 }

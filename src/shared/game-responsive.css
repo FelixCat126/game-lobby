@@ -3,6 +3,21 @@
    由全局 style.css 拆分而来；进入需要这些规则的游戏时按需加载。
    ============================================================ */
 
+/* ---------- 共享音效开关 ---------- */
+
+.sfx-toggle {
+  padding: 7px 12px;
+  border-radius: 999px;
+  font-size: 15px;
+  line-height: 1;
+  background: rgba(19, 32, 58, 0.6);
+}
+
+.sfx-toggle[aria-pressed="true"] {
+  opacity: 0.7;
+  filter: grayscale(0.4);
+}
+
 @media (max-width: 980px) {
   .memory-board {
     gap: 9px;

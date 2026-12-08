@@ -13,6 +13,185 @@
   margin-top: 8px;
 }
 
+/* ---------- 二十一点 v2：多手 / 筹码 / 教练 ---------- */
+
+.bj-hands {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+}
+
+.bj-player-hand {
+  border-radius: 18px;
+  padding: 12px 14px;
+  border: 1px solid rgba(126, 178, 224, 0.14);
+  background: linear-gradient(180deg, rgba(17, 38, 55, 0.96), rgba(6, 19, 30, 0.98));
+  transition: border-color 160ms ease, box-shadow 160ms ease, opacity 160ms ease;
+}
+
+.bj-player-hand.active {
+  border-color: rgba(53, 226, 197, 0.55);
+  box-shadow:
+    0 0 0 1px rgba(53, 226, 197, 0.28),
+    0 10px 26px rgba(2, 8, 20, 0.4);
+}
+
+.bj-player-hand.busted {
+  border-color: rgba(255, 111, 111, 0.4);
+}
+
+.bj-player-hand.settled.win {
+  border-color: rgba(89, 222, 149, 0.5);
+}
+
+.bj-player-hand.settled.bj {
+  border-color: rgba(255, 199, 97, 0.6);
+  box-shadow: 0 0 22px rgba(255, 179, 71, 0.22);
+}
+
+.bj-player-hand.settled.lose,
+.bj-player-hand.settled.bust {
+  opacity: 0.88;
+  border-color: rgba(255, 135, 116, 0.38);
+}
+
+.bj-hand-head {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 9px;
+}
+
+.bj-hand-name {
+  font-size: 14px;
+  font-weight: 700;
+  color: #d9f3ff;
+  letter-spacing: 0.5px;
+}
+
+.bj-hand-bet {
+  font-size: 12px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.bj-value {
+  font-size: 12px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgba(8, 16, 30, 0.72);
+  border: 1px solid rgba(126, 178, 224, 0.22);
+  color: #cff3ff;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.bj-dealer h3 .bj-value {
+  margin-left: 8px;
+}
+
+.bj-outcome {
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  border: 1px solid transparent;
+}
+
+.bj-outcome.win {
+  color: #b8ffd9;
+  background: rgba(48, 203, 122, 0.16);
+  border-color: rgba(89, 222, 149, 0.4);
+}
+
+.bj-outcome.bj {
+  color: #ffe8b0;
+  background: rgba(255, 179, 71, 0.16);
+  border-color: rgba(255, 199, 97, 0.45);
+}
+
+.bj-outcome.push {
+  color: #c9d8ef;
+  background: rgba(94, 167, 211, 0.14);
+  border-color: rgba(126, 178, 224, 0.3);
+}
+
+.bj-outcome.lose,
+.bj-outcome.bust {
+  color: #ffd0c8;
+  background: rgba(255, 111, 111, 0.14);
+  border-color: rgba(255, 135, 116, 0.36);
+}
+
+.bj-chips {
+  display: inline-flex;
+  gap: 9px;
+  align-items: center;
+}
+
+.bj-chip {
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border-radius: 50%;
+  font-size: 15px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  border: 3px solid rgba(255, 255, 255, 0.28);
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.22),
+    inset 0 -3px 0 rgba(2, 8, 20, 0.3),
+    0 8px 16px rgba(2, 8, 20, 0.36);
+}
+
+.bj-chip.denom-5 {
+  background: radial-gradient(circle at 50% 38%, #3f9dd8, #1b5e94);
+  color: #eaf6ff;
+}
+
+.bj-chip.denom-25 {
+  background: radial-gradient(circle at 50% 38%, #38c07f, #177247);
+  color: #eafff3;
+}
+
+.bj-chip.denom-100 {
+  background: radial-gradient(circle at 50% 38%, #6b5527, #33270f);
+  border-color: rgba(255, 199, 97, 0.55);
+  color: #ffd98a;
+}
+
+.bj-chip:disabled {
+  opacity: 0.32;
+  filter: grayscale(0.6);
+}
+
+.bj-bet {
+  font-size: 16px;
+  font-weight: 800;
+  color: #ffd98a;
+  font-variant-numeric: tabular-nums;
+  padding: 0 4px;
+}
+
+.bj-shuffle-note {
+  font-size: 12px;
+  color: var(--muted-2);
+  align-self: center;
+}
+
+.bj-coach {
+  margin-top: 12px;
+  min-height: 21px;
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: #ffd98a;
+}
+
+.bj-hole {
+  position: relative;
+}
+
 .blackjack-hand {
   border-radius: 18px;
   padding: 15px;

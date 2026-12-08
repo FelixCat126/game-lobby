@@ -185,7 +185,7 @@ const categoryLabelMap = {
 
 const games = [
   { id: 'snake', name: '经典贪吃蛇', icon: '🐍', tag: '街机', category: '街机动作', keywords: ['蛇', '方向键', '生存', '滑动'], summary: '经典生存吃分，手机上直接滑动操控。' },
-  { id: 'reaction', name: '反应挑战', icon: '⚡', tag: '手速', category: '街机动作', keywords: ['点击', '反应', '限时'], summary: '20 秒内尽可能多地点击目标。' },
+  { id: 'reaction', name: '反应挑战', icon: '⚡', tag: '手速', category: '街机动作', keywords: ['点击', '反应', '限时', '连击', '排雷'], summary: '20 秒连击倍率点靶：正中靶心加分，排雷模式还得躲开炸弹。' },
   { id: 'whack', name: '打地鼠', icon: '🔨', tag: '反应', category: '街机动作', keywords: ['点击', '反应', '目标'], summary: '在限时内尽量多击中冒出的目标。' },
   { id: 'breakout', name: '打砖块', icon: '🧱', tag: '街机', category: '街机动作', keywords: ['弹球', '砖块', '挡板', '触屏'], summary: '手指拖动挡板反弹小球，击碎全部砖块通关。' },
   { id: 'maze', name: '迷宫脱出', icon: '🌀', tag: '闯关', category: '街机动作', keywords: ['迷宫', '迷雾', '探索', '方向键'], summary: '迷雾迷宫：只看清周围一格，凭记忆找到出口。' },
@@ -200,7 +200,7 @@ const games = [
   { id: 'klotski', name: '华容道', icon: '🧩', tag: '滑块', category: '益智谜题', keywords: ['华容道', '曹操', '滑块', '横刀立马'], summary: '经典「横刀立马」开局，送曹操逃出出口。' },
   { id: 'link', name: '连连看', icon: '🔗', tag: '经典', category: '益智谜题', keywords: ['配对', '消除', '图块'], summary: '10x12 图块阵列，两次转折内连通相同图块即可消除。' },
   { id: '2048', name: '数字合并', icon: '🔢', tag: '合成', category: '益智谜题', keywords: ['2048', '数字', '滑动'], summary: '滑动数字方块，合成更大的数字，手机上滑屏即玩。' },
-  { id: 'guess', name: '猜数字', icon: '🎯', tag: '轻松', category: '益智谜题', keywords: ['数字', '猜谜', '区间'], summary: '在 1 到 100 之间猜出隐藏数字。' },
+  { id: 'guess', name: '猜数字', icon: '🎯', tag: '推理', category: '益智谜题', keywords: ['数字', '猜谜', '区间', '二分'], summary: '冷热提示 + 区间可视化逼近答案，教练逐步点评你的每次切割。' },
   { id: 'simon', name: '记忆音序', icon: '🎵', tag: '记忆', category: '益智谜题', keywords: ['记忆', '顺序', '色块'], summary: '5x5 记忆阵列，按系统闪烁顺序逐步复现。' },
   { id: 'water-sort', name: '水排序', icon: '🧪', tag: '休闲', category: '益智谜题', keywords: ['颜色', '试管', '排序'], summary: '把不同颜色液体倒回各自试管，全部归位即可通关。' },
   { id: 'idiom', name: '猜成语', icon: '🀄', tag: '文字', category: '益智谜题', keywords: ['成语', '文字', 'Wordle', '猜词'], summary: '成语版 Wordle：6 次机会，按颜色提示锁定四字答案。' },
@@ -217,7 +217,7 @@ const games = [
   { id: 'freecell', name: '空当接龙', icon: '🃏', tag: '纸牌', category: '纸牌桌游', keywords: ['空当接龙', 'FreeCell', '接龙', '花色堆'], summary: '经典空当接龙：4 个回收格 + 4 个花色堆，自动收集 + 悔棋。' },
   { id: 'domino', name: '多米诺', icon: '🁢', tag: '骨牌', category: '纸牌桌游', keywords: ['多米诺', '接龙', '骨牌', '双6'], summary: '双 6 骨牌经典接龙：人机对战，摸底/过牌/精确拼连。' },
   { id: 'uno', name: 'UNO 牌', icon: '🟥', tag: '聚会', category: '纸牌桌游', keywords: ['UNO', '颜色', '接龙', '功能牌'], summary: '经典 UNO：出牌+反转+跳过+万能，2-4 人 AI 对战。' },
-  { id: 'blackjack', name: '二十一点', icon: '🃏', tag: '卡牌', category: '纸牌桌游', keywords: ['21点', '庄家', '要牌'], summary: '要牌或停牌，和庄家比谁更接近 21 点。' },
+  { id: 'blackjack', name: '二十一点', icon: '🃏', tag: '策略', category: '纸牌桌游', keywords: ['21点', '庄家', '加倍', '分牌'], summary: '筹码下注、加倍、分牌，内置基本策略教练陪你打赢庄家。' },
   { id: 'bridge', name: '五张梭哈', icon: '♣️', tag: '卡牌', category: '纸牌桌游', keywords: ['扑克', '牌型', '开牌'], summary: '发五张牌后可换最多 3 张，按牌型高低开牌决胜。' },
   { id: 'guandan', name: '掼蛋', icon: '🃏', tag: '卡牌', category: '纸牌桌游', keywords: ['掼蛋', '逢人配', '升级', '2v2'], summary: '江苏休闲规则人机 2v2，能压可不压，逢人配变牌、进贡升级。' },
   { id: 'solitaire', name: '纸牌接龙', icon: '♠️', tag: '卡牌', category: '纸牌桌游', keywords: ['扑克', '接龙', '基础堆'], summary: '经典单人接龙，抽牌、移牌并把牌送入基础堆。' },

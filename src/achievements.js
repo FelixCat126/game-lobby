@@ -198,7 +198,21 @@ const GAME_ACHIEVEMENT_HOOKS = {
   guandan: [{ id: 'guandan-clear', test: (s) => s.won }],
   reversi: [{ id: 'reversi-win', test: (s) => s.won }],
   'freecell': [{ id: 'freecell-clear', test: (s) => s.won }],
-  ludo: [{ id: 'ludo-win', test: (s) => s.won }]
+  ludo: [{ id: 'ludo-win', test: (s) => s.won }],
+  reaction: [
+    { id: 'reaction-combo-15', test: (s) => (s.maxCombo || 0) >= 15 },
+    { id: 'reaction-score-800', test: (s) => (s.score || 0) >= 800 },
+    { id: 'reaction-sweep-clean', test: (s) => s.mode === 'sweep' && (s.score || 0) >= 400 && (s.bombs || 0) === 0 && (s.hits || 0) >= 10 }
+  ],
+  guess: [
+    { id: 'guess-master', test: (s) => s.won && s.max === 1000 && (s.tries || 0) <= 10 },
+    { id: 'guess-sharp', test: (s) => s.won && typeof s.efficiency === 'number' && s.efficiency >= 0.45 }
+  ],
+  blackjack: [
+    { id: 'blackjack-natural', test: (s) => (s.blackjacks || 0) >= 1 },
+    { id: 'blackjack-streak-5', test: (s) => (s.bestStreak || 0) >= 5 },
+    { id: 'blackjack-strategist', test: (s) => (s.rounds || 0) >= 20 && typeof s.strategyMatch === 'number' && s.strategyMatch >= 0.9 }
+  ]
 };
 
 /** 统一记录 + 钩子触发（每个游戏的 destroy 处调一次） */
@@ -250,6 +264,14 @@ const ACHIEVEMENT_DEFS = {
   'freecell-clear': { icon: '✅', name: '空当通关', desc: '空当接龙全收 52 张' },
   'ludo-win': { icon: '🏆', name: '飞行棋王', desc: '飞行棋全 4 架归巢' },
   'yahtzee-perfect': { icon: '🎲', name: '骰子之神', desc: '快艇骰子五子同点' },
+  'reaction-combo-15': { icon: '⚡', name: '连击大师', desc: '反应挑战单局打出 15 连击' },
+  'reaction-score-800': { icon: '🎯', name: '神射手', desc: '反应挑战单局 800 分' },
+  'reaction-sweep-clean': { icon: '💣', name: '排雷专家', desc: '排雷模式 400 分且零误触' },
+  'guess-master': { icon: '🧠', name: '千级大师', desc: '在 1-1000 范围 10 次内猜中' },
+  'guess-sharp': { icon: '📐', name: '精准切割', desc: '猜数字获胜且平均每步排除 ≥45% 可能' },
+  'blackjack-natural': { icon: '🂡', name: '天牌降临', desc: '二十一点拿到自然 Blackjack' },
+  'blackjack-streak-5': { icon: '🔥', name: '连胜五局', desc: '二十一点连胜 5 局' },
+  'blackjack-strategist': { icon: '📖', name: '策略家', desc: '20 局以上基本策略吻合度 ≥90%' },
 
   // 主题合集
   'dice-collector': { icon: '🎲', name: '骰子收藏家', desc: '骰子类游戏全试过' },

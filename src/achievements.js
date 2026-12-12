@@ -196,10 +196,25 @@ const GAME_ACHIEVEMENT_HOOKS = {
     { id: '24-perfect', test: (s) => s.won }
   ],
   'chinese-checkers': [{ id: 'cc-clear', test: (s) => s.won }],
-  guandan: [{ id: 'guandan-clear', test: (s) => s.won }],
+  guandan: [
+    { id: 'guandan-clear', test: (s) => s.won },
+    { id: 'guandan-head', test: (s) => s.head },
+    { id: 'guandan-level5', test: (s) => (s.level || 0) >= 5 && (s.rounds || 0) >= 2 }
+  ],
   reversi: [{ id: 'reversi-win', test: (s) => s.won }],
   'freecell': [{ id: 'freecell-clear', test: (s) => s.won }],
   ludo: [{ id: 'ludo-win', test: (s) => s.won }],
+  xiangqi: [{ id: 'xiangqi-win', test: (s) => s.won }],
+  monopoly: [
+    { id: 'monopoly-win', test: (s) => s.won },
+    { id: 'monopoly-tycoon', test: (s) => s.won && (s.score || 0) >= 5000 },
+    { id: 'monopoly-centennial', test: (s) => s.won && (s.boardSize || 0) === 100 }
+  ],
+  tetris: [
+    { id: 'tetris-four', test: (s) => (s.tetrises || 0) >= 1 },
+    { id: 'tetris-tspin', test: (s) => (s.tSpins || 0) >= 1 },
+    { id: 'tetris-combo', test: (s) => (s.combo || 0) >= 3 }
+  ],
   reaction: [
     { id: 'reaction-combo-15', test: (s) => (s.maxCombo || 0) >= 15 },
     { id: 'reaction-score-800', test: (s) => (s.score || 0) >= 800 },
@@ -270,6 +285,15 @@ const ACHIEVEMENT_DEFS = {
   'reversi-win': { icon: '🌓', name: '黑白双面', desc: '黑白棋获胜' },
   'freecell-clear': { icon: '✅', name: '空当通关', desc: '空当接龙全收 52 张' },
   'ludo-win': { icon: '🏆', name: '飞行棋王', desc: '飞行棋全 4 架归巢' },
+  'xiangqi-win': { icon: '🐴', name: '楚河汉界', desc: '中国象棋战胜 AI' },
+  'monopoly-win': { icon: '🏘️', name: '地产大亨', desc: '大富翁结算资产排名第一' },
+  'monopoly-tycoon': { icon: '💰', name: '富甲一方', desc: '大富翁以总资产 ≥$5000 获胜' },
+  'monopoly-centennial': { icon: '🌏', name: '都会之主', desc: '在 100 地点超级都会地图获胜' },
+  'tetris-four': { icon: '🟦', name: '四连消除', desc: '俄罗斯方块完成一次四消' },
+  'tetris-tspin': { icon: '🌪️', name: '旋转入位', desc: '俄罗斯方块完成一次 T-spin' },
+  'tetris-combo': { icon: '🔗', name: '连环消除', desc: '俄罗斯方块达成 3 连击' },
+  'guandan-head': { icon: '🥇', name: '头游立功', desc: '掼蛋在一局中率先出完手牌（头游）' },
+  'guandan-level5': { icon: '📈', name: '连升五级', desc: '掼蛋青队级数达到 5 且完成至少两局' },
   'yahtzee-perfect': { icon: '🎲', name: '骰子之神', desc: '快艇骰子五子同点' },
   'reaction-combo-15': { icon: '⚡', name: '连击大师', desc: '反应挑战单局打出 15 连击' },
   'reaction-score-800': { icon: '🎯', name: '神射手', desc: '反应挑战单局 800 分' },

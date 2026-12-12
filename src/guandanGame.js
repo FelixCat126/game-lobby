@@ -860,7 +860,8 @@ export function createGuandanGame(root) {
       return {
         won: pendingSettle?.settle?.champion === 0,
         rounds: match?.round ?? 0,
-        level: match ? match.levels[0] : 2
+        level: match ? match.levels[0] : 2,
+        head: pendingSettle?.result?.places?.[0] === 0
       };
     }
   };

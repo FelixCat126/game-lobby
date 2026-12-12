@@ -21,6 +21,24 @@ const START_PIECES = [
   { id: 'zu4', name: '卒', x: 2, y: 4, w: 1, h: 1, kind: 'soldier' }
 ];
 
+const mirrorPieces = (source) => source.map((piece) => ({ ...piece, x: COLS - piece.w - piece.x }));
+
+// 另两套开局都能从经典局面合法走到，因此一定可解（反向走回去即可）
+const GUANYU_DOWN = START_PIECES.map((piece) => {
+  const next = { ...piece };
+  // 经典局面先把关羽左移，再让一个卒上移到关羽原位置，必可逆解
+  if (next.id === 'guanyu') { next.x = 0; next.y = 2; }
+  if (next.id === 'zu2') { next.x = 2; next.y = 2; }
+  return next;
+});
+
+export const KLOTSKI_LAYOUTS = [
+  { key: 'classic', label: '横刀立马', pieces: START_PIECES },
+  { key: 'mirror', label: '镜像开局', pieces: mirrorPieces(START_PIECES) },
+  { key: 'guanyu-down', label: '关羽让路', pieces: GUANYU_DOWN }
+];
+const LAYOUT_KEY = 'lobby:klotski-layout';
+
 const STEP_VECTORS = {
   up: { dx: 0, dy: -1 },
   down: { dx: 0, dy: 1 },
@@ -88,6 +106,7 @@ export function createKlotskiGame(root) {
       </section>
 
       <div class="actions">
+        <div class="difficulty-chips" data-role="layouts" role="radiogroup" aria-label="开局"></div>
         <button data-action="undo" type="button">悔一步</button>
         <button data-action="reset" type="button">重新开始</button>
       </div>
@@ -114,7 +133,16 @@ export function createKlotskiGame(root) {
   const statusEl = root.querySelector('[data-role="status"]');
   const overlayEl = root.querySelector('[data-role="overlay"]');
   const overlayDetailEl = root.querySelector('[data-role="overlay-detail"]');
+  const layoutsEl = root.querySelector('[data-role="layouts"]');
 
+  let layout = (() => {
+    try {
+      const saved = localStorage.getItem(LAYOUT_KEY);
+      return KLOTSKI_LAYOUTS.some((item) => item.key === saved) ? saved : 'classic';
+    } catch {
+      return 'classic';
+    }
+  })();
   let pieces = [];
   let moves = 0;
   let startedAt = performance.now();
@@ -122,12 +150,19 @@ export function createKlotskiGame(root) {
   let undoStack = [];
   let solved = false;
 
-  let best = null;
-  try {
-    const saved = Number(localStorage.getItem(BEST_KEY));
-    if (Number.isFinite(saved) && saved > 0) {
-      best = saved;
+  let best = (() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(BEST_KEY) || '{}');
+      return saved && typeof saved === 'object' ? saved : {};
+    } catch {
+      return {};
     }
+  })();
+  // 旧版只有一个数字纪录，归入经典布局
+  if (typeof best !== 'object' || best === null) best = {};
+  try {
+    const legacy = Number(localStorage.getItem(BEST_KEY));
+    if (Number.isFinite(legacy) && legacy > 0 && !best.classic) best.classic = legacy;
   } catch {
     /* 忽略 */
   }
@@ -136,8 +171,14 @@ export function createKlotskiGame(root) {
     return source.map((piece) => ({ ...piece }));
   }
 
+  function renderLayoutChips() {
+    layoutsEl.innerHTML = KLOTSKI_LAYOUTS.map((item) => `
+      <button type="button" role="radio" aria-checked="${item.key === layout}" class="difficulty-chip ${item.key === layout ? 'active' : ''}" data-layout="${item.key}">${item.label}</button>
+    `).join('');
+  }
+
   function resetGame() {
-    pieces = clonePieces(START_PIECES);
+    pieces = clonePieces(KLOTSKI_LAYOUTS.find((item) => item.key === layout).pieces);
     moves = 0;
     startedAt = performance.now();
     selectedId = null;
@@ -201,15 +242,15 @@ export function createKlotskiGame(root) {
   function finish() {
     statusEl.textContent = '通关！';
     document.body.dataset.status = 'gameover';
-    if (best === null || moves < best) {
-      best = moves;
+    if (!best[layout] || moves < best[layout]) {
+      best[layout] = moves;
       try {
-        localStorage.setItem(BEST_KEY, String(best));
+        localStorage.setItem(BEST_KEY, JSON.stringify(best));
       } catch {
         /* 忽略 */
       }
     }
-    overlayDetailEl.textContent = `共用 ${moves} 步` + (best === moves ? '，刷新最佳纪录！' : '');
+    overlayDetailEl.textContent = `共用 ${moves} 步` + (best[layout] === moves ? '，刷新本布局最佳纪录！' : '');
     overlayEl.classList.remove('hidden');
   }
 
@@ -242,7 +283,7 @@ export function createKlotskiGame(root) {
     existing.forEach((el) => el.remove());
 
     movesEl.textContent = String(moves);
-    bestEl.textContent = best === null ? '—' : String(best);
+    bestEl.textContent = best[layout] ? String(best[layout]) : '—';
     if (undoButton) {
       undoButton.disabled = undoStack.length === 0;
     }
@@ -378,7 +419,23 @@ export function createKlotskiGame(root) {
   }
   boardEl.insertBefore(hitLayer, boardEl.firstChild);
 
+  function onLayoutClick(event) {
+    const chip = event.target instanceof Element ? event.target.closest('[data-layout]') : null;
+    if (!chip) return;
+    const next = chip.dataset.layout;
+    if (!KLOTSKI_LAYOUTS.some((item) => item.key === next) || next === layout) return;
+    layout = next;
+    try {
+      localStorage.setItem(LAYOUT_KEY, layout);
+    } catch {
+      /* 忽略 */
+    }
+    renderLayoutChips();
+    resetGame();
+  }
+
   boardEl.addEventListener('click', onBoardClick);
+  layoutsEl.addEventListener('click', onLayoutClick);
   boardEl.addEventListener('pointerdown', onPointerDown);
   boardEl.addEventListener('pointermove', onPointerMove);
   boardEl.addEventListener('pointerup', onPointerUp);
@@ -388,12 +445,14 @@ export function createKlotskiGame(root) {
   resetButton?.addEventListener('click', resetGame);
   overlayResetButton?.addEventListener('click', resetGame);
 
+  renderLayoutChips();
   resetGame();
 
   return {
     destroy() {
       document.removeEventListener('keydown', onKeydown);
       boardEl.removeEventListener('click', onBoardClick);
+      layoutsEl.removeEventListener('click', onLayoutClick);
       boardEl.removeEventListener('pointerdown', onPointerDown);
       boardEl.removeEventListener('pointermove', onPointerMove);
       boardEl.removeEventListener('pointerup', onPointerUp);
@@ -405,7 +464,7 @@ export function createKlotskiGame(root) {
     },
     resize() {},
     getResultStats() {
-      return { won: solved, timeMs: solved ? performance.now() - startedAt : 0 };
+      return { won: solved, timeMs: solved ? performance.now() - startedAt : 0, layout };
     }
   };
 }

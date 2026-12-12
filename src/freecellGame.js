@@ -152,8 +152,9 @@ function dealGame() {
   };
 }
 
-function totalFoundation(table) {
-  return Object.values(table.foundations).reduce((sum, pile) => sum + pile.length, 0);
+export function totalFoundation(table) {
+  // foundations 存每个花色的顶牌（rankValue 1..13），不是数组
+  return Object.values(table.foundations).reduce((sum, card) => sum + (card?.rankValue ?? 0), 0);
 }
 
 /** 超级移动上限：(空当 + 1) × 2^空列（目标列本身是空列时不能当跳板） */

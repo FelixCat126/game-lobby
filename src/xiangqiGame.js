@@ -321,11 +321,13 @@ function chooseAiMove(board, difficulty) {
     return scored[0].move;
   }
 
+  const depth = difficulty === 'hard' ? 3 : 2;
+  const candidates = difficulty === 'hard' ? moves.slice(0, 18) : moves;
   let bestScore = -Infinity;
   let bestMoves = [];
-  for (const move of moves) {
+  for (const move of candidates) {
     const captured = makeMoveOn(board, move);
-    const score = search(board, 2, -Infinity, Infinity, RED);
+    const score = search(board, depth, -Infinity, Infinity, RED);
     unmakeMoveOn(board, move, captured);
     if (score > bestScore + 0.001) {
       bestScore = score;
@@ -359,6 +361,7 @@ export function createXiangqiGame(root) {
         <div class="difficulty-chips" data-role="difficulty" role="radiogroup" aria-label="AI 棋力">
           <button type="button" role="radio" aria-checked="false" class="difficulty-chip" data-ai="easy">入门 AI</button>
           <button type="button" role="radio" aria-checked="true" class="difficulty-chip active" data-ai="normal">进阶 AI</button>
+          <button type="button" role="radio" aria-checked="false" class="difficulty-chip" data-ai="hard">大师 AI</button>
         </div>
         <span class="actions-spacer"></span>
         <button data-action="undo" type="button">悔棋</button>
@@ -388,7 +391,14 @@ export function createXiangqiGame(root) {
   let history = [];
   let gameOver = false;
   let aiThinking = false;
-  let difficulty = 'normal';
+  let difficulty = (() => {
+    try {
+      const saved = localStorage.getItem('lobby:xiangqi-level');
+      return ['easy', 'normal', 'hard'].includes(saved) ? saved : 'normal';
+    } catch {
+      return 'normal';
+    }
+  })();
   let aiTimerId = 0;
   let lastMove = null;
 
@@ -530,18 +540,27 @@ export function createXiangqiGame(root) {
     }
   }
 
-  function onDifficultyClick(event) {
-    const chip = event.target.closest('[data-ai]');
-    if (!(chip instanceof HTMLElement)) return;
-    const next = chip.dataset.ai;
-    if (next === difficulty) return;
-    difficulty = next;
+  function syncDifficultyChips() {
     difficultyEl.querySelectorAll('.difficulty-chip').forEach((el) => {
       if (!(el instanceof HTMLElement)) return;
       const active = el.dataset.ai === difficulty;
       el.classList.toggle('active', active);
       el.setAttribute('aria-checked', String(active));
     });
+  }
+
+  function onDifficultyClick(event) {
+    const chip = event.target.closest('[data-ai]');
+    if (!(chip instanceof HTMLElement)) return;
+    const next = chip.dataset.ai;
+    if (next === difficulty) return;
+    difficulty = next;
+    try {
+      localStorage.setItem('lobby:xiangqi-level', difficulty);
+    } catch {
+      /* 忽略 */
+    }
+    syncDifficultyChips();
   }
 
   function undo() {
@@ -588,6 +607,7 @@ export function createXiangqiGame(root) {
   undoButton.addEventListener('click', onUndo);
   restartButton.addEventListener('click', onRestart);
 
+  syncDifficultyChips();
   render();
 
   return {
@@ -599,6 +619,9 @@ export function createXiangqiGame(root) {
       restartButton.removeEventListener('click', onRestart);
       root.innerHTML = '';
     },
-    resize() {}
+    resize() {},
+    getResultStats() {
+      return { won: gameOver && lastMove?.winner === RED, difficulty };
+    }
   };
 }

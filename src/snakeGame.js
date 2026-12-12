@@ -10,7 +10,13 @@ import {
 import { onSwipe } from './touchUtils.js';
 
 const TICK_MS = 140;
+const MIN_TICK_MS = 60;
 const BEST_KEY = 'lobby:snake-best';
+
+/** 每吃 5 个食物提速 8ms，最低 60ms：前期可上手，后期有压力 */
+export function tickMsForScore(score) {
+  return Math.max(MIN_TICK_MS, TICK_MS - Math.floor(Math.max(0, score) / 5) * 8);
+}
 
 const keyToDir = {
   ArrowUp: 'up',
@@ -60,6 +66,10 @@ export function createSnakeGame(root) {
           <strong data-role="best">${loadBest()}</strong>
         </div>
         <div class="stat-card">
+          <span class="label">速度</span>
+          <strong data-role="speed">1.0×</strong>
+        </div>
+        <div class="stat-card">
           <span class="label">状态</span>
           <strong data-role="status" class="status-badge">进行中</strong>
         </div>
@@ -91,6 +101,7 @@ export function createSnakeGame(root) {
   const boardArea = root.querySelector('.board-area');
   const scoreEl = root.querySelector('[data-role="score"]');
   const bestEl = root.querySelector('[data-role="best"]');
+  const speedEl = root.querySelector('[data-role="speed"]');
   const statusEl = root.querySelector('[data-role="status"]');
   const pauseButton = root.querySelector('[data-action="pause"]');
   const restartButton = root.querySelector('[data-action="restart"]');
@@ -99,6 +110,7 @@ export function createSnakeGame(root) {
   let state = createInitialState(gridSpec());
   let best = loadBest();
   let timerId = null;
+  let startedAt = performance.now();
   let cells = [];
 
   function buildGrid() {
@@ -183,9 +195,12 @@ export function createSnakeGame(root) {
     sizeBoard();
     scoreEl.textContent = String(state.score);
     bestEl.textContent = String(best);
-    document.body.dataset.status = state.status;
+    speedEl.textContent = `${(TICK_MS / tickMsForScore(state.score)).toFixed(1)}×`;
+    document.body.dataset.status = state.status === 'won' ? 'gameover' : state.status;
 
-    if (state.status === 'gameover') {
+    if (state.status === 'won') {
+      statusEl.textContent = '填满棋盘，通关！';
+    } else if (state.status === 'gameover') {
       statusEl.textContent = '游戏结束';
     } else if (state.status === 'paused') {
       statusEl.textContent = '暂停中';
@@ -197,6 +212,7 @@ export function createSnakeGame(root) {
   }
 
   function tick() {
+    timerId = null;
     state = stepGame(state);
     if (state.score > best) {
       best = state.score;
@@ -208,16 +224,14 @@ export function createSnakeGame(root) {
     }
     render();
 
-    if (state.status === 'gameover' && timerId) {
-      clearInterval(timerId);
-      timerId = null;
+    if (state.status !== 'gameover' && state.status !== 'won') {
+      ensureTimer(); // 每次按最新得分重排：吃到食物后立即提速
     }
   }
 
   function ensureTimer() {
-    if (!timerId) {
-      timerId = setInterval(tick, TICK_MS);
-    }
+    if (timerId) clearTimeout(timerId);
+    timerId = window.setTimeout(tick, tickMsForScore(state.score));
   }
 
   function onDirection(dir) {
@@ -260,6 +274,7 @@ export function createSnakeGame(root) {
 
   function onRestart() {
     state = restartGame(state);
+    startedAt = performance.now();
     ensureTimer();
     render();
   }
@@ -281,7 +296,7 @@ export function createSnakeGame(root) {
   return {
     destroy() {
       if (timerId) {
-        clearInterval(timerId);
+        clearTimeout(timerId);
       }
 
       detachSwipe();
@@ -296,10 +311,10 @@ export function createSnakeGame(root) {
     },
     getResultStats() {
       return {
-        won: false,
+        won: state.status === 'won',
         score: state.score,
-        perfect: false,
-        timeMs: state.startTime ? performance.now() - state.startTime : 0
+        perfect: state.status === 'won',
+        timeMs: performance.now() - startedAt
       };
     }
   };

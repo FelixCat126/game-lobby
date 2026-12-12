@@ -2772,6 +2772,8 @@ export function createMonopolyGame(root) {
       return {
         won: state.phase === 'gameover' && state.winner === 0,
         score: netWorth(state, 0),
+        mapId: state.mapId,
+        boardSize: state.board.length,
         timeMs: performance.now() - startedAt
       };
     }

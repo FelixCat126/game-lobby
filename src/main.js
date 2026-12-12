@@ -166,7 +166,7 @@ const categoryLabelMap = {
 };
 
 const games = [
-  { id: 'snake', name: '经典贪吃蛇', icon: '🐍', tag: '街机', category: '街机动作', keywords: ['蛇', '方向键', '生存', '滑动'], summary: '经典生存吃分，手机上直接滑动操控。' },
+  { id: 'snake', name: '经典贪吃蛇', icon: '🐍', tag: '街机', category: '街机动作', keywords: ['蛇', '方向键', '生存', '滑动'], summary: '经典生存吃分，速度随得分递增，手机上直接滑动操控。' },
   { id: 'reaction', name: '反应挑战', icon: '⚡', tag: '手速', category: '街机动作', keywords: ['点击', '反应', '限时', '连击', '排雷'], summary: '20 秒连击倍率点靶：正中靶心加分，排雷模式还得躲开炸弹。' },
   { id: 'maze', name: '迷宫脱出', icon: '🌀', tag: '闯关', category: '街机动作', keywords: ['迷宫', '迷雾', '探索', '方向键'], summary: '迷雾迷宫：只看清周围一格，凭记忆找到出口。' },
   { id: 'sokoban', name: '推箱子', icon: '📦', tag: '闯关', category: '街机动作', keywords: ['箱子', '关卡', '移动', '悔棋'], summary: '把箱子逐个推进目标点，支持键盘和屏幕按钮 + 悔棋。' },
@@ -174,21 +174,21 @@ const games = [
   { id: 'puzzle15', name: '数字拼图', icon: '🔢', tag: '滑块', category: '益智谜题', keywords: ['拼图', '15puzzle', '滑块', '数字'], summary: '4×4 滑动数字拼图：合法洗牌 + 错位高亮 + 步数计时。' },
   { id: 'killer-sudoku', name: '杀手数独', icon: '🔪', tag: '数独', category: '益智谜题', keywords: ['杀手', '数独', '虚线笼', '加法'], summary: '数独变体：虚线笼内数字不重复且和等于笼提示。' },
   { id: 'nonogram', name: '数织', icon: '🧩', tag: '逻辑画图', category: '益智谜题', keywords: ['数织', 'Nonogram', '黑白画', '逻辑'], summary: '按行/列提示填涂格子，逐步绘出隐藏的像素画。' },
-  { id: 'klotski', name: '华容道', icon: '🧩', tag: '滑块', category: '益智谜题', keywords: ['华容道', '曹操', '滑块', '横刀立马'], summary: '经典「横刀立马」开局，送曹操逃出出口。' },
+  { id: 'klotski', name: '华容道', icon: '🧩', tag: '滑块', category: '益智谜题', keywords: ['华容道', '曹操', '滑块', '横刀立马'], summary: '横刀立马/镜像/关羽让路三种可解开布局，送曹操逃出出口。' },
   { id: 'link', name: '连连看', icon: '🔗', tag: '经典', category: '益智谜题', keywords: ['配对', '消除', '图块'], summary: '10x12 图块阵列，两次转折内连通相同图块即可消除。' },
   { id: '2048', name: '数字合并', icon: '🔢', tag: '合成', category: '益智谜题', keywords: ['2048', '数字', '滑动'], summary: '滑动数字方块，合成更大的数字，手机上滑屏即玩。' },
   { id: 'guess', name: '猜数字', icon: '🎯', tag: '推理', category: '益智谜题', keywords: ['数字', '猜谜', '区间', '二分'], summary: '冷热提示 + 区间可视化逼近答案，教练逐步点评你的每次切割。' },
   { id: 'water-sort', name: '水排序', icon: '🧪', tag: '休闲', category: '益智谜题', keywords: ['颜色', '试管', '排序'], summary: '把不同颜色液体倒回各自试管，全部归位即可通关。' },
   { id: 'idiom', name: '猜成语', icon: '🀄', tag: '文字', category: '益智谜题', keywords: ['成语', '文字', 'Wordle', '猜词'], summary: '成语版 Wordle：6 次机会，按颜色提示锁定四字答案。' },
-  { id: 'peg', name: '孔明棋', icon: '⚪', tag: '单人棋', category: '益智谜题', keywords: ['孔明棋', '独立钻石', '跳棋', '单身贵族'], summary: '十字棋盘跳子吃子，挑战只剩一颗且位居中心。' },
-  { id: 'minesweeper', name: '扫雷', icon: '💣', tag: '策略', category: '棋盘策略', keywords: ['雷区', '旗帜', '推理', '长按'], summary: '20x20 雷区，手机长按或插旗模式标记地雷。' },
+  { id: 'peg', name: '孔明棋', icon: '⚪', tag: '单人棋', category: '益智谜题', keywords: ['孔明棋', '独立钻石', '跳棋', '单身贵族'], summary: '经典中空与双空两种可解开布局，挑战只剩一颗且位居中心。' },
+  { id: 'minesweeper', name: '扫雷', icon: '💣', tag: '策略', category: '棋盘策略', keywords: ['雷区', '旗帜', '推理', '长按'], summary: '入门/进阶/专家三档雷区，首点必安全，手机长按插旗。' },
   { id: 'tictactoe', name: '五子棋', icon: '⚫', tag: '人机', category: '棋盘策略', keywords: ['棋盘', '五连', '对战', 'AI'], summary: '15x15 标准棋盘，三档 AI 对弈或本地双人，先连成 5 子获胜。' },
-  { id: 'reversi', name: '黑白棋', icon: '🌓', tag: '策略', category: '棋盘策略', keywords: ['翻转', '棋子', '对战'], summary: '8x8 本地双人对战，alpha-beta 剪枝 AI。' },
+  { id: 'reversi', name: '黑白棋', icon: '🌓', tag: '策略', category: '棋盘策略', keywords: ['翻转', '棋子', '对战'], summary: '8x8 黑白棋，三档 alpha-beta AI，也支持本地双人。' },
   { id: 'sanguosha', name: '三国杀', icon: '🗡️', tag: '桌游', category: '纸牌桌游', keywords: ['三国', '身份', '主公', '反贼', '内奸', '桌游', '杀'], summary: '标准版+风林火山包+一将成名2011-2015，113 将身份局（五人/八人可选），含军争牌，主公忠臣反贼内奸勾心斗角。' },
-  { id: 'xiangqi', name: '中国象棋', icon: '🐴', tag: '棋类', category: '棋盘策略', keywords: ['象棋', '楚河汉界', '将帅', 'AI'], summary: '完整规则人机对弈，点子走棋带合法落点提示。' },
-  { id: 'chinese-checkers', name: '中国跳棋', icon: '🔺', tag: '跳棋', category: '棋盘策略', keywords: ['中国跳棋', '六角星', '跳棋', '连跳'], summary: '6 角星形棋盘 + 普通走/跳走 + AI 对手，全部归位即胜。' },
+  { id: 'xiangqi', name: '中国象棋', icon: '🐴', tag: '棋类', category: '棋盘策略', keywords: ['象棋', '楚河汉界', '将帅', 'AI'], summary: '完整规则人机对弈，三档 AI，点子走棋带合法落点提示。' },
+  { id: 'chinese-checkers', name: '中国跳棋', icon: '🔺', tag: '跳棋', category: '棋盘策略', keywords: ['中国跳棋', '六角星', '跳棋', '连跳'], summary: '六角星跳棋，普通走/连跳，三档 AI 对手，全部归位即胜。' },
   { id: 'jungle', name: '斗兽棋', icon: '🐘', tag: '兽棋', category: '棋盘策略', keywords: ['斗兽棋', '鼠象', '象河', '8x7'], summary: '8x7 横越河界，兽吃兽按等级，鼠可入水/象不可入水。' },
-  { id: 'dots', name: '点格棋', icon: '✏️', tag: '对战', category: '棋盘策略', keywords: ['点格', '连线', '占地', '人机'], summary: '连线围格占地盘，支持人机对战和双人同屏。' },
+  { id: 'dots', name: '点格棋', icon: '✏️', tag: '对战', category: '棋盘策略', keywords: ['点格', '连线', '占地', '人机'], summary: '连线围格占地盘，三档 AI 或双人同屏。' },
   { id: 'spider', name: '蜘蛛纸牌', icon: '🕷️', tag: '卡牌', category: '纸牌桌游', keywords: ['蜘蛛', '接龙', '纸牌', '牌堆'], summary: '入门单花色起步，带提示与撤销的休闲蜘蛛接龙。' },
   { id: 'freecell', name: '空当接龙', icon: '🃏', tag: '纸牌', category: '纸牌桌游', keywords: ['空当接龙', 'FreeCell', '接龙', '花色堆'], summary: '经典空当接龙：4 个回收格 + 4 个花色堆，自动收集 + 悔棋。' },
   { id: 'domino', name: '多米诺', icon: '🁢', tag: '骨牌', category: '纸牌桌游', keywords: ['多米诺', '接龙', '骨牌', '双6'], summary: '双 6 骨牌经典接龙：人机对战，摸底/过牌/精确拼连。' },
@@ -200,7 +200,7 @@ const games = [
   { id: 'twenty-four', name: '24 点', icon: '🔢', tag: '计算', category: '益智谜题', keywords: ['24点', '算术', '口算', '凑数'], summary: '4 张牌用 + - × ÷ 凑 24，提示解法、自动换题。' },
   { id: 'ludo', name: '飞行棋', icon: '🛫', tag: '骰子', category: '骰子桌游', keywords: ['飞行棋', 'Ludo', '骰子', '赛跑'], summary: '4 色经典飞行棋：骰出 6 起飞 + 撞飞对手 + 精确归巢。' },
   { id: 'yahtzee', name: '快艇骰子', icon: '🎲', tag: '骰子', category: '骰子桌游', keywords: ['骰子', 'Yahtzee', '快艇', '计分'], summary: '13 轮 Yahtzee 规则：锁骰重掷、上半区满 63 分奖 35 分。' },
-  { id: 'tetris', name: '俄罗斯方块', icon: '🟦', tag: '街机', category: '街机动作', keywords: ['俄罗斯方块', 'Tetris', '消行', '方块'], summary: '经典 7-bag 出牌 + SRS 旋转 + 硬降/软降 + 暂存 + 等级。' }
+  { id: 'tetris', name: '俄罗斯方块', icon: '🟦', tag: '街机', category: '街机动作', keywords: ['俄罗斯方块', 'Tetris', '消行', '方块'], summary: '7-bag + SRS + 暂存，连击/B2B/T-spin 计分与最高分纪录。' }
 ];
 
 const gameById = new Map(games.map((g) => [g.id, g]));

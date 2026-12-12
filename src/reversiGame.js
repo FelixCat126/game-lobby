@@ -186,13 +186,23 @@ function alphaBeta(board, player, depth, alpha, beta, maxPlayer, startTime) {
   return best;
 }
 
-function aiMove(board, player) {
+export function aiMove(board, player, level = 2) {
   const startTime = performance.now();
   const moves = getValidMoves(board, player);
   if (moves.length === 0) return null;
-  // 终局暴力搜
-  const emptyCount = SIZE * SIZE - moves.reduce((s, m) => s + 0, 0) - countPieces(board, 'black') - countPieces(board, 'white');
-  const depth = emptyCount <= 12 ? 8 : 4;
+
+  if (level === 1) {
+    // 入门：按位置与翻子粗评，在前几名中随机，给新手机会
+    const ranked = moves.map((move) => {
+      const next = cloneBoard(board);
+      applyMove(next, { ...move, player });
+      return { move, value: evaluate(next, player) };
+    }).sort((a, b) => b.value - a.value);
+    return ranked[Math.floor(Math.random() * Math.min(4, ranked.length))].move;
+  }
+
+  const emptyCount = SIZE * SIZE - countPieces(board, 'black') - countPieces(board, 'white');
+  const depth = emptyCount <= 12 ? (level === 3 ? 10 : 8) : (level === 3 ? 6 : 4);
   let best = -Infinity;
   let bestMove = null;
   for (const move of moves) {
@@ -232,6 +242,7 @@ export function createReversiGame(root) {
           <button type="button" role="radio" aria-checked="false" class="difficulty-chip" data-mode="ai-white">人 vs AI（你白）</button>
           <button type="button" role="radio" aria-checked="false" class="difficulty-chip" data-mode="pvp">本地双人</button>
         </div>
+        <div class="difficulty-chips" data-role="level" role="radiogroup" aria-label="AI 强度"></div>
         <span class="actions-spacer"></span>
         <button data-action="reset" type="button">重新开局</button>
       </div>
@@ -248,7 +259,17 @@ export function createReversiGame(root) {
   const statusEl = root.querySelector('[data-role="status"]');
   const resetButton = root.querySelector('[data-action="reset"]');
   const modeEl = root.querySelector('[data-role="mode"]');
+  const levelEl = root.querySelector('[data-role="level"]');
+  const LEVEL_KEY = 'lobby:reversi-level';
 
+  let level = (() => {
+    try {
+      const saved = Number(localStorage.getItem(LEVEL_KEY));
+      return [1, 2, 3].includes(saved) ? saved : 2;
+    } catch {
+      return 2;
+    }
+  })();
   let board = createBoard();
   let mode = 'ai-black';
   let current = 'black';
@@ -257,6 +278,13 @@ export function createReversiGame(root) {
   let busy = false;
   let aiTimerId = 0;
   let aiEpoch = 0;
+
+  function renderLevelChips() {
+    levelEl.hidden = mode === 'pvp';
+    levelEl.innerHTML = [[1, '入门'], [2, '进阶'], [3, '大师']].map(([value, label]) => `
+      <button type="button" role="radio" aria-checked="${value === level}" class="difficulty-chip ${value === level ? 'active' : ''}" data-level="${value}">${label}</button>
+    `).join('');
+  }
 
   function currentHuman() {
     if (mode === 'pvp') return true;
@@ -320,7 +348,7 @@ export function createReversiGame(root) {
     const myEpoch = aiEpoch;
     aiTimerId = window.setTimeout(() => {
       if (myEpoch !== aiEpoch) { busy = false; return; }
-      const move = aiMove(board, current);
+      const move = aiMove(board, current, level);
       busy = false;
       if (!move) {
         // 跳过
@@ -398,13 +426,30 @@ export function createReversiGame(root) {
         el.setAttribute('aria-checked', String(el.dataset.mode === mode));
       }
     });
+    renderLevelChips();
     onReset();
+  }
+
+  function onLevelClick(event) {
+    const chip = event.target instanceof Element ? event.target.closest('[data-level]') : null;
+    if (!chip) return;
+    const next = Number(chip.dataset.level);
+    if (![1, 2, 3].includes(next) || next === level) return;
+    level = next;
+    try {
+      localStorage.setItem(LEVEL_KEY, String(level));
+    } catch {
+      /* 忽略 */
+    }
+    renderLevelChips();
   }
 
   boardEl.addEventListener('click', onBoardClick);
   resetButton.addEventListener('click', onReset);
   modeEl.addEventListener('click', onModeClick);
+  levelEl.addEventListener('click', onLevelClick);
 
+  renderLevelChips();
   render();
   aiLoop();
 
@@ -413,6 +458,7 @@ export function createReversiGame(root) {
       boardEl.removeEventListener('click', onBoardClick);
       resetButton.removeEventListener('click', onReset);
       modeEl.removeEventListener('click', onModeClick);
+      levelEl.removeEventListener('click', onLevelClick);
       aiEpoch += 1;
       if (aiTimerId) clearTimeout(aiTimerId);
       root.innerHTML = '';

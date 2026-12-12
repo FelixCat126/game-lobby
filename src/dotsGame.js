@@ -69,7 +69,7 @@ function countSafeEdges(state) {
   return availableEdges(state).filter((edge) => !givesAwayBox(state, edge)).length;
 }
 
-function chooseAiEdge(state) {
+function chooseAiEdge(state, level = 2, rng = Math.random) {
   const edges = availableEdges(state);
   if (edges.length === 0) {
     return null;
@@ -82,7 +82,26 @@ function chooseAiEdge(state) {
   }
 
   const safe = edges.filter((edge) => !givesAwayBox(state, edge));
-  if (safe.length === 0) {
+  if (level === 1) {
+    // 入门：安全边里随机走；必须送格时也随机，允许玩家抓连锁
+    const pool = safe.length ? safe : edges;
+    return pool[Math.floor(rng() * pool.length)];
+  }
+  if (level === 3) {
+    // 大师：逐边模拟，重点看对手下一手能吃几格，以及留下多少安全边
+    const scored = edges.map((edge) => {
+      const test = cloneState(state);
+      applyEdge(test, edge, 'two');
+      const opponentCompletes = availableEdges(test).filter((next) => completesBox(test, next)).length;
+      const remainingSafe = countSafeEdges(test);
+      const chain = opponentCompletes > 0 ? simulateGiveAwayChain(test, availableEdges(test)[0]) : 0;
+      return { edge, score: -opponentCompletes * 120 - chain * 35 + remainingSafe * 2 + rng() * 0.01 };
+    }).sort((a, b) => b.score - a.score);
+    return scored[0].edge;
+  }
+
+  const safe2 = safe;
+  if (safe2.length === 0) {
     // 全要送格：选后续链路最短的（少送一格算一格）
     edges.sort((a, b) => {
       const scoreA = simulateGiveAwayChain(state, a);
@@ -95,12 +114,12 @@ function chooseAiEdge(state) {
   // 2) 安全边中：选"对手后续被迫开第三条边"概率最低的
   // 启发：如果当前只剩 N 条安全边，对手很快会逼你送格
   //      选那条让对手选择最少的
-  safe.sort((a, b) => {
+  safe2.sort((a, b) => {
     const sA = countOpponentOptionsAfter(state, a);
     const sB = countOpponentOptionsAfter(state, b);
     return sA - sB;
   });
-  return safe[0];
+  return safe2[0];
 }
 
 function applyEdge(stateArg, edge, owner) {
@@ -183,6 +202,7 @@ export function createDotsGame(root) {
           <button type="button" role="radio" aria-checked="true" class="difficulty-chip active" data-mode="ai">人机对战</button>
           <button type="button" role="radio" aria-checked="false" class="difficulty-chip" data-mode="duo">双人同屏</button>
         </div>
+        <div class="difficulty-chips" data-role="level" role="radiogroup" aria-label="AI 强度"></div>
         <span class="actions-spacer"></span>
         <button data-action="reset" type="button">重新开始</button>
       </div>
@@ -211,12 +231,29 @@ export function createDotsGame(root) {
   const overlayDetailEl = root.querySelector('[data-role="overlay-detail"]');
   const resetButton = root.querySelector('[data-action="reset"]');
   const overlayResetButton = root.querySelector('[data-action="overlay-reset"]');
+  const levelEl = root.querySelector('[data-role="level"]');
+  const LEVEL_KEY = 'lobby:dots-level';
+  let level = (() => {
+    try {
+      const saved = Number(localStorage.getItem(LEVEL_KEY));
+      return [1, 2, 3].includes(saved) ? saved : 2;
+    } catch {
+      return 2;
+    }
+  })();
 
   let state = null;
   let current = 'one';
   let mode = 'ai';
   let busy = false; // AI 思考中，屏蔽玩家输入
   let aiTimerId = 0;
+
+  function renderLevelChips() {
+    levelEl.hidden = mode !== 'ai';
+    levelEl.innerHTML = [[1, '入门'], [2, '进阶'], [3, '大师']].map(([value, label]) => `
+      <button type="button" role="radio" aria-checked="${value === level}" class="difficulty-chip ${value === level ? 'active' : ''}" data-level="${value}">${label}</button>
+    `).join('');
+  }
 
   function freshState() {
     return {
@@ -289,7 +326,7 @@ export function createDotsGame(root) {
         render();
         return;
       }
-      const edge = chooseAiEdge(state);
+      const edge = chooseAiEdge(state, level);
       if (!edge) {
         finishGame();
         return;
@@ -420,11 +457,27 @@ export function createDotsGame(root) {
     }
   }
 
+  function onLevelClick(event) {
+    const chip = event.target instanceof Element ? event.target.closest('[data-level]') : null;
+    if (!chip) return;
+    const next = Number(chip.dataset.level);
+    if (![1, 2, 3].includes(next) || next === level) return;
+    level = next;
+    try {
+      localStorage.setItem(LEVEL_KEY, String(level));
+    } catch {
+      /* 忽略 */
+    }
+    renderLevelChips();
+  }
+
   boardEl.addEventListener('click', onBoardClick);
   modeEl.addEventListener('click', onModeClick);
+  levelEl.addEventListener('click', onLevelClick);
   resetButton?.addEventListener('click', resetGame);
   overlayResetButton?.addEventListener('click', resetGame);
 
+  renderLevelChips();
   resetGame();
 
   return {
@@ -434,10 +487,16 @@ export function createDotsGame(root) {
       }
       boardEl.removeEventListener('click', onBoardClick);
       modeEl.removeEventListener('click', onModeClick);
+      levelEl.removeEventListener('click', onLevelClick);
       resetButton?.removeEventListener('click', resetGame);
       overlayResetButton?.removeEventListener('click', resetGame);
       root.innerHTML = '';
     },
-    resize() {}
+    resize() {},
+    getResultStats() {
+      if (!state || !isFinished(state) || mode !== 'ai') return { won: false };
+      const result = scores(state);
+      return { won: result.one > result.two, score: result.one, opponentScore: result.two, level };
+    }
   };
 }

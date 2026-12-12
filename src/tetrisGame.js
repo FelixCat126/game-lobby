@@ -1,3 +1,5 @@
+import { scoreLock, detectTSpin } from './tetrisScoring.js?v=85a18c1e687d';
+
 /**
  * 俄罗斯方块（Tetris）
  * - 7 套标准 S/Z/I/O/J/L/T 方块；7-bag 出牌规则（每 7 块打乱一次）。
@@ -72,7 +74,16 @@ const KICKS_I = {
 
 const TETROMINO_TYPES = ['I', 'O', 'T', 'S', 'Z', 'J', 'L'];
 const LEVEL_LINES = [0, 10, 25, 50, 90, 150, 250];
-const LINE_SCORE = [0, 100, 300, 500, 800];
+const BEST_KEY = 'lobby:tetris-best';
+
+function loadBest() {
+  try {
+    const saved = Number(localStorage.getItem(BEST_KEY));
+    return Number.isFinite(saved) && saved > 0 ? saved : 0;
+  } catch {
+    return 0;
+  }
+}
 
 function emptyBoard() {
   return Array.from({ length: TOTAL_ROWS }, () => Array(COLS).fill(0));
@@ -199,6 +210,14 @@ export function createTetrisGame(root) {
           <strong data-role="level">1</strong>
         </div>
         <div class="stat-card">
+          <span class="label">连击</span>
+          <strong data-role="combo">—</strong>
+        </div>
+        <div class="stat-card">
+          <span class="label">最高分</span>
+          <strong data-role="best">0</strong>
+        </div>
+        <div class="stat-card">
           <span class="label">状态</span>
           <strong data-role="status" class="status-badge">进行中</strong>
         </div>
@@ -241,6 +260,8 @@ export function createTetrisGame(root) {
   const scoreEl = root.querySelector('[data-role="score"]');
   const linesEl = root.querySelector('[data-role="lines"]');
   const levelEl = root.querySelector('[data-role="level"]');
+  const comboEl = root.querySelector('[data-role="combo"]');
+  const bestEl = root.querySelector('[data-role="best"]');
   const statusEl = root.querySelector('[data-role="status"]');
   const holdEl = root.querySelector('[data-role="hold"]');
   const nextEl = root.querySelector('[data-role="next"]');
@@ -255,6 +276,15 @@ export function createTetrisGame(root) {
   let score = 0;
   let totalLines = 0;
   let level = 1;
+  let combo = -1;
+  let b2b = false;
+  let bestCombo = 0;
+  let tetrisCount = 0;
+  let tSpinCount = 0;
+  let best = loadBest();
+  let startedAt = performance.now();
+  let lastAction = 'spawn';
+  let lastEvent = '';
   let phase = 'idle'; // idle | playing | paused | over
   let dropTimer = 0;
   let lastDrop = 0;
@@ -329,6 +359,9 @@ export function createTetrisGame(root) {
     scoreEl.textContent = String(score);
     linesEl.textContent = String(totalLines);
     levelEl.textContent = String(level);
+    comboEl.textContent = combo > 0 ? `${combo + 1} 连` : '—';
+    bestEl.textContent = String(Math.max(best, score));
+    messageEl.textContent = lastEvent || '方向键移动/旋转，↓ 软降，空格硬降，C 暂存。四消与 T-spin 可接 B2B。';
     if (phase === 'over') {
       statusEl.textContent = 'Game Over';
       document.body.dataset.status = 'gameover';
@@ -378,6 +411,14 @@ export function createTetrisGame(root) {
     score = 0;
     totalLines = 0;
     level = 1;
+    combo = -1;
+    b2b = false;
+    bestCombo = 0;
+    tetrisCount = 0;
+    tSpinCount = 0;
+    startedAt = performance.now();
+    lastAction = 'spawn';
+    lastEvent = '';
     phase = 'playing';
     spawn();
     lastDrop = performance.now();
@@ -391,6 +432,8 @@ export function createTetrisGame(root) {
     const next = movePiece(piece, 0, 1);
     if (tryMove(board, next, 0, 0)) {
       piece = next;
+      score += 1; // 软降每格 1 分
+      lastAction = 'drop';
     } else {
       lockAndAdvance();
     }
@@ -403,16 +446,33 @@ export function createTetrisGame(root) {
     const dropDistance = (ghost.y + piece.cells[0].y) - (piece.y + piece.cells[0].y);
     score += dropDistance * 2;
     piece = ghost;
+    lastAction = 'drop';
     lockAndAdvance();
     render();
   }
 
   function lockAndAdvance() {
     if (!piece) return;
+    const tSpin = detectTSpin(board, piece, lastAction, TOTAL_ROWS, COLS);
     lockPiece(board, piece);
     const cleared = clearLines(board);
+    const result = scoreLock({ cleared, level, combo, b2b, tSpin });
+    score += result.score;
+    combo = result.combo;
+    b2b = result.b2b;
+    bestCombo = Math.max(bestCombo, combo);
+    if (cleared === 4) tetrisCount += 1;
+    if (tSpin) tSpinCount += 1;
+    lastEvent = result.label ? `${result.label}  +${result.score}` : '';
+    if (score > best) {
+      best = score;
+      try {
+        localStorage.setItem(BEST_KEY, String(best));
+      } catch {
+        /* 忽略隐私模式 */
+      }
+    }
     if (cleared > 0) {
-      score += LINE_SCORE[cleared] * level;
       totalLines += cleared;
       // 升级
       for (let i = LEVEL_LINES.length - 1; i >= 0; i -= 1) {
@@ -423,6 +483,7 @@ export function createTetrisGame(root) {
       }
     }
     spawn();
+    lastAction = 'spawn';
     render();
   }
 
@@ -430,6 +491,7 @@ export function createTetrisGame(root) {
     if (phase !== 'playing' || !piece) return;
     if (tryMove(board, piece, dx, 0)) {
       piece = { ...piece, x: piece.x + dx };
+      lastAction = 'move';
       render();
     }
   }
@@ -439,6 +501,7 @@ export function createTetrisGame(root) {
     const rotated = tryRotate(board, piece, dir);
     if (rotated !== piece) {
       piece = rotated;
+      lastAction = 'rotate';
       render();
     }
   }
@@ -460,6 +523,7 @@ export function createTetrisGame(root) {
       piece = fresh;
     }
     canHold = false;
+    lastAction = 'hold';
     render();
   }
 
@@ -567,6 +631,19 @@ export function createTetrisGame(root) {
       root.removeEventListener('click', onControlClick);
       root.innerHTML = '';
     },
-    resize() {}
+    resize() {},
+    getResultStats() {
+      return {
+        won: false,
+        score,
+        lines: totalLines,
+        level,
+        best: Math.max(best, score),
+        combo: bestCombo + 1,
+        tetrises: tetrisCount,
+        tSpins: tSpinCount,
+        timeMs: performance.now() - startedAt
+      };
+    }
   };
 }

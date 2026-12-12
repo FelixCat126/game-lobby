@@ -161,7 +161,8 @@ export function stepGame(state, rng = Math.random) {
         { gridWidth: state.gridWidth, gridHeight: state.gridHeight },
         rng
       ),
-      score: state.score + 1
+      score: state.score + 1,
+      status: nextSnake.length >= state.gridWidth * state.gridHeight ? 'won' : 'running'
     };
   }
 

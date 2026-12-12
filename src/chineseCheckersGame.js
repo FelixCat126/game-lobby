@@ -142,22 +142,54 @@ function applyMove(state, piece, move) {
   state.board.set(key(piece.q, piece.r), piece);
 }
 
-function aiMove(state) {
+function hexDistance(q1, r1, q2, r2) {
+  const dq = q1 - q2;
+  const dr = r1 - r2;
+  return Math.max(Math.abs(dq), Math.abs(dr), Math.abs(dq + dr));
+}
+
+function distanceToGoal(player, q, r) {
+  return Math.min(...CAMPS[(player + 3) % 6].map(([tq, tr]) => hexDistance(q, r, tq, tr)));
+}
+
+export function aiMove(state, level = 2, rng = Math.random) {
   const candidates = state.pieces.filter((p) => p.player === state.current && !isTarget(state.current, p.q, p.r));
-  let best = null;
-  let bestScore = -Infinity;
+  const options = [];
   for (const piece of candidates) {
     for (const move of getMoves(state, piece)) {
-      // 贪心：朝目标营方向前进（目标在对家方向），跳吃优先
       const [tq, tr] = move.to;
       const [sq, sr] = [piece.q, piece.r];
       const goal = HEX_DIRS[(state.current + 3) % 6];
       const progress = (tq - sq) * goal[0] + (tr - sr) * goal[1];
-      const score = progress + (move.kind === 'jump' ? 0.5 : 0) + Math.random() * 0.1;
-      if (score > bestScore) {
-        bestScore = score;
-        best = { piece, move };
-      }
+      options.push({ piece, move, progress });
+    }
+  }
+  if (options.length === 0) return null;
+
+  if (level === 1) {
+    // 入门：只考虑不后退的走法，随机挑一个，给玩家追赶空间
+    const forward = options.filter((option) => option.progress >= 0);
+    const pool = forward.length ? forward : options;
+    return pool[Math.floor(rng() * pool.length)];
+  }
+
+  let best = null;
+  let bestScore = -Infinity;
+  for (const option of options) {
+    const { piece, move } = option;
+    let score;
+    if (level === 3) {
+      // 大师：按六边形真实距离评估，优先长跳与入营，而不是只看一步方向
+      const before = distanceToGoal(state.current, piece.q, piece.r);
+      const after = distanceToGoal(state.current, move.to[0], move.to[1]);
+      score = (before - after) * 12 + (move.kind === 'jump' ? 4 : 0)
+        + (isTarget(state.current, move.to[0], move.to[1]) ? 60 : 0) + rng() * 0.05;
+    } else {
+      score = option.progress + (move.kind === 'jump' ? 0.5 : 0) + rng() * 0.1;
+    }
+    if (score > bestScore) {
+      bestScore = score;
+      best = option;
     }
   }
   return best;
@@ -194,6 +226,7 @@ export function createChineseCheckersGame(root) {
       </section>
 
       <div class="actions">
+        <div class="difficulty-chips" data-role="level" role="radiogroup" aria-label="AI 强度"></div>
         <button data-action="end" type="button">跳过/结束</button>
         <button data-action="restart" type="button">重新开始</button>
       </div>
@@ -210,12 +243,28 @@ export function createChineseCheckersGame(root) {
   const statusEl = root.querySelector('[data-role="status"]');
   const boardEl = root.querySelector('[data-role="board"]');
   const messageEl = root.querySelector('[data-role="message"]');
+  const levelEl = root.querySelector('[data-role="level"]');
+  const LEVEL_KEY = 'lobby:chinese-checkers-level';
+  let level = (() => {
+    try {
+      const saved = Number(localStorage.getItem(LEVEL_KEY));
+      return [1, 2, 3].includes(saved) ? saved : 2;
+    } catch {
+      return 2;
+    }
+  })();
 
   let state = initState();
   let moves = 0;
   let busy = false;
   let aiTimerId = 0;
   const HUMAN = 0;
+
+  function renderLevelChips() {
+    levelEl.innerHTML = [[1, '入门'], [2, '进阶'], [3, '大师']].map(([value, label]) => `
+      <button type="button" role="radio" aria-checked="${value === level}" class="difficulty-chip ${value === level ? 'active' : ''}" data-level="${value}">${label}</button>
+    `).join('');
+  }
 
   function render() {
     turnEl.textContent = NAMES[state.current];
@@ -312,7 +361,7 @@ export function createChineseCheckersGame(root) {
       aiTimerId = window.setTimeout(() => {
         aiTimerId = 0;
         if (state.winner >= 0) { busy = false; return; }
-        const move = aiMove(state);
+        const move = aiMove(state, level);
         if (move) {
           applyMove(state, move.piece, move.move);
           moves += 1;
@@ -346,23 +395,40 @@ export function createChineseCheckersGame(root) {
     }
   }
 
+  function onLevelClick(event) {
+    const chip = event.target instanceof Element ? event.target.closest('[data-level]') : null;
+    if (!chip) return;
+    const next = Number(chip.dataset.level);
+    if (![1, 2, 3].includes(next) || next === level) return;
+    level = next;
+    try {
+      localStorage.setItem(LEVEL_KEY, String(level));
+    } catch {
+      /* 忽略 */
+    }
+    renderLevelChips();
+  }
+
   boardEl.addEventListener('click', onBoardClick);
+  levelEl.addEventListener('click', onLevelClick);
   root.querySelector('[data-action="restart"]').addEventListener('click', onRestart);
   root.querySelector('[data-action="end"]').addEventListener('click', onEnd);
 
+  renderLevelChips();
   render();
 
   return {
     destroy() {
       if (aiTimerId) clearTimeout(aiTimerId);
       boardEl.removeEventListener('click', onBoardClick);
+      levelEl.removeEventListener('click', onLevelClick);
       root.querySelector('[data-action="restart"]')?.removeEventListener('click', onRestart);
       root.querySelector('[data-action="end"]')?.removeEventListener('click', onEnd);
       root.innerHTML = '';
     },
     resize() {},
     getResultStats() {
-      return { won: state.winner === 0 };
+      return { won: state.winner === 0, moves, level };
     }
   };
 }

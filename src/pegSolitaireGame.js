@@ -10,13 +10,21 @@ const SIZE = 7;
 const isValidCell = (x, y) =>
   x >= 0 && x < SIZE && y >= 0 && y < SIZE && ((x >= 2 && x <= 4) || (y >= 2 && y <= 4));
 const CENTER = { x: 3, y: 3 };
+const LAYOUT_KEY = 'lobby:peg-layout';
 
-function createPegs() {
+export const PEG_LAYOUTS = [
+  { key: 'classic', label: '经典中空', holes: [[3, 3]] },
+  // 该开局已由求解器验证可解（中心 + 上方中点两个空孔）
+  { key: 'twin', label: '双空开局', holes: [[3, 3], [3, 1]] }
+];
+
+export function createPegsForLayout(layout = 'classic') {
+  const holes = (PEG_LAYOUTS.find((item) => item.key === layout) ?? PEG_LAYOUTS[0]).holes;
   const grid = [];
   for (let y = 0; y < SIZE; y += 1) {
     const row = [];
     for (let x = 0; x < SIZE; x += 1) {
-      row.push(isValidCell(x, y) && !(x === CENTER.x && y === CENTER.y));
+      row.push(isValidCell(x, y) && !holes.some(([hx, hy]) => hx === x && hy === y));
     }
     grid.push(row);
   }
@@ -82,6 +90,7 @@ export function createPegSolitaireGame(root) {
       </section>
 
       <div class="actions">
+        <div class="difficulty-chips" data-role="layouts" role="radiogroup" aria-label="开局"></div>
         <button data-action="undo" type="button" disabled>悔一步</button>
         <button data-action="restart" type="button">重新开始</button>
       </div>
@@ -109,8 +118,17 @@ export function createPegSolitaireGame(root) {
   const overlayEl = root.querySelector('[data-role="overlay"]');
   const overlayTitleEl = root.querySelector('[data-role="overlay-title"]');
   const overlayDetailEl = root.querySelector('[data-role="overlay-detail"]');
+  const layoutsEl = root.querySelector('[data-role="layouts"]');
+  let layout = (() => {
+    try {
+      const saved = localStorage.getItem(LAYOUT_KEY);
+      return PEG_LAYOUTS.some((item) => item.key === saved) ? saved : 'classic';
+    } catch {
+      return 'classic';
+    }
+  })();
 
-  let grid = createPegs();
+  let grid = createPegsForLayout(layout);
   let selected = null;
   let targets = [];
   let steps = 0;
@@ -238,7 +256,7 @@ export function createPegSolitaireGame(root) {
   }
 
   function restart() {
-    grid = createPegs();
+    grid = createPegsForLayout(layout);
     selected = null;
     targets = [];
     steps = 0;
@@ -248,21 +266,53 @@ export function createPegSolitaireGame(root) {
     render();
   }
 
+  function renderLayoutChips() {
+    layoutsEl.innerHTML = PEG_LAYOUTS.map((item) => `
+      <button type="button" role="radio" aria-checked="${item.key === layout}" class="difficulty-chip ${item.key === layout ? 'active' : ''}" data-layout="${item.key}">${item.label}</button>
+    `).join('');
+  }
+
+  function onLayoutClick(event) {
+    const chip = event.target instanceof Element ? event.target.closest('[data-layout]') : null;
+    if (!chip) return;
+    const next = chip.dataset.layout;
+    if (!PEG_LAYOUTS.some((item) => item.key === next) || next === layout) return;
+    layout = next;
+    try {
+      localStorage.setItem(LAYOUT_KEY, layout);
+    } catch {
+      /* 忽略 */
+    }
+    renderLayoutChips();
+    restart();
+  }
+
   boardEl.addEventListener('click', onBoardClick);
+  layoutsEl.addEventListener('click', onLayoutClick);
   undoButton.addEventListener('click', undo);
   restartButton.addEventListener('click', restart);
   root.querySelector('[data-action="overlay-reset"]')?.addEventListener('click', restart);
 
+  renderLayoutChips();
   render();
 
   return {
     destroy() {
       boardEl.removeEventListener('click', onBoardClick);
+      layoutsEl.removeEventListener('click', onLayoutClick);
       undoButton.removeEventListener('click', undo);
       restartButton.removeEventListener('click', restart);
       root.querySelector('[data-action="overlay-reset"]')?.removeEventListener('click', restart);
       root.innerHTML = '';
     },
-    resize() {}
+    resize() {},
+    getResultStats() {
+      return {
+        won: finished && countPegs(grid) === 1,
+        perfect: finished && countPegs(grid) === 1 && grid[CENTER.y][CENTER.x],
+        steps,
+        layout
+      };
+    }
   };
 }

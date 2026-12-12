@@ -209,6 +209,13 @@ const GAME_ACHIEVEMENT_HOOKS = {
     { id: 'guess-master', test: (s) => s.won && s.max === 1000 && (s.tries || 0) <= 10 },
     { id: 'guess-sharp', test: (s) => s.won && typeof s.efficiency === 'number' && s.efficiency >= 0.45 }
   ],
+  sanguosha: [
+    { id: 'sgs-win', test: (s) => s.won },
+    { id: 'sgs-lord', test: (s) => s.won && s.identity === 'lord' },
+    { id: 'sgs-rebel', test: (s) => s.won && s.identity === 'rebel' },
+    { id: 'sgs-spy', test: (s) => s.won && s.identity === 'spy' },
+    { id: 'sgs-eight', test: (s) => s.won && (s.playerCount || 0) >= 8 }
+  ],
   blackjack: [
     { id: 'blackjack-natural', test: (s) => (s.blackjacks || 0) >= 1 },
     { id: 'blackjack-streak-5', test: (s) => (s.bestStreak || 0) >= 5 },
@@ -269,6 +276,11 @@ const ACHIEVEMENT_DEFS = {
   'reaction-sweep-clean': { icon: '💣', name: '排雷专家', desc: '排雷模式 400 分且零误触' },
   'guess-master': { icon: '🧠', name: '千级大师', desc: '在 1-1000 范围 10 次内猜中' },
   'guess-sharp': { icon: '📐', name: '精准切割', desc: '猜数字获胜且平均每步排除 ≥45% 可能' },
+  'sgs-win': { icon: '🗡️', name: '初阵告捷', desc: '三国杀身份局获胜一次' },
+  'sgs-lord': { icon: '👑', name: '坐稳江山', desc: '三国杀以主公身份获胜' },
+  'sgs-rebel': { icon: '🔥', name: '推翻暴政', desc: '三国杀以反贼身份获胜' },
+  'sgs-spy': { icon: '🎭', name: '孤身翻盘', desc: '三国杀以内奸身份获胜' },
+  'sgs-eight': { icon: '⚔️', name: '八人乱战', desc: '三国杀八人局获胜' },
   'blackjack-natural': { icon: '🂡', name: '天牌降临', desc: '二十一点拿到自然 Blackjack' },
   'blackjack-streak-5': { icon: '🔥', name: '连胜五局', desc: '二十一点连胜 5 局' },
   'blackjack-strategist': { icon: '📖', name: '策略家', desc: '20 局以上基本策略吻合度 ≥90%' },

@@ -76,10 +76,14 @@ export function createSanguoshaGame(root, options = {}) {
         <div class="sg-table">
           ${SEAT_AREAS.map((a) => `<div class="sg-seat-slot sg-area-${a}" data-area="${a}"></div>`).join('')}
           <div class="sg-center sg-area-center">
-            <div class="sg-center-phase" data-ref="centerPhase"></div>
+            <div class="sg-phasebar">
+              <span class="sg-turnname" data-ref="turnName"></span>
+              <div class="sg-phasestrip" data-ref="phaseStrip" aria-label="回合阶段">
+                <span data-phase="prepare">准备</span><span data-phase="judge">判定</span><span data-phase="draw">摸牌</span><span data-phase="play">出牌</span><span data-phase="discard">弃牌</span><span data-phase="finish">结束</span>
+              </div>
+            </div>
             <div class="sg-stage" data-ref="stage" aria-label="中央出示区"><span class="sg-stage-empty">出牌 · 响应 · 判定</span></div>
             <div class="sg-center-play" data-ref="centerPlay" aria-live="polite"></div>
-            <div class="sg-center-hint" data-ref="centerHint"></div>
           </div>
         </div>
         <div class="sg-side">
@@ -115,6 +119,7 @@ export function createSanguoshaGame(root, options = {}) {
   const sel = { cards: [], targets: [], skill: null, respondOpt: null };
   let logLines = [];
   let inspectSeat = null;
+  let contextOnMe = null; // 最近一次指向我的出牌 { source, card }，用于响应提示
   let followLog = true;
   let endConfirmation = false;
   let handSortMode = false; // 手牌按类型/花色排序（默认获得顺序）
@@ -175,7 +180,7 @@ export function createSanguoshaGame(root, options = {}) {
     return new Promise(resolve=>{const id=setTimeout(()=>{animationTimers.delete(id);resolve();},ms);
       animationTimers.set(id,()=>{clearTimeout(id);resolve();});});
   }
-  function clearAnimationTimers(){for(const cancel of animationTimers.values())cancel();animationTimers.clear();}
+  function clearAnimationTimers(){for(const cancel of animationTimers.values())cancel();animationTimers.clear();window.clearTimeout(fxGroupTimer);if(fxGroup){fxGroup.remove();fxGroup=null;}}
   const timeline=createActionTimeline({present:handleAction,wait:action=>wait(actionDuration(action,spectateBoost?0.05:pace,reducedMotion)),onIdle:scheduleRender});
   refs.pace.addEventListener('change',()=>{pace=Number(refs.pace.value)||1;try{localStorage.setItem('sanguosha:pace',String(pace));}catch{}});
   refs.log.addEventListener('scroll',()=>{followLog=refs.log.scrollHeight-refs.log.scrollTop-refs.log.clientHeight<24;refs.logLatest.hidden=followLog;});
@@ -325,6 +330,26 @@ export function createSanguoshaGame(root, options = {}) {
     </button>`).join('');
   }
 
+  const seatSigs = new Map();
+
+  /** 座位 HTML 依赖的全部状态；签名不变就不重写 */
+  function seatSignature(p, area) {
+    return [
+      area, p.seat, p.general ?? '', p.generalName ?? '', p.name, p.isHuman ? 1 : 0,
+      p.identity ?? '', p.identityRevealed ? 1 : 0, p.apparentIdentity ?? '',
+      hpShown(p), p.maxHp, p.alive ? 1 : 0, deadShown(p) ? 1 : 0, p.chained ? 1 : 0, p.faceDown ? 1 : 0,
+      p.hand.length,
+      p.equips.weapon?.id ?? p.equips.weapon?.name ?? '', p.equips.armor?.id ?? p.equips.armor?.name ?? '',
+      p.equips.horsePlus?.id ?? p.equips.horsePlus?.name ?? '', p.equips.horseMinus?.id ?? p.equips.horseMinus?.name ?? '',
+      p.judgement.map((c) => c.id ?? c.name).join(','),
+      publicPiles(p).map((pile) => `${pile.key}:${pile.count}:${pile.cards.length}:${pile.active ?? ''}`).join('|'),
+      state.turnSeat === p.seat && state.phase === 'running' ? 1 : 0,
+      isSeatTargetable(p) ? 1 : 0, sel.targets.includes(p.seat) ? 1 : 0,
+      artUrls.general.get(p.general) ? 1 : 0,
+      p.huashenActive?.skillId ?? '', (p.awakenedSkills || []).length, p.turnFlags?.fuhun ? 1 : 0
+    ].join('~');
+  }
+
   function isSeatTargetable(p) {
     if (!pending || !p.alive) return false;
     const q = pending.question;
@@ -434,22 +459,27 @@ export function createSanguoshaGame(root, options = {}) {
       slot.style.display = usedAreas.has(area) ? '' : 'none';
     }
     for (const p of state.players) {
-      seatSlotOf(p.seat).innerHTML = seatHtml(p, seatAreas()[p.seat]);
+      const slot = seatSlotOf(p.seat);
+      const area = seatAreas()[p.seat];
+      const sig = seatSignature(p, area);
+      if (seatSigs.get(p.seat) === sig) continue; // 状态没变就不重写，保留 CSS 过渡与 hover
+      seatSigs.set(p.seat, sig);
+      slot.innerHTML = seatHtml(p, area);
     }
 
-    // 中央
-    refs.centerPhase.textContent = state.phase === 'gameOver'
+    // 中央：回合归属 + 阶段条（替代原来 10px 的 centerPhase 与被 CSS 隐藏的 centerHint）
+    refs.turnName.textContent = state.phase === 'gameOver'
       ? '游戏结束'
       : state.phase === 'chooseGeneral' ? '选将中…'
         : state.turnSeat != null ? `${playerName(state.players[state.turnSeat])} 的回合` : '准备中…';
+    const activePhase = state.phase === 'running' ? state.activePhase : null;
+    refs.phaseStrip.querySelectorAll('span').forEach((el) => {
+      el.classList.toggle('on', el.dataset.phase === activePhase);
+    });
+    refs.phaseStrip.classList.toggle('idle', !activePhase);
     const lastUse = [...state.log].reverse().find((l) => l.kind === 'use' || l.kind === 'damage');
     if(!refs.stage.querySelector('.sg-stage-card'))refs.centerPlay.textContent = lastUse ? lastUse.text : '';
     refs.stage.classList.toggle('sg-stage-busy',timeline.busy);
-    const kind=pending?.question.kind;
-    refs.centerHint.textContent=timeline.busy?'正在结算':kind==='respond'||kind==='wuxie'?'等待你响应':kind==='target'||kind==='targets'?'等待你选择目标':kind==='play'?'你的出牌阶段':pending?'等待你操作':'';
-    refs.centerHint.classList.toggle('sg-awaiting',!!pending);
-    const phaseHint=timeline.busy?'结算中':kind==='respond'||kind==='wuxie'?'待响应':kind==='target'||kind==='targets'?'待选目标':kind==='play'?'出牌阶段':pending?'待操作':'';
-    if(phaseHint)refs.centerPhase.textContent+=' · '+phaseHint;
 
     // 手牌
     renderHand();
@@ -597,7 +627,12 @@ export function createSanguoshaGame(root, options = {}) {
       skillbar.innerHTML = '';
       return;
     }
-    prompt.innerHTML = `<span class="sg-prompt-text">${esc(q.prompt || '')}</span>${renderPromptExtras(q)}`;
+    if (q.kind !== 'respond' && q.kind !== 'wuxie') contextOnMe = null;
+    let promptText = q.prompt || '';
+    if ((q.kind === 'respond' || q.kind === 'wuxie') && contextOnMe) {
+      promptText = `${contextOnMe.source} 对你使用【${contextOnMe.card}】——${promptText}`;
+    }
+    prompt.innerHTML = `<span class="sg-prompt-text">${esc(promptText)}</span>${renderPromptExtras(q)}`;
     skillbar.innerHTML = renderSkillbar(q);
     renderGuidance(q);
   }
@@ -671,7 +706,40 @@ export function createSanguoshaGame(root, options = {}) {
     return '';
   }
 
+  // 技能提示框：悬停或聚焦技能按钮时显示描述（按钮 title 作为兜底）
+  const tipEl = document.createElement('div');
+  tipEl.className = 'sg-tip';
+  tipEl.hidden = true;
+  root.querySelector('.sg-bottom').appendChild(tipEl);
+  function showSkillTip(target) {
+    const info = SKILL_INFO[target.dataset.skill];
+    if (!info) return;
+    tipEl.innerHTML = `<b>${esc(info.name || target.dataset.skill)}</b><span>${esc(info.desc || '')}</span>`;
+    tipEl.hidden = false;
+    const host = root.querySelector('.sg-bottom').getBoundingClientRect();
+    const rect = target.getBoundingClientRect();
+    const width = tipEl.offsetWidth;
+    tipEl.style.left = `${Math.max(8, Math.min(host.width - width - 8, rect.left - host.left + rect.width / 2 - width / 2))}px`;
+    tipEl.style.top = `${rect.top - host.top - tipEl.offsetHeight - 8}px`;
+  }
+  function hideSkillTip() {
+    tipEl.hidden = true;
+  }
+  const onSkillOver = (event) => {
+    const target = event.target instanceof Element ? event.target.closest('.sg-skill-btn') : null;
+    if (target) showSkillTip(target);
+  };
+  const onSkillOut = (event) => {
+    const target = event.target instanceof Element ? event.target.closest('.sg-skill-btn') : null;
+    if (target) hideSkillTip();
+  };
+  refs.skillbar.addEventListener('pointerover', onSkillOver);
+  refs.skillbar.addEventListener('pointerout', onSkillOut);
+  refs.skillbar.addEventListener('focusin', onSkillOver);
+  refs.skillbar.addEventListener('focusout', onSkillOut);
+
   function renderSkillbar(q) {
+    hideSkillTip(); // 按钮即将重建，旧提示框先收掉
     if (q.kind === 'play') {
       const buttons = [];
       buttons.push(`<button class="sg-primary-btn" data-act="confirm" ${canConfirmPlay() ? '' : 'disabled'}>${sel.skill ? '发动技能' : '出牌'}</button>`);
@@ -689,7 +757,8 @@ export function createSanguoshaGame(root, options = {}) {
       for (const s of q.skills || []) {
         if (s.skill === 'chongzhu') continue; // 重铸由「选中铁索/梅花牌后的直发按钮」承担，不再单独占位
         const active = sel.skill === s.skill;
-        buttons.push(`<button class="ghost-button sg-skill-btn ${active ? 'sg-active' : ''}" data-skill="${esc(s.skill)}">${esc(s.label)}</button>`);
+        const info = SKILL_INFO[s.skill];
+        buttons.push(`<button class="ghost-button sg-skill-btn ${active ? 'sg-active' : ''}" data-skill="${esc(s.skill)}" title="${esc(info ? `${info.name}：${info.desc}` : s.label)}">${esc(s.label)}</button>`);
       }
       return buttons.join('');
     }
@@ -807,6 +876,9 @@ export function createSanguoshaGame(root, options = {}) {
       if (!sel.allowedTargets.includes(seat)) {
         refs.guidance.textContent = '该武将不是这张牌的合法目标。';
         refs.guidance.classList.add('sg-guidance-alert');
+        refs.guidance.classList.remove('sg-guidance-shake');
+        void refs.guidance.offsetWidth;
+        refs.guidance.classList.add('sg-guidance-shake');
         return;
       }
       if (sel.currentHint?.victims) {
@@ -1227,9 +1299,31 @@ export function createSanguoshaGame(root, options = {}) {
     return { x: r.left + r.width / 2 - tableR.left, y: r.top - tableR.top };
   }
 
-  // 动效挂点：持久的 .sg-table 层（座位 innerHTML 每次渲染都会重写，气泡不能挂在座位里）
+  // 动效挂点：每个动作一个 .sg-fx-group，下一个动作开始时整体清掉，
+  // 避免上一步的箭头/气泡（原来固定存活 1600ms）和下一步的特效同屏叠加。
+  let fxGroup = null;
+  let fxGroupTimer = 0;
+  let fxLife = 1200;
+
+  function beginFxGroup(life) {
+    const table = root.querySelector('.sg-table');
+    if (!table) return null;
+    if (fxGroup) fxGroup.remove();
+    window.clearTimeout(fxGroupTimer);
+    const group = document.createElement('div');
+    group.className = 'sg-fx-group';
+    table.appendChild(group);
+    fxGroup = group;
+    fxLife = life;
+    fxGroupTimer = window.setTimeout(() => {
+      if (fxGroup === group) fxGroup = null;
+      group.remove();
+    }, life);
+    return group;
+  }
+
   function fxLayer(seat) {
-    return seatSlotOf(seat)?.closest('.sg-table') || null;
+    return fxGroup || seatSlotOf(seat)?.closest('.sg-table') || null;
   }
 
   function actionBubble(seat, text, color, extraClass = '') {
@@ -1242,16 +1336,15 @@ export function createSanguoshaGame(root, options = {}) {
     el.textContent = text;
     el.style.left = pos.x + 'px';
     el.style.top = (pos.y - 4) + 'px';
-    table.appendChild(el);
-    later(() => { el.classList.add('sg-fx-out'); }, 1100);
-    later(() => { el.remove(); }, 1600);
+    layer.appendChild(el);
+    later(() => { el.classList.add('sg-fx-out'); }, Math.max(200, fxLife - 450));
   }
 
   function actionArrow(fromSeat, toSeat, color, cardName) {
     const from = seatCenter(fromSeat);
     const to = toSeat != null ? seatCenter(toSeat) : null;
     if (!from || !to) return;
-    const table = seatSlotOf(fromSeat).closest('.sg-table');
+    const table = fxLayer(fromSeat);
     if (!table) return;
     const dx = to.x - from.x;
     const dy = to.y - from.y;
@@ -1273,11 +1366,9 @@ export function createSanguoshaGame(root, options = {}) {
       chip.style.left = (from.x + to.x) / 2 + 'px';
       chip.style.top = (from.y + to.y) / 2 + 'px';
       table.appendChild(chip);
-      later(() => { chip.classList.add('sg-fx-out'); }, 1100);
-      later(() => { chip.remove(); }, 1600);
+      later(() => { chip.classList.add('sg-fx-out'); }, Math.max(200, fxLife - 450));
     }
-    later(() => { el.classList.add('sg-fx-out'); }, 1100);
-    later(() => { el.remove(); }, 1600);
+    later(() => { el.classList.add('sg-fx-out'); }, Math.max(200, fxLife - 450));
   }
 
   function actionHpPulse(seat, delta) {
@@ -1313,8 +1404,20 @@ export function createSanguoshaGame(root, options = {}) {
     refs.stage.querySelectorAll('.sg-stage-current').forEach(el=>el.classList.remove('sg-stage-current'));
     const group=action.presentationId;
     if(group)refs.stage.querySelectorAll('.sg-stage-card').forEach(el=>{if(el.dataset.group===group)el.remove();});
+    // 飞牌起点：来源座位中心相对中央展示区的偏移
+    let flyX = 0;
+    let flyY = -18;
+    const fromPos = action.sourceSeat != null ? seatCenter(action.sourceSeat) : null;
+    const stageRect = refs.stage.getBoundingClientRect();
+    const tableRect = root.querySelector('.sg-table')?.getBoundingClientRect();
+    if (fromPos && stageRect.width && tableRect) {
+      flyX = Math.round(fromPos.x - (stageRect.left - tableRect.left + stageRect.width / 2));
+      flyY = Math.round(fromPos.y - (stageRect.top - tableRect.top + stageRect.height / 2));
+    }
     for(const card of cards){
       const el=document.createElement('figure');el.className='sg-stage-card sg-stage-current';el.dataset.event=String(++stageSeq);if(group)el.dataset.group=group;
+      el.style.setProperty('--fly-x', `${flyX}px`);
+      el.style.setProperty('--fly-y', `${flyY}px`);
       el.setAttribute('aria-label',`${title} ${cardLabel(card)}`);
       el.innerHTML=`<span class="sg-cardface ${cardFaceClass(card)}">${cardFaceInner(card)}</span><figcaption>${esc(sourceName)} · ${verb}</figcaption>`;
       if(action.type==='judge')el.classList.add(action.ok===true?'sg-stage-ok':action.ok===false?'sg-stage-no':'sg-stage-judging');
@@ -1385,6 +1488,10 @@ export function createSanguoshaGame(root, options = {}) {
     if (destroyed || !state) return;
     audioCues.action(action);
     try {
+      // 特效寿命跟着这一步的时长走：下一步开始时整体清掉，不会与下一步叠加
+      const stepMs = actionDuration(action, spectateBoost ? 0.05 : pace, reducedMotion);
+      beginFxGroup(Math.round(stepMs * 1.05) + 260);
+      contextOnMe = null;
       const color = ACTION_COLORS[action.cardSub || action.type] || ACTION_COLORS[action.type] || '#8ba3c7';
       const target = action.targetSeat != null ? state.players[action.targetSeat] : null;
       const source = action.sourceSeat != null ? state.players[action.sourceSeat] : null;
@@ -1405,9 +1512,11 @@ export function createSanguoshaGame(root, options = {}) {
             : (action.targetSeat != null ? [action.targetSeat] : []);
           // 多目标（南蛮/万箭/桃园/铁索）：向每个目标各发一支箭 + 一张飞牌
           seats.forEach((seat, i) => {
-            later(() => actionArrow(action.sourceSeat, seat, color), i * 70);
-
+            later(() => actionArrow(action.sourceSeat, seat, color, seats.length === 1 && cardName ? `【${cardName}】` : ''), i * 70);
           });
+          if (seats.includes(0) && cardName) {
+            contextOnMe = { source: source ? playerName(source) : '牌堆', card: cardName };
+          }
           if (!seats.length && action.sourceSeat != null && cardName && !action.targetSeats) {
             // 无目标（装备/桃/酒/无中生有）：自己头上冒个气泡（响应牌不重复冒）
             actionBubble(action.sourceSeat, cardName, color);
@@ -1425,7 +1534,9 @@ export function createSanguoshaGame(root, options = {}) {
           actionArrow(action.sourceSeat, action.targetSeat, '#ff5c5c');
           actionBubble(action.targetSeat, `-${action.amount}`, '#ff5c5c', 'sg-fx-bignum');
           actionHpPulse(action.targetSeat, -action.amount);
-          seatFx(action.targetSeat, 'sg-fx-hit', 550); // 红闪 + 震屏
+          // 1 点伤害只红闪不震屏；2 点以上或闪电才震，避免每次掉血都在抖
+          const heavy = (action.amount || 1) >= 2 || action.cardSub === 'shandian';
+          seatFx(action.targetSeat, heavy ? 'sg-fx-hit' : 'sg-fx-hit-soft', heavy ? 550 : 450);
           if (action.cardSub === 'shandian') actionLightningStrike(action.targetSeat); // 闪电：雷劈 + 白闪
           break;
         }
@@ -1497,7 +1608,10 @@ export function createSanguoshaGame(root, options = {}) {
         }
         case 'skill': {
           if (action.sourceSeat != null) {
-            actionBubble(action.sourceSeat, `【${action.cardName || '技能'}】`, color, 'sg-fx-skill-pop');
+            // 技能飘字带一句说明（取描述第一句），不再只有名字
+            const info = SKILL_INFO[action.cardSub];
+            const brief = info?.desc ? info.desc.split(/[。；]/)[0].slice(0, 18) : '';
+            actionBubble(action.sourceSeat, `【${action.cardName || '技能'}】${brief ? ` ${brief}` : ''}`, color, 'sg-fx-skill-pop');
             seatFx(action.sourceSeat, 'sg-fx-skill-flash', 600);
           }
           break;
@@ -1572,6 +1686,22 @@ export function createSanguoshaGame(root, options = {}) {
   startGame();
 
   return {
+    getResultStats() {
+      if (!state) return { won: false };
+      const me = state.players[0];
+      const winner = state.winner;
+      const won = state.phase === 'gameOver' && (
+        winner === 'lord' ? (me.identity === 'lord' || me.identity === 'loyal')
+          : winner === 'rebel' ? me.identity === 'rebel'
+            : winner === 'spy' ? me.identity === 'spy' : false);
+      return {
+        won,
+        identity: me.identity ?? null,
+        winner: winner ?? null,
+        turns: state.turnCount ?? 0,
+        playerCount: state.players.length
+      };
+    },
     destroy() {
       destroyed = true;
       if (state) state.aborted = true;

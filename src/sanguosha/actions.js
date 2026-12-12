@@ -147,6 +147,7 @@ export async function runTurns(ctx, { maxTurns = 500 } = {}) {
     } else if (p.alive) {
       await runTurn(ctx, p);
     }
+    state.activePhase = null;
     if (state.phase === 'gameOver') break;
     const next = nextAliveSeat(state, seat);
     if (next == null) break; // 只剩主公（已被 checkVictory 处理）或异常
@@ -172,6 +173,7 @@ export async function runTurn(ctx, player) {
   ctx.cardUseInfo ||= (p,card) => cardUseInfo(ctx,p,card);
   ctx.pinDian ||= (a,b) => pinDian(ctx,a,b);
   state.turnDamage = { dealt: new Set(), taken: new Set() };
+  state.activePhase = 'prepare'; // 供 UI 阶段条显示；其它模块只判断是否等于 'play'。要早于 startTurn（准备阶段技能在它里面触发）
   await official.startTurn(ctx,player);
   ctx.log(`—— ${ctx.playerName(player)} 的回合 ——`, 'turn');
   if (!player.generalName) {
@@ -288,18 +290,22 @@ export async function runTurn(ctx, player) {
   if (hasSkill(player, 'luoshen') && player.alive) await luoshenFlow(ctx, player);
 
   // 判定阶段
+  state.activePhase = 'judge';
   await judgmentPhase(ctx, player);
   if (state.phase === 'gameOver' || !player.alive) return;
 
   // 摸牌阶段
+  state.activePhase = 'draw';
   await drawPhase(ctx, player);
   if (state.phase === 'gameOver' || !player.alive) return;
 
   // 出牌阶段
+  state.activePhase = 'play';
   await playPhase(ctx, player);
   if (state.phase === 'gameOver' || !player.alive) return;
 
   // 弃牌阶段
+  state.activePhase = 'discard';
   await discardPhase(ctx, player);
   if (state.phase === 'gameOver' || !player.alive) return;
   // 固政：其他角色弃牌阶段结束后可回收
@@ -326,6 +332,7 @@ export async function runTurn(ctx, player) {
   }
 
   // 结束阶段
+  state.activePhase = 'finish';
   await official.endTurn(ctx,player);
   // 秘计（结束阶段）
   if (hasSkill(player, 'miji') && player.alive && player.hp < player.maxHp) {

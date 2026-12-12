@@ -1,7 +1,7 @@
 // 此文件由 scripts/build-manifest.mjs 生成，请勿手工编辑。
-export const ASSET_VERSION = '74e22728ffe6';
+export const ASSET_VERSION = 'ed6bba2ef5cd';
 export const ASSET_HASHES = {
-  "achievements.js": "a330099b364b",
+  "achievements.js": "4d738a657218",
   "achievementsUi.js": "3769d02940c6",
   "arcade-games/arcade.css": "e0be8d4da2ba",
   "arcade-games/snake.css": "ca45a68815b8",
@@ -21,7 +21,7 @@ export const ASSET_HASHES = {
   "guandan/beats.js": "c71c1eece229",
   "guandan/cards.js": "10cf7d53236b",
   "guandan/combos.js": "49591a221ca5",
-  "guandan/guandan.css": "1c35c09d26cf",
+  "guandan/guandan.css": "12c81b24f521",
   "guandan/match.js": "b6b89ea0bff5",
   "guandan/moves.js": "f6aefeb2c85f",
   "guandan/table.js": "a6eaadec5dfb",
@@ -55,7 +55,7 @@ export const ASSET_HASHES = {
   "puzzle15Game.js": "71278ae0dd40",
   "reactionGame.js": "efde17d32e83",
   "reversiGame.js": "16fc5907a2ab",
-  "sanguosha/actions.js": "ff903993e4a3",
+  "sanguosha/actions.js": "487f74813445",
   "sanguosha/ai.js": "d9b269ff409e",
   "sanguosha/art.js": "66270d270f21",
   "sanguosha/artwork-assets.js": "98725fe713f8",
@@ -67,10 +67,10 @@ export const ASSET_HASHES = {
   "sanguosha/moves.js": "5533221fc926",
   "sanguosha/official-skills.js": "7311463c17f4",
   "sanguosha/presentation.js": "fbe3e5301630",
-  "sanguosha/sanguosha.css": "5b674f35c98d",
+  "sanguosha/sanguosha.css": "a0a13328351f",
   "sanguosha/skills.js": "08037ad6cbc9",
   "sanguosha/state.js": "57ad3f4fee55",
-  "sanguoshaGame.js": "2f68f5e9d07b",
+  "sanguoshaGame.js": "3f9649b0f34f",
   "shared/game-responsive.css": "b647ecd5d291",
   "shared/sfx.js": "eb2e254f6d21",
   "snakeGame.js": "3e86dd6acd07",

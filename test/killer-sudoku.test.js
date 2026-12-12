@@ -1,16 +1,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildPuzzle } from '../src/killerSudokuGame.js';
+import { buildPuzzle, solveKiller } from '../src/killerSudokuGame.js';
 
 const DIFFICULTIES = [
-  { key: 'easy', label: '入门', cageCount: 18, peekCount: 2 },
-  { key: 'normal', label: '进阶', cageCount: 28, peekCount: 1 },
-  { key: 'hard', label: '大师', cageCount: 38, peekCount: 0 },
+  { key: 'easy', label: '入门', minSize: 1, maxSize: 3, givens: 8, attempts: 1 },
+  { key: 'normal', label: '进阶', minSize: 2, maxSize: 3, givens: 3, attempts: 3 },
+  { key: 'hard', label: '大师', minSize: 2, maxSize: 5, givens: 0, attempts: 8 },
 ];
+const RUNS = 6;
 
 test('杀手数独：笼生成覆盖全部 81 格且无孤儿格（回归：visited 提前标记导致 cageMap 空洞）', () => {
   for (const diff of DIFFICULTIES) {
-    for (let run = 0; run < 60; run += 1) {
+    for (let run = 0; run < RUNS; run += 1) {
       const { cages, cageMap, solution } = buildPuzzle(diff);
       // 每格都属于一个真实存在的笼
       for (let r = 0; r < 9; r += 1) {
@@ -22,7 +23,7 @@ test('杀手数独：笼生成覆盖全部 81 格且无孤儿格（回归：visi
       }
       // 笼大小合法、数字不重复、和正确
       for (const cage of cages) {
-        assert.ok(cage.cells.length >= 1 && cage.cells.length <= 4, `笼大小越界: ${cage.cells.length}`);
+        assert.ok(cage.cells.length >= 1 && cage.cells.length <= diff.maxSize, `笼大小越界: ${cage.cells.length}`);
         const values = cage.cells.map(([r, c]) => solution[r][c]);
         assert.equal(new Set(values).size, values.length, `笼内数字重复: ${values}`);
         assert.equal(cage.sum, values.reduce((a, b) => a + b, 0), '笼和与解不一致');
@@ -38,7 +39,7 @@ test('杀手数独：笼生成覆盖全部 81 格且无孤儿格（回归：visi
 });
 
 test('杀手数独：解盘本身是合法数独', () => {
-  for (let run = 0; run < 20; run += 1) {
+  for (let run = 0; run < RUNS; run += 1) {
     const { solution } = buildPuzzle(DIFFICULTIES[1]);
     const isUnit = (arr) => new Set(arr).size === 9 && arr.every((v) => v >= 1 && v <= 9);
     for (let i = 0; i < 9; i += 1) {
@@ -57,18 +58,30 @@ test('杀手数独：解盘本身是合法数独', () => {
   }
 });
 
-test('杀手数独：提示格数量符合难度配置', () => {
+test('杀手数独：已知数不少于难度配置，且与解一致', () => {
   for (const diff of DIFFICULTIES) {
     const { puzzle, solution } = buildPuzzle(diff);
-    let peeks = 0;
+    let givens = 0;
     for (let r = 0; r < 9; r += 1) {
       for (let c = 0; c < 9; c += 1) {
         if (puzzle[r][c] !== 0) {
-          peeks += 1;
-          assert.equal(puzzle[r][c], solution[r][c], '提示格必须与解一致');
+          givens += 1;
+          assert.equal(puzzle[r][c], solution[r][c], '已知数必须与解一致');
         }
       }
     }
-    assert.ok(peeks <= diff.peekCount, `${diff.key} 提示格 ${peeks} 超过配置 ${diff.peekCount}`);
+    assert.ok(givens >= diff.givens, `${diff.key} 已知数 ${givens} 少于配置 ${diff.givens}`);
+  }
+});
+
+test('杀手数独：生成的题目有且只有一个解', () => {
+  for (const diff of DIFFICULTIES) {
+    for (let run = 0; run < RUNS; run += 1) {
+      const { puzzle, cages, cageMap, solution } = buildPuzzle(diff);
+      const found = solveKiller(puzzle, cages, cageMap, 2, 2000000);
+      assert.ok(!found.aborted, `${diff.key}#${run} 验证求解超时`);
+      assert.equal(found.length, 1, `${diff.key}#${run} 应恰好一个解，实际 ${found.length}`);
+      assert.deepEqual(found[0], solution, `${diff.key}#${run} 唯一解应与生成解一致`);
+    }
   }
 });

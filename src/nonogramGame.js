@@ -1,56 +1,60 @@
 /**
  * 数织（Nonogram / Picross）
- * - 网格按行/列的连续色块描述填涂 0/1 像素
- * - 难度：入门 10×10 / 进阶 15×15 / 大师 20×20
- * - 内置 6 个示例关卡（5×5 苹果 → 15×15 心形 → 20×20 小猫）
+ * - 网格按行/列的连续色块描述填涂像素；左键涂黑、右键标 X、按住拖动可连续涂。
+ * - 三档尺寸（5×5 / 10×10 / 15×15），题目由程序生成并用求解器验证唯一解；
+ *   生成失败时回退到内置题。
+ * - 不实时标对错（那会让推理失去意义）：全部行列线索都满足即通关。
  */
 
-const PUZZLES = {
-  easy: { rows: 5, cols: 5, solution: [
-    [0, 1, 0, 0, 0],
-    [1, 1, 1, 0, 0],
-    [1, 0, 1, 0, 1],
-    [0, 0, 0, 1, 0],
-    [0, 0, 0, 0, 0]
-  ] },
-  normal: { rows: 10, cols: 10, solution: [
-    [1,1,0,0,0,0,0,0,0,0],
-    [1,1,1,1,0,0,1,0,0,0],
-    [0,1,0,1,0,1,1,0,0,0],
-    [0,0,0,1,1,0,0,0,0,0],
-    [0,0,0,0,0,0,0,0,0,0],
-    [1,0,0,0,1,0,0,0,1,0],
-    [1,1,0,0,1,1,0,0,1,1],
-    [0,0,0,0,0,1,0,0,0,0],
-    [0,0,0,0,0,0,0,0,0,0],
-    [0,0,0,0,0,0,0,0,0,0]
-  ] },
-  hard: { rows: 15, cols: 15, solution: [
-    [0,0,0,0,1,1,1,1,1,0,0,0,0,0,0],
-    [0,0,0,1,1,0,0,0,1,1,0,0,0,0,0],
-    [0,0,0,1,0,0,0,0,0,1,0,0,0,0,0],
-    [0,0,1,1,0,0,0,0,0,1,1,0,0,0,0],
-    [0,1,1,0,0,0,1,0,0,0,1,1,0,0,0],
-    [1,1,0,0,0,1,1,1,0,0,0,1,1,0,0],
-    [1,0,0,0,0,1,0,1,0,0,0,0,1,0,0],
-    [1,0,0,0,0,0,0,0,0,0,0,0,1,0,0],
-    [1,0,0,0,0,0,0,0,0,0,0,0,1,0,0],
-    [1,1,0,0,0,1,0,1,0,0,0,0,1,1,0],
-    [0,1,1,0,0,1,1,1,0,0,0,1,1,0,0],
-    [0,0,1,1,0,0,0,0,0,0,1,1,0,0,0],
-    [0,0,0,1,0,0,0,0,0,1,1,0,0,0,0],
-    [0,0,0,1,1,0,0,0,1,1,0,0,0,0,0],
-    [0,0,0,0,1,1,1,1,1,0,0,0,0,0,0]
-  ] }
-};
-
+const SIZE_BY_KEY = { easy: 5, normal: 10, hard: 15 };
 const DIFFICULTIES = [
   { key: 'easy', label: '入门 5×5' },
   { key: 'normal', label: '进阶 10×10' },
   { key: 'hard', label: '大师 15×15' }
 ];
+const LEVEL_KEY = 'lobby:nonogram-difficulty';
 
-function computeClues(line) {
+/** 生成失败时的兜底题（保证唯一解） */
+const FALLBACK = {
+  easy: [
+    [0, 1, 0, 0, 0],
+    [1, 1, 1, 0, 0],
+    [1, 0, 1, 0, 1],
+    [0, 0, 0, 1, 0],
+    [0, 0, 0, 0, 0]
+  ],
+  normal: [
+    [1, 1, 0, 0, 0, 0, 0, 0, 0, 0],
+    [1, 1, 1, 1, 0, 0, 1, 0, 0, 0],
+    [0, 1, 0, 1, 0, 1, 1, 0, 0, 0],
+    [0, 0, 0, 1, 1, 0, 0, 0, 0, 0],
+    [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+    [1, 0, 0, 0, 1, 0, 0, 0, 1, 0],
+    [1, 1, 0, 0, 1, 1, 0, 0, 1, 1],
+    [0, 0, 0, 0, 0, 1, 0, 0, 0, 0],
+    [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+    [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+  ],
+  hard: [
+    [0, 0, 0, 0, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0],
+    [0, 0, 0, 1, 1, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0],
+    [0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0],
+    [0, 0, 1, 1, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0],
+    [0, 1, 1, 0, 0, 0, 1, 0, 0, 0, 1, 1, 0, 0, 0],
+    [1, 1, 0, 0, 0, 1, 1, 1, 0, 0, 0, 1, 1, 0, 0],
+    [1, 0, 0, 0, 0, 1, 0, 1, 0, 0, 0, 0, 1, 0, 0],
+    [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0],
+    [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0],
+    [1, 1, 0, 0, 0, 1, 0, 1, 0, 0, 0, 0, 1, 1, 0],
+    [0, 1, 1, 0, 0, 1, 1, 1, 0, 0, 0, 1, 1, 0, 0],
+    [0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0],
+    [0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0],
+    [0, 0, 0, 1, 1, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0],
+    [0, 0, 0, 0, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0]
+  ]
+};
+
+export function computeClues(line) {
   const clues = [];
   let count = 0;
   for (let i = 0; i < line.length; i += 1) {
@@ -65,53 +69,141 @@ function computeClues(line) {
   return clues.length ? clues : [0];
 }
 
-function lineSatisfies(line, clues) {
-  const got = computeClues(line);
-  if (got.length !== clues.length) return false;
-  for (let i = 0; i < got.length; i += 1) {
-    if (got[i] !== clues[i]) return false;
+function sameClues(a, b) {
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i += 1) {
+    if (a[i] !== b[i]) return false;
   }
   return true;
 }
 
-function solve(grid, rowClues, colClues) {
+/** 一条线的全部合法涂法（位掩码，bit i = 第 i 格涂黑） */
+function linePatterns(length, clues) {
+  const out = [];
+  const cells = new Array(length).fill(0);
+  const push = () => {
+    let mask = 0;
+    for (let i = 0; i < length; i += 1) {
+      if (cells[i]) mask |= 1 << i;
+    }
+    out.push(mask);
+  };
+  const rec = (pos, index) => {
+    if (index === clues.length) {
+      for (let i = pos; i < length; i += 1) cells[i] = 0;
+      push();
+      return;
+    }
+    const run = clues[index];
+    for (let start = pos; start + run <= length; start += 1) {
+      for (let i = pos; i < start; i += 1) cells[i] = 0;
+      for (let i = start; i < start + run; i += 1) cells[i] = 1;
+      const next = start + run;
+      if (next < length) cells[next] = 0;
+      rec(next + 1, index + 1);
+    }
+  };
+  rec(0, 0);
+  return out;
+}
+
+/**
+ * 数织求解器：按行依次取候选涂法，每定一行就过滤各列的候选；
+ * 任一列候选为空即回溯。返回解的个数（最多 limit 个）。
+ */
+export function countSolutions(rowClues, colClues, limit = 2) {
   const rows = rowClues.length;
   const cols = colClues.length;
-  // 基础线：未填区域任意 (0/1)
-  function dfs() {
-    let r = 0, c = 0;
-    outer: for (let i = 0; i < rows; i += 1) {
-      for (let j = 0; j < cols; j += 1) {
-        if (grid[i][j] === -1) { r = i; c = j; break outer; }
-      }
+  const rowCands = rowClues.map((clue) => linePatterns(cols, clue));
+  let colCands = colClues.map((clue) => linePatterns(rows, clue));
+  let count = 0;
+
+  function dfs(row, cands) {
+    if (count >= limit) return;
+    if (row === rows) {
+      count += 1;
+      return;
     }
-    if (typeof r !== 'number' || grid[r][c] !== -1) {
-      // 已填完
-      for (let i = 0; i < rows; i += 1) {
-        if (!lineSatisfies(grid[i], rowClues[i])) return false;
-      }
-      for (let j = 0; j < cols; j += 1) {
-        const col = [];
-        for (let i = 0; i < rows; i += 1) col.push(grid[i][j]);
-        if (!lineSatisfies(col, colClues[j])) return false;
-      }
-      return true;
+    for (const pattern of rowCands[row]) {
+      const next = cands.map((list, c) => {
+        const bit = (pattern >> c) & 1;
+        const filtered = [];
+        for (let i = 0; i < list.length; i += 1) {
+          if (((list[i] >> row) & 1) === bit) filtered.push(list[i]);
+        }
+        return filtered;
+      });
+      if (next.some((list) => list.length === 0)) continue;
+      dfs(row + 1, next);
+      if (count >= limit) return;
     }
-    for (const v of [0, 1]) {
-      grid[r][c] = v;
-      // 行快速剪枝
-      const partial = [];
-      for (let j = 0; j < cols; j += 1) partial.push(grid[r][j] === -1 ? null : grid[r][j]);
-      // 不强约束；行剪枝若已经破坏则不深入
-      if (j <= c - 1) {
-        // 暂不剪枝行
-      }
-      if (dfs()) return true;
-    }
-    grid[r][c] = -1;
-    return false;
   }
-  return dfs();
+
+  dfs(0, colCands);
+  return count;
+}
+
+/** 随机撒点后做两次多数表决平滑，让图案成块更像像素画 */
+function randomPattern(size) {
+  let grid = Array.from({ length: size }, () => Array.from({ length: size }, () => (Math.random() < 0.5 ? 1 : 0)));
+  for (let pass = 0; pass < 2; pass += 1) {
+    const next = grid.map((row) => [...row]);
+    for (let r = 0; r < size; r += 1) {
+      for (let c = 0; c < size; c += 1) {
+        let sum = 0;
+        let total = 0;
+        for (let dr = -1; dr <= 1; dr += 1) {
+          for (let dc = -1; dc <= 1; dc += 1) {
+            const nr = r + dr;
+            const nc = c + dc;
+            if (nr < 0 || nr >= size || nc < 0 || nc >= size) continue;
+            sum += grid[nr][nc];
+            total += 1;
+          }
+        }
+        next[r][c] = sum * 2 > total ? 1 : 0;
+      }
+    }
+    grid = next;
+  }
+  return grid;
+}
+
+function cluesOf(solution) {
+  const rows = solution.length;
+  const cols = solution[0].length;
+  const rowClues = solution.map(computeClues);
+  const colClues = [];
+  for (let c = 0; c < cols; c += 1) {
+    const line = [];
+    for (let r = 0; r < rows; r += 1) line.push(solution[r][c]);
+    colClues.push(computeClues(line));
+  }
+  return { rowClues, colClues };
+}
+
+/** 生成唯一解题目；多次失败后回退到内置题 */
+export function generatePuzzle(key) {
+  const size = SIZE_BY_KEY[key] ?? 5;
+  for (let attempt = 0; attempt < 60; attempt += 1) {
+    const solution = randomPattern(size);
+    const filled = solution.flat().filter(Boolean).length;
+    if (filled < size * size * 0.25 || filled > size * size * 0.75) continue; // 太稀或太满都不好玩
+    const { rowClues, colClues } = cluesOf(solution);
+    if (countSolutions(rowClues, colClues, 2) === 1) {
+      return { rows: size, cols: size, solution, rowClues, colClues };
+    }
+  }
+  const solution = FALLBACK[key] ?? FALLBACK.easy;
+  return { rows: solution.length, cols: solution[0].length, solution, ...cluesOf(solution) };
+}
+
+function loadDifficulty() {
+  try {
+    return DIFFICULTIES.find((d) => d.key === localStorage.getItem(LEVEL_KEY)) || DIFFICULTIES[0];
+  } catch {
+    return DIFFICULTIES[0];
+  }
 }
 
 export function createNonogramGame(root) {
@@ -119,7 +211,7 @@ export function createNonogramGame(root) {
     <section class="panel nonogram-game">
       <section class="stats" aria-label="游戏信息">
         <div class="stat-card">
-          <span class="label">已填</span>
+          <span class="label">已涂</span>
           <strong data-role="filled">0%</strong>
         </div>
         <div class="stat-card">
@@ -145,7 +237,7 @@ export function createNonogramGame(root) {
 
       <div class="nonogram-stage" data-role="board"></div>
 
-      <p class="help" data-role="message">左键单击涂黑，右键标记 X（确信空白）。数字描述每行/列连续黑色格的长度。完全涂出隐藏图案即胜。</p>
+      <p class="help" data-role="message">左键涂黑（按住拖动可连续涂），右键标记 X。数字描述每行/列连续黑色格的长度；所有行列线索都满足即通关。</p>
     </section>
   `;
 
@@ -157,14 +249,13 @@ export function createNonogramGame(root) {
   const messageEl = root.querySelector('[data-role="message"]');
   const difficultyEl = root.querySelector('[data-role="difficulty"]');
 
-  let difficulty = DIFFICULTIES[0];
-  let puzzle = PUZZLES.easy;
-  let rowClues = [];
-  let colClues = [];
+  let difficulty = loadDifficulty();
+  let puzzle = generatePuzzle(difficulty.key);
   let grid = []; // -1 未填, 0 空白, 1 涂黑, 2 X
   let startTime = 0;
   let timerId = 0;
   let won = false;
+  let paint = null; // 拖动连续涂：{ value }
 
   function formatTime(ms) {
     const total = Math.floor(ms / 1000);
@@ -183,107 +274,137 @@ export function createNonogramGame(root) {
     `).join('');
   }
 
-  function buildClues() {
-    rowClues = puzzle.solution.map(computeClues);
-    colClues = [];
-    for (let c = 0; c < puzzle.cols; c += 1) {
-      const line = [];
-      for (let r = 0; r < puzzle.rows; r += 1) line.push(puzzle.solution[r][c]);
-      colClues.push(computeClues(line));
-    }
-  }
-
-  function renderBoard() {
+  function renderStats() {
     const filled = grid.flat().filter((v) => v === 1).length;
     const total = puzzle.rows * puzzle.cols;
     filledEl.textContent = `${Math.round((filled / total) * 100)}%`;
     sizeEl.textContent = `${puzzle.rows}×${puzzle.cols}`;
-    if (timerId) timeEl.textContent = formatTime(performance.now() - startTime);
-    if (won) {
-      statusEl.textContent = '完成！';
-      document.body.dataset.status = 'gameover';
-    } else {
-      statusEl.textContent = '进行中';
-      document.body.dataset.status = 'running';
-    }
+    timeEl.textContent = formatTime(performance.now() - startTime);
+    statusEl.textContent = won ? '完成！' : '进行中';
+    document.body.dataset.status = won ? 'gameover' : 'running';
+  }
 
+  function cellHTML(r, c) {
+    const v = grid[r][c];
+    const cellClass = v === 1 ? 'filled' : v === 2 ? 'marked-x' : v === 0 ? 'blank' : '';
+    return `<button type="button" class="nonogram-cell ${cellClass}" data-r="${r}" data-c="${c}" aria-label="第${r + 1}行第${c + 1}列">${v === 1 ? '●' : v === 2 ? '×' : ''}</button>`;
+  }
+
+  function renderBoard() {
+    renderStats();
     const rows = [];
     rows.push(`<div class="nonogram-row nonogram-clues" style="grid-template-columns: ${puzzle.cols}px repeat(${puzzle.cols}, 1fr);">`);
-    rows.push(`<div></div>`);
+    rows.push('<div></div>');
     for (let c = 0; c < puzzle.cols; c += 1) {
-      const clues = colClues[c];
+      const clues = puzzle.colClues[c];
       const txt = clues.length === 1 && clues[0] === 0 ? '' : clues.join(' ');
       rows.push(`<div class="nonogram-clue-cell">${txt}</div>`);
     }
-    rows.push(`</div>`);
+    rows.push('</div>');
 
     for (let r = 0; r < puzzle.rows; r += 1) {
-      const clues = rowClues[r];
+      const clues = puzzle.rowClues[r];
       const cluesText = clues.length === 1 && clues[0] === 0 ? '' : clues.join(' ');
       rows.push(`<div class="nonogram-row" style="grid-template-columns: ${puzzle.cols}px repeat(${puzzle.cols}, 1fr);">`);
       rows.push(`<div class="nonogram-clue-cell nonogram-row-clue">${cluesText}</div>`);
-      for (let c = 0; c < puzzle.cols; c += 1) {
-        const v = grid[r][c];
-        const cellClass = v === 1 ? 'filled' : v === 2 ? 'marked-x' : v === 0 ? 'blank' : '';
-        const isCorrect = v === 1 && puzzle.solution[r][c] === 1;
-        const isWrong = v === 1 && puzzle.solution[r][c] === 0;
-        const correctClass = isCorrect ? 'correct' : isWrong ? 'wrong' : '';
-        rows.push(`<button type="button" class="nonogram-cell ${cellClass} ${correctClass}" data-r="${r}" data-c="${c}" aria-label="第${r + 1}行第${c + 1}列">${v === 1 ? '●' : v === 2 ? '×' : ''}</button>`);
-      }
-      rows.push(`</div>`);
+      for (let c = 0; c < puzzle.cols; c += 1) rows.push(cellHTML(r, c));
+      rows.push('</div>');
     }
     boardEl.innerHTML = rows.join('');
   }
 
-  function checkWin() {
-    if (won) return;
-    for (let r = 0; r < puzzle.rows; r += 1) {
-      for (let c = 0; c < puzzle.cols; c += 1) {
-        if (grid[r][c] === 1 && puzzle.solution[r][c] !== 1) return;
-        if (puzzle.solution[r][c] === 1 && grid[r][c] !== 1) return;
-      }
-    }
-    won = true;
-    if (timerId) clearInterval(timerId);
-    messageEl.textContent = '🎉 像素画完成！';
-    document.body.dataset.status = 'gameover';
+  /** 只更新一个格子（拖动涂色时不重建整盘） */
+  function refreshCell(r, c) {
+    const el = boardEl.querySelector(`.nonogram-cell[data-r="${r}"][data-c="${c}"]`);
+    if (el) el.outerHTML = cellHTML(r, c);
   }
 
-  function onCellClick(event) {
+  /** 通关判定按线索而不是按隐藏图案：任何满足全部行列线索的涂法都算对 */
+  function isSolved() {
+    for (let r = 0; r < puzzle.rows; r += 1) {
+      const line = [];
+      for (let c = 0; c < puzzle.cols; c += 1) line.push(grid[r][c] === 1 ? 1 : 0);
+      if (!sameClues(computeClues(line), puzzle.rowClues[r])) return false;
+    }
+    for (let c = 0; c < puzzle.cols; c += 1) {
+      const line = [];
+      for (let r = 0; r < puzzle.rows; r += 1) line.push(grid[r][c] === 1 ? 1 : 0);
+      if (!sameClues(computeClues(line), puzzle.colClues[c])) return false;
+    }
+    return true;
+  }
+
+  function afterChange() {
+    renderStats();
     if (won) return;
-    const btn = event.target.closest('.nonogram-cell');
-    if (!(btn instanceof HTMLElement)) return;
+    if (isSolved()) {
+      won = true;
+      if (timerId) clearInterval(timerId);
+      messageEl.textContent = '🎉 像素画完成！';
+      renderStats();
+    }
+  }
+
+  function cellFromEvent(event) {
+    const btn = event.target instanceof Element ? event.target.closest('.nonogram-cell') : null;
+    if (!btn) return null;
     const r = Number(btn.dataset.r);
     const c = Number(btn.dataset.c);
-    if (Number.isNaN(r) || Number.isNaN(c)) return;
-    // 左键：涂黑
-    grid[r][c] = grid[r][c] === 1 ? -1 : 1;
-    renderBoard();
-    checkWin();
+    return Number.isNaN(r) || Number.isNaN(c) ? null : { r, c };
+  }
+
+  function applyPaint(r, c, value) {
+    if (grid[r][c] === value) return;
+    grid[r][c] = value;
+    refreshCell(r, c);
+  }
+
+  function onPointerDown(event) {
+    if (won || (event.pointerType === 'mouse' && event.button !== 0)) return;
+    const cell = cellFromEvent(event);
+    if (!cell) return;
+    // 按下时决定这次拖动的目标状态：已涂 → 擦掉，未涂 → 涂黑
+    const value = grid[cell.r][cell.c] === 1 ? -1 : 1;
+    paint = { value };
+    applyPaint(cell.r, cell.c, value);
+    afterChange();
+  }
+
+  function onPointerOver(event) {
+    if (!paint || won) return;
+    if (event.pointerType === 'mouse' && event.buttons === 0) {
+      paint = null;
+      return;
+    }
+    const cell = cellFromEvent(event);
+    if (!cell) return;
+    applyPaint(cell.r, cell.c, paint.value);
+    afterChange();
+  }
+
+  function onPointerUp() {
+    paint = null;
   }
 
   function onContextMenu(event) {
     event.preventDefault();
     if (won) return;
-    const btn = event.target.closest('.nonogram-cell');
-    if (!(btn instanceof HTMLElement)) return;
-    const r = Number(btn.dataset.r);
-    const c = Number(btn.dataset.c);
-    if (Number.isNaN(r) || Number.isNaN(c)) return;
-    // 右键：标记 X
-    grid[r][c] = grid[r][c] === 2 ? -1 : 2;
-    renderBoard();
-    checkWin();
+    const cell = cellFromEvent(event);
+    if (!cell) return;
+    grid[cell.r][cell.c] = grid[cell.r][cell.c] === 2 ? -1 : 2;
+    refreshCell(cell.r, cell.c);
+    afterChange();
   }
 
   function newGame() {
-    messageEl.textContent = '已切换到 ' + difficulty.label;
+    puzzle = generatePuzzle(difficulty.key);
     won = false;
+    paint = null;
     grid = Array.from({ length: puzzle.rows }, () => Array(puzzle.cols).fill(-1));
     startTime = performance.now();
     if (timerId) clearInterval(timerId);
-    timerId = window.setInterval(renderBoard, 1000);
-    document.body.dataset.status = 'running';
+    timerId = window.setInterval(renderStats, 1000);
+    messageEl.textContent = `已生成${difficulty.label}新题。`;
     renderDifficultyChips();
     renderBoard();
   }
@@ -292,39 +413,53 @@ export function createNonogramGame(root) {
     grid = Array.from({ length: puzzle.rows }, () => Array(puzzle.cols).fill(-1));
     won = false;
     messageEl.textContent = '已清空';
+    if (!timerId) timerId = window.setInterval(renderStats, 1000);
     renderBoard();
   }
 
   function onDifficultyClick(event) {
-    const chip = event.target.closest('[data-difficulty]');
-    if (!(chip instanceof HTMLElement)) return;
+    const chip = event.target instanceof Element ? event.target.closest('[data-difficulty]') : null;
+    if (!chip) return;
     const next = DIFFICULTIES.find((d) => d.key === chip.dataset.difficulty);
     if (!next || next.key === difficulty.key) return;
     difficulty = next;
-    puzzle = PUZZLES[next.key];
-    buildClues();
+    try {
+      localStorage.setItem(LEVEL_KEY, difficulty.key);
+    } catch {
+      /* 忽略隐私模式 */
+    }
     newGame();
   }
 
-  boardEl.addEventListener('click', onCellClick);
+  boardEl.addEventListener('pointerdown', onPointerDown);
+  boardEl.addEventListener('pointerover', onPointerOver);
+  window.addEventListener('pointerup', onPointerUp);
   boardEl.addEventListener('contextmenu', onContextMenu);
   root.querySelector('[data-action="new"]').addEventListener('click', newGame);
   root.querySelector('[data-action="clear"]').addEventListener('click', onClear);
   difficultyEl.addEventListener('click', onDifficultyClick);
 
-  buildClues();
-  newGame();
+  grid = Array.from({ length: puzzle.rows }, () => Array(puzzle.cols).fill(-1));
+  startTime = performance.now();
+  timerId = window.setInterval(renderStats, 1000);
+  renderDifficultyChips();
+  renderBoard();
 
   return {
     destroy() {
       if (timerId) clearInterval(timerId);
-      boardEl.removeEventListener('click', onCellClick);
+      boardEl.removeEventListener('pointerdown', onPointerDown);
+      boardEl.removeEventListener('pointerover', onPointerOver);
+      window.removeEventListener('pointerup', onPointerUp);
       boardEl.removeEventListener('contextmenu', onContextMenu);
       root.querySelector('[data-action="new"]')?.removeEventListener('click', newGame);
       root.querySelector('[data-action="clear"]')?.removeEventListener('click', onClear);
       difficultyEl.removeEventListener('click', onDifficultyClick);
       root.innerHTML = '';
     },
-    resize() {}
+    resize() {},
+    getResultStats() {
+      return { won, timeMs: performance.now() - startTime };
+    }
   };
 }

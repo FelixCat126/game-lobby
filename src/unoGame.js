@@ -69,13 +69,9 @@ export function createUnoGame(root) {
           <span class="label">你的牌</span>
           <strong data-role="hand-count">7</strong>
         </div>
-        <div class="stat-card">
-          <span class="label">电脑 1</span>
-          <strong data-role="ai1-count">7</strong>
-        </div>
-        <div class="stat-card">
-          <span class="label">电脑 2</span>
-          <strong data-role="ai2-count">7</strong>
+        <div class="stat-card" data-role="ai-card" hidden>
+          <span class="label">电脑</span>
+          <strong data-role="ai-counts">7 · 7</strong>
         </div>
         <div class="stat-card">
           <span class="label">状态</span>
@@ -84,8 +80,10 @@ export function createUnoGame(root) {
       </section>
 
       <div class="actions">
+        <div class="difficulty-chips" data-role="players" role="radiogroup" aria-label="人数"></div>
         <button data-action="play" type="button">出牌</button>
         <button data-action="draw" type="button">抽牌</button>
+        <button data-action="pass" type="button">不出</button>
         <button data-action="restart" type="button">重新开始</button>
       </div>
 
@@ -101,13 +99,14 @@ export function createUnoGame(root) {
         <button class="uno-color-btn blue" data-color="blue" type="button">🔵</button>
       </div>
 
-      <p class="help" data-role="message">跟牌：同色、同数字或同功能；万能可配任意；剩 1 张时会喊「UNO！」</p>
+      <p class="help" data-role="message">跟牌：同色、同数字或同功能；万能可配任意；抽到的牌能出可以立刻出。2–4 人可选。</p>
     </section>
   `;
 
   const handCountEl = root.querySelector('[data-role="hand-count"]');
-  const ai1CountEl = root.querySelector('[data-role="ai1-count"]');
-  const ai2CountEl = root.querySelector('[data-role="ai2-count"]');
+  const aiCardEl = root.querySelector('[data-role="ai-card"]');
+  const aiCountsEl = root.querySelector('[data-role="ai-counts"]');
+  const playersEl = root.querySelector('[data-role="players"]');
   const statusEl = root.querySelector('[data-role="status"]');
   const discardEl = root.querySelector('[data-role="discard"]');
   const handEl = root.querySelector('[data-role="hand"]');
@@ -115,12 +114,24 @@ export function createUnoGame(root) {
   const playButton = root.querySelector('[data-action="play"]');
   const drawButton = root.querySelector('[data-action="draw"]');
   const restartButton = root.querySelector('[data-action="restart"]');
+  const passButton = root.querySelector('[data-action="pass"]');
   const messageEl = root.querySelector('[data-role="message"]');
 
+  const PLAYER_OPTIONS = [2, 3, 4];
+  const PLAYERS_KEY = 'lobby:uno-players';
+  const names = ['你', '电脑 1', '电脑 2', '电脑 3'];
+  let playerCount = (() => {
+    try {
+      const saved = Number(localStorage.getItem(PLAYERS_KEY));
+      return PLAYER_OPTIONS.includes(saved) ? saved : 3;
+    } catch {
+      return 3;
+    }
+  })();
   let deck = [];
   let discard = [];
-  let hands = [[], [], []]; // [玩家, AI1, AI2]
-  let current = 0; // 0 玩家, 1/2 AI
+  let hands = []; // [玩家, 电脑…]
+  let current = 0; // 0 玩家
   let direction = 1; // 1=顺, -1=逆
   let selected = null;
   let pendingColor = null;
@@ -128,6 +139,7 @@ export function createUnoGame(root) {
   let busy = false;
   let winner = -1;
   let skipNext = false;
+  let justDrew = false; // 刚抽到的牌可以立刻打出
   let aiTimerId = 0;
   let destroyed = false;
 
@@ -150,12 +162,18 @@ export function createUnoGame(root) {
     return card.type === TYPE.WILD || card.type === TYPE.WILD4 ? card.chosenColor : card.color;
   }
 
+  function renderPlayerChips() {
+    playersEl.innerHTML = PLAYER_OPTIONS.map((n) => `
+      <button type="button" role="radio" aria-checked="${n === playerCount}" class="difficulty-chip ${n === playerCount ? 'active' : ''}" data-players="${n}">${n} 人</button>
+    `).join('');
+  }
+
   function newGame() {
     if (aiTimerId) clearTimeout(aiTimerId);
     aiTimerId = 0;
     deck = makeDeck();
-    hands = [[], [], []];
-    for (let p = 0; p < 3; p += 1) {
+    hands = Array.from({ length: playerCount }, () => []);
+    for (let p = 0; p < playerCount; p += 1) {
       for (let i = 0; i < 7; i += 1) {
         hands[p].push(deck.pop());
       }
@@ -170,17 +188,18 @@ export function createUnoGame(root) {
     direction = 1;
     drawn = 0;
     skipNext = false;
+    justDrew = false;
     pendingColor = null;
     selected = null;
     busy = false;
     winner = -1;
-    messageEl.textContent = '已开局。你先出。';
+    messageEl.textContent = `已开局（${playerCount} 人）。你先出。`;
+    renderPlayerChips();
     render();
   }
 
   function render() {
     if (winner >= 0) {
-      const names = ['你', '电脑 1', '电脑 2'];
       statusEl.textContent = `${names[winner]} 出完手牌获胜！`;
       document.body.dataset.status = 'gameover';
     } else if (busy) {
@@ -193,9 +212,10 @@ export function createUnoGame(root) {
       statusEl.textContent = `电脑 ${current} 的回合`;
       document.body.dataset.status = 'running';
     }
+    passButton.hidden = !justDrew;
     handCountEl.textContent = String(hands[0].length);
-    ai1CountEl.textContent = String(hands[1].length);
-    ai2CountEl.textContent = String(hands[2].length);
+    aiCardEl.hidden = playerCount < 2;
+    aiCountsEl.textContent = hands.slice(1).map((hand) => hand.length).join(' · ');
 
     const top = discard[discard.length - 1];
     const topColor = effectiveColor(top);
@@ -239,6 +259,7 @@ export function createUnoGame(root) {
     discard.push({ ...card, chosenColor: card.color === 'black' ? card.chosenColor : card.color });
     colorsEl.hidden = true;
     if (player === 0) selected = null;
+    justDrew = false;
 
     if (hands[player].length === 0) {
       winner = player;
@@ -252,6 +273,7 @@ export function createUnoGame(root) {
       extraSkip = 1;
     } else if (card.type === TYPE.REVERSE) {
       direction = -direction;
+      if (playerCount === 2) extraSkip = 1; // 两人局反转等同跳过
     } else if (card.type === TYPE.DRAW2) {
       drawn = 2;
     } else if (card.type === TYPE.WILD4) {
@@ -270,7 +292,7 @@ export function createUnoGame(root) {
     skipNext = false;
     // 处理 抽 2 / 4：受害者抽牌并被跳过
     if (drawn > 0) {
-      const target = ((next % 3) + 3) % 3;
+      const target = ((next % playerCount) + playerCount) % playerCount;
       for (let i = 0; i < drawn; i += 1) {
         if (deck.length === 0) {
           const top = discard.pop();
@@ -282,7 +304,7 @@ export function createUnoGame(root) {
       drawn = 0;
       next += direction; // 受害者被跳过
     }
-    current = ((next % 3) + 3) % 3;
+    current = ((next % playerCount) + playerCount) % playerCount;
     if (current === 0) {
       render();
     } else {
@@ -310,7 +332,13 @@ export function createUnoGame(root) {
         deck = shuffle(discard);
         discard = [t];
       }
-      hand.push(deck.pop());
+      const drawnCard = deck.pop();
+      hand.push(drawnCard);
+      // 抽到的牌能出就立刻出（官方规则允许）
+      if (canPlay(drawnCard, top)) {
+        playCard(player, drawnCard);
+        return;
+      }
       advanceTurn(player);
       return;
     }
@@ -339,12 +367,24 @@ export function createUnoGame(root) {
 
   function onDraw() {
     if (busy || winner >= 0 || current !== 0) return;
+    if (justDrew) {
+      messageEl.textContent = '这回合已经抽过牌了：出牌，或点「不出」结束回合。';
+      return;
+    }
     if (deck.length === 0) {
       const t = discard.pop();
       deck = shuffle(discard);
       discard = [t];
     }
-    hands[0].push(deck.pop());
+    const card = deck.pop();
+    hands[0].push(card);
+    if (canPlay(card, discard[discard.length - 1])) {
+      // 抽到的牌可以立刻打出：这一轮先不换人
+      justDrew = true;
+      messageEl.textContent = '抽到的牌可以打出；不出则点「抽牌」结束回合。';
+      render();
+      return;
+    }
     advanceTurn(0);
   }
 
@@ -374,6 +414,27 @@ export function createUnoGame(root) {
     newGame();
   }
 
+  function onPlayersClick(event) {
+    const chip = event.target instanceof Element ? event.target.closest('[data-players]') : null;
+    if (!chip) return;
+    const next = Number(chip.dataset.players);
+    if (!PLAYER_OPTIONS.includes(next) || next === playerCount) return;
+    playerCount = next;
+    try {
+      localStorage.setItem(PLAYERS_KEY, String(playerCount));
+    } catch {
+      /* 忽略隐私模式 */
+    }
+    newGame();
+  }
+
+  function onPass() {
+    // 抽到可出的牌但选择不出：结束本回合
+    if (!justDrew || busy || winner >= 0 || current !== 0) return;
+    justDrew = false;
+    advanceTurn(0);
+  }
+
   function onPlayClick() {
     if (current !== 0 || busy || winner >= 0) return;
     if (!selected) return;
@@ -389,6 +450,8 @@ export function createUnoGame(root) {
   restartButton.addEventListener('click', onRestart);
   playButton.addEventListener('click', onPlayClick);
   colorsEl.addEventListener('click', onColorPick);
+  playersEl.addEventListener('click', onPlayersClick);
+  root.querySelector('[data-action="pass"]')?.addEventListener('click', onPass);
 
   newGame();
 
@@ -402,8 +465,13 @@ export function createUnoGame(root) {
       restartButton.removeEventListener('click', onRestart);
       playButton?.removeEventListener('click', onPlayClick);
       colorsEl.removeEventListener('click', onColorPick);
+      playersEl.removeEventListener('click', onPlayersClick);
+      root.querySelector('[data-action="pass"]')?.removeEventListener('click', onPass);
       root.innerHTML = '';
     },
-    resize() {}
+    resize() {},
+    getResultStats() {
+      return { won: winner === 0, playerCount };
+    }
   };
 }

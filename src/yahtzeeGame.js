@@ -308,7 +308,11 @@ export function createYahtzeeGame(root) {
     },
     resize() {},
     getResultStats() {
-      return { perfect: scores.yahtzee === 50 };
+      return {
+        won: Object.keys(scores).length >= CATEGORIES.length, // 13 轮打完
+        perfect: scores.yahtzee === 50,
+        score: totalScore()
+      };
     }
   };
 }

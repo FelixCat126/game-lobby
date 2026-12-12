@@ -1,16 +1,18 @@
 /**
  * 杀手数独（Killer Sudoku）
  * - 9×9 标准数独 + 杀手笼：笼内数字 1-9 不重复，且和 = 笼提示。
- * - 难度：入门（2 笼）/ 进阶（4 笼）/ 大师（6 笼）。
- * - 3 档难度共用数独解算器，先用 sudokuGame 的求解思路手写。
+ * - 难度由笼的大小与已知数决定：入门小笼多、给 8 个已知数；进阶全是 2–3 格小笼；
+ *   大师是 2–5 格大笼、不给初始已知数。
+ * - 生成后用笼约束求解器验证唯一解；不唯一时在分歧格补已知数，直到唯一。
+ *   每档多试几套笼划分，取「所需已知数最少」的一套。
  */
 
 const SIZE = 9;
 const BOX = 3;
 const DIFFICULTIES = [
-  { key: 'easy', label: '入门', cageCount: 18, peekCount: 2 },
-  { key: 'normal', label: '进阶', cageCount: 28, peekCount: 1 },
-  { key: 'hard', label: '大师', cageCount: 38, peekCount: 0 }
+  { key: 'easy', label: '入门', minSize: 1, maxSize: 3, givens: 8, attempts: 1 },
+  { key: 'normal', label: '进阶', minSize: 2, maxSize: 3, givens: 3, attempts: 3 },
+  { key: 'hard', label: '大师', minSize: 2, maxSize: 5, givens: 0, attempts: 8 }
 ];
 const LEVEL_KEY = 'lobby:killer-difficulty';
 
@@ -64,8 +66,8 @@ function fillSudoku(grid) {
   return true;
 }
 
-function generateCages(solution, count) {
-  // 从 81 格中随机切分 cages：每个 cage 连通、≤4 格、笼内数字不重复、和 = 提示
+function generateCages(solution, { minSize, maxSize }) {
+  // 从 81 格中随机切分 cages：每个 cage 连通、大小在 [minSize, maxSize]、笼内数字不重复、和 = 提示
   const cells = [];
   for (let r = 0; r < SIZE; r += 1) {
     for (let c = 0; c < SIZE; c += 1) cells.push({ r, c });
@@ -78,7 +80,7 @@ function generateCages(solution, count) {
     const cage = [];
     const usedValues = new Set();
     const queue = [[r, c]];
-    while (queue.length > 0 && cage.length < 4) {
+    while (queue.length > 0 && cage.length < maxSize) {
       const [cr, cc] = queue.shift();
       // 出队时才标记 visited：入队未出队的格子不属于本笼，留给后续笼使用
       if (visited[cr][cc]) continue;
@@ -86,7 +88,7 @@ function generateCages(solution, count) {
       visited[cr][cc] = true;
       cage.push([cr, cc]);
       usedValues.add(solution[cr][cc]);
-      if (cage.length >= 4) break;
+      if (cage.length >= maxSize) break;
       const dirs = shuffle([[-1, 0], [1, 0], [0, -1], [0, 1]]);
       for (const [dr, dc] of dirs) {
         const nr = cr + dr;
@@ -96,11 +98,181 @@ function generateCages(solution, count) {
         queue.push([nr, nc]);
       }
     }
+    // 不足 minSize 的笼尽量从相邻未用格补齐（相邻格数字重复就放弃）
+    if (cage.length < minSize) {
+      for (const [cr, cc] of [...cage]) {
+        if (cage.length >= minSize) break;
+        for (const [dr, dc] of shuffle([[-1, 0], [1, 0], [0, -1], [0, 1]])) {
+          const nr = cr + dr;
+          const nc = cc + dc;
+          if (nr < 0 || nr >= SIZE || nc < 0 || nc >= SIZE) continue;
+          if (visited[nr][nc] || usedValues.has(solution[nr][nc])) continue;
+          visited[nr][nc] = true;
+          cage.push([nr, nc]);
+          usedValues.add(solution[nr][nc]);
+          break;
+        }
+      }
+    }
     const sum = cage.reduce((s, [cr, cc]) => s + solution[cr][cc], 0);
     cages.push({ cells: cage, sum });
-    // 不再按 count 提前中断：必须覆盖全部格子，避免出现无笼孤儿格
   }
   return cages;
+}
+
+/** 笼的可行数字组合（互不相同、和 = 笼和），返回位掩码数组 */
+function cageCombinations(size, sum) {
+  const masks = [];
+  const cur = [];
+  const pick = (start, remaining, left) => {
+    if (left === 0) {
+      if (remaining === 0) {
+        let mask = 0;
+        for (const d of cur) mask |= 1 << d;
+        masks.push(mask);
+      }
+      return;
+    }
+    const maxRest = ((9 + (9 - left + 1)) * left) / 2;
+    if (maxRest < remaining) return;
+    for (let d = start; d <= 9; d += 1) {
+      const minRest = ((d + (d + left - 1)) * left) / 2;
+      if (minRest > remaining) break;
+      cur.push(d);
+      pick(d + 1, remaining - d, left - 1);
+      cur.pop();
+    }
+  };
+  pick(1, sum, size);
+  return masks;
+}
+
+/**
+ * 笼约束求解器：数独规则 + 笼内不重复 + 笼和，返回最多 limit 个解。
+ * 剪枝靠「笼的可行数字组合表」：每一步都要求已填数字能被某个组合包含，
+ * 加上按笼顺序填格（一个笼填完立刻被和约束卡死），比按行扫描快一个数量级。
+ */
+export function solveKiller(puzzle, cages, cageMap, limit = 2, maxNodes = 400000) {
+  const grid = puzzle.map((row) => row.slice());
+  const rowMask = new Array(SIZE).fill(0);
+  const colMask = new Array(SIZE).fill(0);
+  const boxMask = new Array(SIZE).fill(0);
+  const cageUsed = cages.map(() => 0);
+  const combos = cages.map((cage) => cageCombinations(cage.cells.length, cage.sum));
+  const order = [];
+  cages.forEach((cage, k) => cage.cells.forEach(([r, c]) => order.push({ r, c, k })));
+  const solutions = [];
+  solutions.aborted = false;
+  let nodes = 0;
+  const boxOf = (r, c) => Math.floor(r / BOX) * BOX + Math.floor(c / BOX);
+
+  function place(r, c, v, k) {
+    grid[r][c] = v;
+    const bit = 1 << v;
+    rowMask[r] |= bit;
+    colMask[c] |= bit;
+    boxMask[boxOf(r, c)] |= bit;
+    cageUsed[k] |= bit;
+  }
+
+  function unplace(r, c, v, k) {
+    grid[r][c] = 0;
+    const bit = ~(1 << v);
+    rowMask[r] &= bit;
+    colMask[c] &= bit;
+    boxMask[boxOf(r, c)] &= bit;
+    cageUsed[k] &= bit;
+  }
+
+  function fits(k, mask) {
+    const list = combos[k];
+    for (let i = 0; i < list.length; i += 1) {
+      if ((list[i] & mask) === mask) return true;
+    }
+    return false;
+  }
+
+  for (const { r, c, k } of order) {
+    const v = grid[r][c];
+    if (v) {
+      if (!fits(k, 1 << v)) return solutions; // 已知数与笼和矛盾
+      place(r, c, v, k);
+    }
+  }
+
+  function dfs(index) {
+    if (solutions.length >= limit || solutions.aborted) return;
+    nodes += 1;
+    if (nodes > maxNodes) {
+      solutions.aborted = true; // 搜索空间太大：交给调用方补已知数缩小
+      return;
+    }
+    if (index === order.length) {
+      solutions.push(grid.map((row) => row.slice()));
+      return;
+    }
+    const { r, c, k } = order[index];
+    if (grid[r][c] !== 0) {
+      dfs(index + 1);
+      return;
+    }
+    const box = boxOf(r, c);
+    const used = cageUsed[k];
+    const list = combos[k];
+    for (let v = 1; v <= 9; v += 1) {
+      const bit = 1 << v;
+      if (rowMask[r] & bit || colMask[c] & bit || boxMask[box] & bit || used & bit) continue;
+      const need = used | bit;
+      let ok = false;
+      for (let i = 0; i < list.length && !ok; i += 1) ok = (list[i] & need) === need;
+      if (!ok) continue;
+      place(r, c, v, k);
+      dfs(index + 1);
+      unplace(r, c, v, k);
+      if (solutions.length >= limit) return;
+    }
+  }
+
+  dfs(0);
+  return solutions;
+}
+
+/**
+ * 反复校验唯一性；不唯一时在两个解的分歧格补一个已知数。
+ * 搜索空间太大（求解器节点预算用尽）时批量补已知数再试，保证生成时间有上界。
+ */
+function ensureUnique(solution, cages, cageMap, puzzle) {
+  const addGivens = (count) => {
+    const cells = shuffle(Array.from({ length: SIZE * SIZE }, (_, i) => [Math.floor(i / SIZE), i % SIZE]));
+    let added = 0;
+    for (const [r, c] of cells) {
+      if (added >= count) break;
+      if (puzzle[r][c] === 0) {
+        puzzle[r][c] = solution[r][c];
+        added += 1;
+      }
+    }
+  };
+  for (let guard = 0; guard < SIZE * SIZE; guard += 1) {
+    const found = solveKiller(puzzle, cages, cageMap, 2, 150000);
+    if (found.aborted) {
+      addGivens(6);
+      continue;
+    }
+    if (found.length <= 1) return puzzle;
+    const [a, b] = found;
+    let placed = false;
+    for (let r = 0; r < SIZE && !placed; r += 1) {
+      for (let c = 0; c < SIZE && !placed; c += 1) {
+        if (puzzle[r][c] === 0 && a[r][c] !== b[r][c]) {
+          puzzle[r][c] = solution[r][c];
+          placed = true;
+        }
+      }
+    }
+    if (!placed) return puzzle;
+  }
+  return puzzle;
 }
 
 function buildCageMap(cages) {
@@ -116,18 +288,24 @@ function buildCageMap(cages) {
 export function buildPuzzle(difficulty) {
   const solution = Array.from({ length: SIZE }, () => Array(SIZE).fill(0));
   fillSudoku(solution);
-  const cages = generateCages(solution, difficulty.cageCount);
-  const cageMap = buildCageMap(cages);
-  // 入门：显示几格（peekCount）作为提示
-  const puzzle = Array.from({ length: SIZE }, () => Array(SIZE).fill(0));
-  if (difficulty.peekCount > 0) {
-    for (let i = 0; i < difficulty.peekCount; i += 1) {
-      const r = Math.floor(Math.random() * SIZE);
-      const c = Math.floor(Math.random() * SIZE);
+  const cells = shuffle(Array.from({ length: SIZE * SIZE }, (_, i) => [Math.floor(i / SIZE), i % SIZE]));
+  let best = null;
+  // 多试几套笼划分，取「为保证唯一解所需已知数最少」的一套 —— 已知数越少题越难
+  for (let attempt = 0; attempt < (difficulty.attempts || 1); attempt += 1) {
+    const cages = generateCages(solution, difficulty);
+    const cageMap = buildCageMap(cages);
+    const puzzle = Array.from({ length: SIZE }, () => Array(SIZE).fill(0));
+    for (let i = 0; i < Math.min(difficulty.givens, cells.length); i += 1) {
+      const [r, c] = cells[i];
       puzzle[r][c] = solution[r][c];
     }
+    ensureUnique(solution, cages, cageMap, puzzle);
+    const givenCount = puzzle.reduce((sum, row) => sum + row.filter((v) => v !== 0).length, 0);
+    if (!best || givenCount < best.givenCount) {
+      best = { puzzle, solution, cages, cageMap, givenCount };
+    }
   }
-  return { puzzle, solution, cages, cageMap };
+  return best;
 }
 
 export function createKillerSudokuGame(root) {
@@ -206,8 +384,8 @@ export function createKillerSudokuGame(root) {
     `).join('');
   }
 
-  function renderBoard() {
-    const filled = values.filter((v) => v !== 0).length;
+  function renderStats() {
+    const filled = values.reduce((sum, row) => sum + row.filter((v) => v !== 0).length, 0);
     filledEl.textContent = `${filled}/81`;
     cagesEl.textContent = String(puzzle.cages.length);
     if (timerId) timeEl.textContent = formatTime(performance.now() - startTime);
@@ -219,7 +397,10 @@ export function createKillerSudokuGame(root) {
       statusEl.textContent = '进行中';
       document.body.dataset.status = 'running';
     }
+  }
 
+  function renderBoard() {
+    renderStats();
     if (!puzzle) return; // 生成完成前/销毁后不渲染
     const cells = [];
     for (let r = 0; r < SIZE; r += 1) {
@@ -302,7 +483,7 @@ export function createKillerSudokuGame(root) {
       if (timerId) clearInterval(timerId);
       messageEl.textContent = '🎉 通关！';
     }
-    renderBoard();
+    renderStats(); // 只更新计数与状态，不重建 81 个输入框（否则每次按键都丢焦点）
   }
 
   function newGame() {
@@ -314,7 +495,7 @@ export function createKillerSudokuGame(root) {
       won = false;
       startTime = performance.now();
       if (timerId) clearInterval(timerId);
-      timerId = window.setInterval(renderBoard, 1000);
+      timerId = window.setInterval(renderStats, 1000);
       document.body.dataset.status = 'running';
       messageEl.textContent = `已生成${difficulty.label}题，加油。`;
       renderDifficultyChips();
@@ -373,6 +554,9 @@ export function createKillerSudokuGame(root) {
       difficultyEl.removeEventListener('click', onDifficultyClick);
       root.innerHTML = '';
     },
-    resize() {}
+    resize() {},
+    getResultStats() {
+      return { won, timeMs: performance.now() - startTime };
+    }
   };
 }

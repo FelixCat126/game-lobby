@@ -1,5 +1,5 @@
 // 此文件由 scripts/build-manifest.mjs 生成，请勿手工编辑。
-export const ASSET_VERSION = 'ed6bba2ef5cd';
+export const ASSET_VERSION = '4274885af939';
 export const ASSET_HASHES = {
   "achievements.js": "4d738a657218",
   "achievementsUi.js": "3769d02940c6",
@@ -12,9 +12,9 @@ export const ASSET_HASHES = {
   "card-games/uno.css": "ac79baf1502e",
   "chineseCheckersGame.js": "f98821f6f508",
   "dice-games/dice.css": "a68c4ad799bc",
-  "dominoGame.js": "9049951aec2f",
+  "dominoGame.js": "21079f0d7f90",
   "dotsGame.js": "1c50d8d0ae19",
-  "freecellGame.js": "7b1d90557071",
+  "freecellGame.js": "9e688ba9ebc0",
   "game2048.js": "061fcb9eadbe",
   "gameLogic.js": "9822d11b0f0b",
   "guandan/ai.js": "7dc946dfb12b",
@@ -29,8 +29,8 @@ export const ASSET_HASHES = {
   "guessEngine.js": "004b64f3157d",
   "guessNumberGame.js": "392338a8c156",
   "idiomGame.js": "6f98b593889d",
-  "jungleGame.js": "0cbac392027d",
-  "killerSudokuGame.js": "0cf7e7158598",
+  "jungleGame.js": "6eaca72ee40d",
+  "killerSudokuGame.js": "0b4c28e992d0",
   "klotskiGame.js": "491f247170a4",
   "linkGame.js": "1620591a5302",
   "ludoGame.js": "ccdeb4e7445d",
@@ -49,12 +49,12 @@ export const ASSET_HASHES = {
   "monopoly/maps.js": "715ba55b1574",
   "monopoly/monopoly.css": "ae18a189a6e0",
   "monopolyGame.js": "e4666febcc5a",
-  "nonogramGame.js": "1028a3102c33",
+  "nonogramGame.js": "698477d033e9",
   "pegSolitaireGame.js": "be03ab965aa5",
   "puzzle-games/puzzle.css": "acb07d3993a3",
   "puzzle15Game.js": "71278ae0dd40",
   "reactionGame.js": "efde17d32e83",
-  "reversiGame.js": "16fc5907a2ab",
+  "reversiGame.js": "fd8dde1a7e6c",
   "sanguosha/actions.js": "487f74813445",
   "sanguosha/ai.js": "d9b269ff409e",
   "sanguosha/art.js": "66270d270f21",
@@ -75,18 +75,18 @@ export const ASSET_HASHES = {
   "shared/sfx.js": "eb2e254f6d21",
   "snakeGame.js": "3e86dd6acd07",
   "sokobanGame.js": "339fb4fb0aaa",
-  "solitaireGame.js": "e026b061df0b",
+  "solitaireGame.js": "ca84905a9f29",
   "spiderGame.js": "1c4d0625751e",
   "style.css": "0526cdc02a35",
-  "sudokuGame.js": "d6a136deaca9",
+  "sudokuGame.js": "75810ad549a2",
   "tetrisGame.js": "18c4f8057c55",
   "tictactoeGame.js": "799f410f7bbb",
   "touchUtils.js": "c309b295b59c",
-  "twentyFourGame.js": "7a75ff82ac30",
-  "unoGame.js": "cde479ed5560",
+  "twentyFourGame.js": "3ef72e2b1a6d",
+  "unoGame.js": "d4f09998e9db",
   "waterSortGame.js": "609f702f1a59",
   "xiangqiGame.js": "63792367532c",
-  "yahtzeeGame.js": "eaf607c57fb4"
+  "yahtzeeGame.js": "3576edacf4a5"
 };
 
 export function assetUrl(path) {

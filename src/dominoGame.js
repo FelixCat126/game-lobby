@@ -288,6 +288,10 @@ export function createDominoGame(root) {
 
   function onDraw() {
     if (state.winner >= 0 || busy) return;
+    if (canPlay(state, 0)) {
+      messageEl.textContent = '你手里还有能出的牌，不能摸底牌';
+      return;
+    }
     if (state.stock.length === 0) {
       messageEl.textContent = '底牌已空';
       return;

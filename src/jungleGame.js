@@ -250,9 +250,12 @@ export function createJungleGame(root) {
     boardEl.innerHTML = rows.join('');
   }
 
-  function finishGame(winner) {
+  let winner = null;
+
+  function finishGame(winSide) {
     gameOver = true;
-    isRedTurn = winner === 'red';
+    winner = winSide;
+    isRedTurn = winner === 'red'; // 结束后用「轮到谁」的位置显示胜方
     render();
   }
 
@@ -357,7 +360,7 @@ export function createJungleGame(root) {
     },
     resize() {},
     getResultStats() {
-      return { won: gameOver && !isRedTurn };
+      return { won: gameOver && winner === 'red' }; // 玩家执红
     }
   };
 }

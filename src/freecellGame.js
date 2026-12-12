@@ -153,7 +153,14 @@ function dealGame() {
 }
 
 function totalFoundation(table) {
-  return Object.values(table.foundations).filter(Boolean).length * 13;
+  return Object.values(table.foundations).reduce((sum, pile) => sum + pile.length, 0);
+}
+
+/** 超级移动上限：(空当 + 1) × 2^空列（目标列本身是空列时不能当跳板） */
+function maxMovable(table, targetCol) {
+  const emptyCells = table.freeCells.filter((cell) => cell === null).length;
+  const emptyCols = table.tableau.filter((col, index) => col.length === 0 && index !== targetCol).length;
+  return (emptyCells + 1) * 2 ** emptyCols;
 }
 
 export function createFreecellGame(root) {
@@ -291,8 +298,9 @@ export function createFreecellGame(root) {
       // 单张：可去花色堆或接龙位或空列
       return canPlaceOnTableau(top, cards[0]);
     }
-    // 多张：作为整组 run 移动
+    // 多张：作为整组 run 移动，且受超级移动上限约束（空当/空列不够时搬不动整串）
     if (!isValidRun(cards)) return false;
+    if (cards.length > maxMovable(table, colIndex)) return false;
     return canPlaceOnTableau(top, cards[0]);
   }
 

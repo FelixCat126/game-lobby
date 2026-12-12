@@ -214,6 +214,12 @@ export function createTwentyFourGame(root) {
       if (!/^[\d+\-*/()\s]+$/.test(expression)) {
         throw new Error('仅支持数字和运算符');
       }
+      // 必须把发到的 4 张牌各用一次（否则直接输入 24 或 12+12 就能过关）
+      const used = (expression.match(/\d+/g) || []).map(Number).sort((a, b) => a - b);
+      const dealt = [...nums].sort((a, b) => a - b);
+      if (used.length !== dealt.length || used.some((n, i) => n !== dealt[i])) {
+        throw new Error(`必须把 4 张牌各用一次（${nums.join('、')}）`);
+      }
       // eslint-disable-next-line no-new-func
       const result = Function(`"use strict"; return (${expression});`)();
       if (Math.abs(result - 24) < 1e-6) {

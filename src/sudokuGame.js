@@ -293,7 +293,9 @@ export function createSudokuGame(root) {
       messageEl.textContent = '🎉 通关！';
       if (timerId) clearInterval(timerId);
     }
-    renderBoard();
+    // 只更新这一格的错误样式与统计，不重建 81 个输入框（否则每次按键都丢焦点）
+    target.classList.toggle('invalid', normalized !== '' && String(values[index]) !== puzzle.solution[index]);
+    syncStatus();
   }
 
   function onClear() {

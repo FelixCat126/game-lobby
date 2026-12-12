@@ -75,6 +75,7 @@ export function createSolitaireGame(root) {
       </section>
 
       <div class="actions">
+        <button data-action="undo" type="button">↶ 撤销</button>
         <button data-action="reset" type="button">重新发牌</button>
       </div>
 
@@ -86,7 +87,7 @@ export function createSolitaireGame(root) {
 
       <div class="solitaire-tableau" data-role="tableau"></div>
 
-      <p class="help">点击抽牌区翻牌；双击可自动送基础堆；支持从中间任意合法牌组拖拽，非法落点会自动回弹。</p>
+      <p class="help">点击抽牌区翻牌；双击可自动送基础堆；支持从中间任意合法牌组拖拽，非法落点会自动回弹。「撤销」可回退上一步（Ctrl/⌘+Z）。</p>
     </section>
   `;
 
@@ -98,6 +99,7 @@ export function createSolitaireGame(root) {
   const tableauEl = root.querySelector('[data-role="tableau"]');
   const drawButton = root.querySelector('[data-action="draw"]');
   const resetButton = root.querySelector('[data-action="reset"]');
+  const undoButton = root.querySelector('[data-action="undo"]');
 
   let stock = [];
   let waste = [];
@@ -106,6 +108,30 @@ export function createSolitaireGame(root) {
   let selected = null;
   let dragSource = null;
   let activeDropTarget = null;
+  const history = []; // 撤销栈：每次改变牌局前存一份快照
+  const cloneCards = (cards) => cards.map((card) => ({ ...card }));
+
+  function snapshot() {
+    history.push({
+      stock: cloneCards(stock),
+      waste: cloneCards(waste),
+      foundations: foundations.map(cloneCards),
+      tableau: tableau.map(cloneCards)
+    });
+    if (history.length > 200) history.shift();
+  }
+
+  function undo() {
+    const prev = history.pop();
+    if (!prev) return;
+    stock = prev.stock;
+    waste = prev.waste;
+    foundations = prev.foundations;
+    tableau = prev.tableau;
+    selected = null;
+    dragSource = null;
+    render();
+  }
 
   function syncStatus() {
     stockEl.textContent = String(stock.length);
@@ -144,6 +170,7 @@ export function createSolitaireGame(root) {
     waste = [];
     foundations = [[], [], [], []];
     selected = null;
+    history.length = 0;
     render();
   }
 
@@ -239,6 +266,7 @@ export function createSolitaireGame(root) {
   }
 
   function drawFromStock() {
+    snapshot();
     if (stock.length === 0) {
       stock = waste.reverse().map((card) => ({ ...card, faceUp: false }));
       waste = [];
@@ -300,6 +328,7 @@ export function createSolitaireGame(root) {
     ) {
       return;
     }
+    snapshot();
     if (selected.type === 'waste') {
       waste.pop();
     } else {
@@ -320,6 +349,7 @@ export function createSolitaireGame(root) {
       return;
     }
 
+    snapshot();
     let movingCards = [];
     if (selected.type === 'waste') {
       movingCards = [waste[waste.length - 1]];
@@ -570,6 +600,17 @@ export function createSolitaireGame(root) {
     resetGame();
   }
 
+  function onUndo() {
+    undo();
+  }
+
+  function onKeyDown(event) {
+    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'z') {
+      event.preventDefault();
+      undo();
+    }
+  }
+
   root.addEventListener('click', onClick);
   root.addEventListener('dragstart', onDragStart);
   root.addEventListener('dragover', onDragOver);
@@ -577,6 +618,8 @@ export function createSolitaireGame(root) {
   root.addEventListener('dragend', onDragEnd);
   drawButton?.addEventListener('click', onDraw);
   resetButton?.addEventListener('click', onReset);
+  undoButton?.addEventListener('click', onUndo);
+  document.addEventListener('keydown', onKeyDown);
   resetGame();
 
   return {
@@ -588,6 +631,8 @@ export function createSolitaireGame(root) {
       root.removeEventListener('dragend', onDragEnd);
       drawButton?.removeEventListener('click', onDraw);
       resetButton?.removeEventListener('click', onReset);
+      undoButton?.removeEventListener('click', onUndo);
+      document.removeEventListener('keydown', onKeyDown);
       root.innerHTML = '';
     },
     resize() {}

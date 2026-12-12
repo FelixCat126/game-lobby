@@ -422,8 +422,10 @@ export function createReversiGame(root) {
       if (!ended) return { won: false };
       const black = countPieces(board, 'black');
       const white = countPieces(board, 'white');
-      const humanColor = mode === 'ai-black' ? 'white' : 'black';
-      return { won: humanColor === 'black' ? black > white : white > black };
+      if (mode === 'pvp') return { won: false }; // 本地双人没有「我方」
+      // ai-black = 人 vs AI（你黑）；ai-white = 你白
+      const humanColor = mode === 'ai-black' ? 'black' : 'white';
+      return { won: humanColor === 'black' ? black > white : white > black, score: humanColor === 'black' ? black : white };
     }
   };
 }

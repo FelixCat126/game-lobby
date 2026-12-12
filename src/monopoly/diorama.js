@@ -238,7 +238,18 @@ function goModel() {
   </g>`;
 }
 
+const lotCache = new Map();
+
 export function renderDioramaLot(owned = false, mortgaged = false) {
+  const cacheKey = `${owned ? 1 : 0}${mortgaged ? 1 : 0}`;
+  const cached = lotCache.get(cacheKey);
+  if (cached) return cached;
+  const svg = renderLotSvg(owned, mortgaged);
+  lotCache.set(cacheKey, svg);
+  return svg;
+}
+
+function renderLotSvg(owned, mortgaged) {
   return `<svg class="mnp-lot" viewBox="0 0 100 64" aria-hidden="true">
     <ellipse cx="51" cy="51" rx="40" ry="9" fill="rgba(21,55,58,.22)"/>
     <path d="M8 30 L50 10 L92 30 V39 L50 60 L8 39 Z" fill="#829b98"/>
@@ -249,20 +260,14 @@ export function renderDioramaLot(owned = false, mortgaged = false) {
   </svg>`;
 }
 
-function civicShell(roof = 'var(--group-color)') {
-  return `<g>
-    ${box(20, 39, 52, 29, 9, '#f2e5cc', '#a79c8c', roof)}
-    <path d="M17 39 L47 19 L77 39 Z" fill="${roof}" stroke="rgba(83,65,48,.35)"/>
-    <path d="M24 43 H68 M24 64 H68" stroke="#d2bd98" stroke-width="3"/>
-    ${[0, 1, 2, 3].map((n) => `<path d="M${28 + n * 12} 44 V63" stroke="#fff4dc" stroke-width="5"/>`).join('')}
-    <path d="M18 69 H75" stroke="#8f8b7d" stroke-width="4"/>
-  </g>`;
-}
-
 function bankModel() {
-  return `<g>${civicShell('#d5a84e')}
-    <circle cx="47" cy="32" r="10" fill="#ffd166" stroke="#fff0b0" stroke-width="2"/>
-    <text x="47" y="38" text-anchor="middle" font-size="17" font-weight="900" fill="#8a652b">$</text>
+  return `<g>
+    ${box(18, 44, 58, 24, 9, '#f4e7c8', '#a99a7e', '#d5a84e')}
+    <path d="M15 44 L47 26 L79 44 Z" fill="#d5a84e" stroke="rgba(83,65,48,.35)"/>
+    ${[0, 1, 2, 3, 4].map((n) => `<path d="M${24 + n * 11.5} 47 V66" stroke="#fff7e2" stroke-width="4.5"/>`).join('')}
+    <path d="M16 69 H78" stroke="#8f8b7d" stroke-width="4"/>
+    <circle cx="47" cy="19" r="10" fill="#ffd166" stroke="#fff0b0" stroke-width="2"/>
+    <text x="47" y="25" text-anchor="middle" font-size="17" font-weight="900" fill="#8a652b">$</text>
   </g>`;
 }
 
@@ -277,23 +282,40 @@ function stockModel() {
 }
 
 function universityModel() {
-  return `<g>${civicShell('#7e9cc4')}
-    <path d="M31 26 Q40 22 47 28 Q54 22 63 26 V39 Q54 35 47 41 Q40 35 31 39 Z" fill="#f7f0dc" stroke="#7c6c5b" stroke-width="1.2"/>
-    <path d="M47 28 V41" stroke="#a7927a" stroke-width="1.3"/>
+  return `<g>
+    ${box(30, 42, 44, 26, 8, '#eef0ea', '#9aa7ad', '#7e9cc4')}
+    ${box(18, 24, 15, 44, 7, '#f2ead6', '#a79c8c', '#7e9cc4')}
+    <circle cx="25.5" cy="34" r="5" fill="#fff7e2" stroke="#6f5f4c" stroke-width="1.4"/>
+    <path d="M25.5 31 V34 L27.8 35.4" stroke="#6f5f4c" stroke-width="1.2" fill="none"/>
+    <path d="M30 42 L52 31 L74 42 Z" fill="#7e9cc4" stroke="rgba(83,65,48,.3)"/>
+    ${windows(36, 48, 32, 14, 3, 1, '#5d7f9b')}
+    <path d="M44 26 Q51 21 58 26 V33 Q51 28 44 33 Z M58 26 Q65 21 72 26 V33 Q65 28 58 33 Z" fill="#fbf3df" stroke="#7c6c5b" stroke-width="1"/>
+    <path d="M16 69 H78" stroke="#8f8b7d" stroke-width="4"/>
   </g>`;
 }
 
 function cityHallModel() {
-  return `<g>${civicShell('#c98c68')}
-    <path d="M47 30 V5" stroke="#6c5c4c" stroke-width="2.5"/>
-    <path d="M48 6 Q59 2 68 8 V19 Q58 14 48 19 Z" fill="var(--group-color)" stroke="#fff" stroke-width="1"/>
+  return `<g>
+    ${box(16, 44, 62, 24, 9, '#f3e6cf', '#a89b88', '#c98c68')}
+    <path d="M28 44 Q28 16 47 16 Q66 16 66 44 Z" fill="#c98c68" stroke="rgba(83,65,48,.35)"/>
+    <path d="M33 44 Q33 24 47 24 Q61 24 61 44" fill="none" stroke="rgba(255,255,255,.35)" stroke-width="1.5"/>
+    <path d="M47 16 V3" stroke="#6c5c4c" stroke-width="2.5"/>
+    <path d="M48 4 Q59 0 68 6 V17 Q58 12 48 17 Z" fill="var(--group-color)" stroke="#fff" stroke-width="1"/>
+    ${[0, 1, 2, 3, 4].map((n) => `<path d="M${23 + n * 12} 48 V66" stroke="#fff4dc" stroke-width="4.5"/>`).join('')}
+    <path d="M14 69 H80" stroke="#8f8b7d" stroke-width="4"/>
   </g>`;
 }
 
 function courtModel() {
-  return `<g>${civicShell('#8e99a8')}
-    <path d="M47 22 V40 M34 27 H60 M38 40 H56" stroke="#6f5b3e" stroke-width="2.4"/>
-    <path d="M35 28 L29 38 H41 Z M59 28 L53 38 H65 Z" fill="#ffd166" stroke="#9c7b3f"/>
+  return `<g>
+    ${box(12, 50, 20, 18, 6, '#e9e3d6', '#9aa0a8', '#8e99a8')}
+    ${box(62, 50, 20, 18, 6, '#e9e3d6', '#9aa0a8', '#8e99a8')}
+    ${box(28, 38, 38, 30, 9, '#f1ece0', '#a3a9b1', '#8e99a8')}
+    <path d="M25 38 L47 22 L69 38 Z" fill="#8e99a8" stroke="rgba(60,66,78,.35)"/>
+    ${[0, 1, 2].map((n) => `<path d="M${35 + n * 12} 42 V66" stroke="#fbf7ea" stroke-width="4.5"/>`).join('')}
+    <path d="M47 4 V22 M35 8 H59 M39 22 H55" stroke="#6f5b3e" stroke-width="2.2"/>
+    <path d="M36 9 L30 18 H42 Z M58 9 L52 18 H64 Z" fill="#ffd166" stroke="#9c7b3f"/>
+    <path d="M10 69 H84" stroke="#8f8b7d" stroke-width="4"/>
   </g>`;
 }
 
@@ -329,23 +351,37 @@ function portModel() {
 }
 
 function customsModel() {
-  return `<g>${civicShell('#7f9fa7')}
-    <circle cx="47" cy="32" r="11" fill="#eef4e8" stroke="#6d8b82"/>
-    <path d="M40 32 L45 37 L55 26" stroke="#5fa67c" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+  return `<g>
+    ${box(14, 40, 14, 28, 6, '#e8ece2', '#94a59f', '#7f9fa7')}
+    ${box(66, 40, 14, 28, 6, '#e8ece2', '#94a59f', '#7f9fa7')}
+    <path d="M26 44 Q47 26 68 44 V50 H26 Z" fill="#7f9fa7" stroke="rgba(60,80,84,.35)"/>
+    <path d="M28 68 V48 H66 V68" fill="none" stroke="#5d7c80" stroke-width="3"/>
+    <path d="M32 62 H62" stroke="#e9c46a" stroke-width="4" stroke-dasharray="6 4"/>
+    <path d="M47 18 V31 M40 24 L45 29 L54 18" stroke="#5fa67c" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M12 69 H82" stroke="#8f8b7d" stroke-width="4"/>
   </g>`;
 }
 
 function libraryModel() {
-  return `<g>${civicShell('#8a9dbb')}
-    <path d="M29 25 Q39 21 47 28 Q55 21 65 25 V41 Q55 37 47 43 Q39 37 29 41 Z" fill="#f8efda" stroke="#776b5c" stroke-width="1.4"/>
-    <path d="M47 28 V43 M33 30 Q40 28 44 31 M51 31 Q57 28 62 30" stroke="#ad967a" stroke-width="1.2" fill="none"/>
+  return `<g>
+    ${box(12, 46, 70, 22, 8, '#efe6d2', '#a59a8a', '#8a9dbb')}
+    <path d="M10 46 L20 34 H76 L84 46 Z" fill="#8a9dbb" stroke="rgba(60,72,96,.35)"/>
+    ${[0, 1, 2, 3, 4].map((n) => `<path d="M${19 + n * 13.5} 68 V54 Q${23 + n * 13.5} 48 ${27 + n * 13.5} 54 V68 Z" fill="#6f8fb0" stroke="#fbf3df" stroke-width="1.2"/>`).join('')}
+    <path d="M40 34 V22 Q47 15 54 22 V34 Z" fill="#f8efda" stroke="#776b5c" stroke-width="1.3"/>
+    <path d="M47 20 V33 M41 25 Q45 23 47 26 M53 26 Q51 23 47 25" stroke="#ad967a" stroke-width="1.1" fill="none"/>
+    <path d="M10 69 H84" stroke="#8f8b7d" stroke-width="4"/>
   </g>`;
 }
 
 function museumModel() {
-  return `<g>${civicShell('#b48e78')}
-    <path d="M47 20 L60 32 L47 44 L34 32 Z" fill="#a98bd0" stroke="#f4e7ff" stroke-width="1.5"/>
-    <path d="M34 32 H60 M47 20 V44" stroke="rgba(255,255,255,.45)"/>
+  return `<g>
+    ${box(16, 40, 62, 24, 9, '#f1e4d2', '#a8927f', '#b48e78')}
+    <path d="M13 40 L47 22 L81 40 Z" fill="#b48e78" stroke="rgba(83,65,48,.35)"/>
+    ${[0, 1, 2, 3, 4, 5].map((n) => `<path d="M${21 + n * 10.5} 43 V62" stroke="#fbf1e2" stroke-width="4"/>`).join('')}
+    <path d="M12 64 H82 M16 67 H78" stroke="#d9c6ad" stroke-width="3"/>
+    <path d="M47 2 L58 13 L47 24 L36 13 Z" fill="#a98bd0" stroke="#f4e7ff" stroke-width="1.5"/>
+    <path d="M36 13 H58 M47 2 V24" stroke="rgba(255,255,255,.45)"/>
+    <path d="M10 70 H84" stroke="#8f8b7d" stroke-width="4"/>
   </g>`;
 }
 
@@ -373,9 +409,14 @@ function sportsModel() {
 }
 
 function expoModel() {
-  return `<g>${civicShell('#6fa8a0')}
-    <circle cx="47" cy="31" r="12" fill="#77c4c3" stroke="#eaf4dc" stroke-width="1.5"/>
-    <path d="M35 31 H59 M47 19 Q40 31 47 43 Q54 31 47 19 M37 24 Q47 29 57 24 M37 38 Q47 33 57 38" stroke="#eaf4dc" stroke-width="1.2" fill="none"/>
+  return `<g>
+    ${box(14, 48, 66, 20, 8, '#e6efe9', '#93a9a4', '#6fa8a0')}
+    <path d="M12 48 Q47 14 82 48 Z" fill="#6fa8a0" stroke="rgba(40,84,80,.35)"/>
+    <path d="M22 48 Q47 24 72 48" fill="none" stroke="rgba(255,255,255,.4)" stroke-width="1.6"/>
+    ${[0, 1, 2, 3, 4, 5].map((n) => `<path d="M${20 + n * 11} 52 V66" stroke="#f4fbf6" stroke-width="4"/>`).join('')}
+    <circle cx="47" cy="35" r="8" fill="#77c4c3" stroke="#eaf4dc" stroke-width="1.4"/>
+    <path d="M39 35 H55 M47 27 Q42 35 47 43 Q52 35 47 27 M40 30 Q47 34 54 30 M40 40 Q47 36 54 40" stroke="#eaf4dc" stroke-width="1" fill="none"/>
+    <path d="M12 69 H82" stroke="#8f8b7d" stroke-width="4"/>
   </g>`;
 }
 
@@ -390,8 +431,13 @@ function labModel() {
 }
 
 function charityModel() {
-  return `<g>${civicShell('#d8949b')}
-    <path d="M47 42 Q27 30 34 20 Q40 13 47 22 Q54 13 60 20 Q67 30 47 42 Z" fill="#ef8fa0" stroke="#fff0e8" stroke-width="1.5"/>
+  return `<g>
+    ${box(24, 44, 46, 24, 8, '#f6e6e2', '#ab9a96', '#d8949b')}
+    <path d="M21 44 L47 28 L73 44 Z" fill="#d8949b" stroke="rgba(96,60,64,.35)"/>
+    <path d="M38 68 V54 Q47 47 56 54 V68 Z" fill="#fbe9df" stroke="#a98680" stroke-width="1.2"/>
+    <path d="M47 28 V8" stroke="#6c5c4c" stroke-width="2.4"/>
+    <path d="M47 20 Q33 10 38 3 Q43 -3 47 4 Q51 -3 56 3 Q61 10 47 20 Z" fill="#ef8fa0" stroke="#fff0e8" stroke-width="1.5"/>
+    <path d="M22 69 H74" stroke="#8f8b7d" stroke-width="4"/>
   </g>`;
 }
 
@@ -404,9 +450,13 @@ function tradeCenterModel() {
 }
 
 function taxBureauModel() {
-  return `<g>${civicShell('#a4927c')}
-    <circle cx="47" cy="32" r="11" fill="#f3e4bd" stroke="#a98a54"/>
-    <text x="47" y="38" text-anchor="middle" font-size="17" font-weight="900" fill="#856834">¥</text>
+  return `<g>
+    ${box(22, 42, 50, 26, 9, '#f0e6d0', '#a6987f', '#a4927c')}
+    <path d="M19 42 L47 26 L75 42 Z" fill="#a4927c" stroke="rgba(83,65,48,.35)"/>
+    ${[0, 1, 2, 3].map((n) => `<path d="M${29 + n * 12} 46 V66" stroke="#fff4dc" stroke-width="4.5"/>`).join('')}
+    <circle cx="47" cy="15" r="11" fill="#f3e4bd" stroke="#a98a54"/>
+    <text x="47" y="21" text-anchor="middle" font-size="17" font-weight="900" fill="#856834">¥</text>
+    <path d="M20 69 H76" stroke="#8f8b7d" stroke-width="4"/>
   </g>`;
 }
 
@@ -436,7 +486,14 @@ function institutionModel(tile) {
   }
 }
 
+// 模型只取决于 类型/房屋数/名称/机构，缓存字符串避免每次渲染重算
+const buildingCache = new Map();
+
 export function renderDioramaBuilding(tile) {
+  const cacheKey = `${tile.type}|${tile.houses || 0}|${tile.name}|${tile.institution || ''}`;
+  const cached = buildingCache.get(cacheKey);
+  if (cached) return cached;
+
   let model;
   if (tile.type === 'street') {
     const level = Math.max(0, Math.min(5, tile.houses || 0));
@@ -453,7 +510,10 @@ export function renderDioramaBuilding(tile) {
   else if (tile.type === 'community') model = cardModel(true);
   else if (tile.type === 'tax') model = taxModel();
   else model = goModel();
-  return `<svg class="mnp-building-svg mnp-model-${tile.type}" viewBox="-4 -10 104 94" aria-hidden="true">${model}</svg>`;
+  const svg = `<svg class="mnp-building-svg mnp-model-${tile.type}" viewBox="-4 -10 104 94" aria-hidden="true">${model}</svg>`;
+  if (buildingCache.size > 800) buildingCache.clear();
+  buildingCache.set(cacheKey, svg);
+  return svg;
 }
 
 function tree(cherry = false, palm = false) {

@@ -162,17 +162,16 @@
   stroke-linecap: round;
 }
 
-.mnp-diorama .mnp-route-cast { stroke: rgba(30, 64, 63, 0.28); stroke-width: 20px; }
-.mnp-diorama .mnp-route-verge { stroke: #e6d7ae; stroke-width: 18px; }
-.mnp-diorama .mnp-route-asphalt { stroke: #71827e; stroke-width: 12px; }
+/* 线宽与虚线周期由 monopolyGame.js 按棋盘像素尺寸内联给出，随棋盘一起缩放 */
+.mnp-diorama .mnp-route-cast { stroke: rgba(30, 64, 63, 0.28); }
+.mnp-diorama .mnp-route-verge { stroke: #e6d7ae; }
+.mnp-diorama .mnp-route-asphalt { stroke: #71827e; }
 .mnp-diorama .mnp-route-lane {
   stroke: rgba(255, 246, 211, 0.88);
-  stroke-width: 1.4px;
-  stroke-dasharray: 5px 5px;
   animation: mnp-diorama-road 5s linear infinite;
 }
 
-@keyframes mnp-diorama-road { to { stroke-dashoffset: -20; } }
+@keyframes mnp-diorama-road { to { stroke-dashoffset: calc(var(--lane-period, 10px) * -1); } }
 
 .mnp-diorama .mnp-decor,
 .mnp-diorama .mnp-ship {
@@ -520,34 +519,6 @@ body.mnp-zooming .mnp-diorama-mode .mnp-pawn-tag { font-size: 9px; }
 .mnp-diorama-mode .mnp-actions { z-index: 200; }
 .mnp-diorama-mode .mnp-zoombtn { z-index: 220; }
 
-/* 可开关的倾斜镜头：整个棋盘与棋子共享同一 3D 空间。 */
-.mnp-tilt-view {
-  perspective: 1900px;
-}
-
-.mnp-tilt-view .mnp-board-frame {
-  transform: perspective(1900px) rotateX(10deg) scale(1.015);
-  transform-origin: 50% 55%;
-  transform-style: preserve-3d;
-}
-
-.mnp-tilt-view .mnp-board,
-.mnp-tilt-view .mnp-map-layer,
-.mnp-tilt-view .mnp-dyn-layer,
-.mnp-tilt-view .mnp-pawns,
-.mnp-tilt-view .mnp-tile {
-  transform-style: preserve-3d;
-}
-
-.mnp-tilt-view .mnp-board { overflow: visible; }
-.mnp-tilt-view .mnp-diorama .mnp-tile {
-  transform: translate(-50%, calc(-100% + 12px)) translateZ(14px);
-}
-
-.mnp-tilt-view .mnp-building-svg {
-  filter: drop-shadow(5px 8px 3px rgba(24, 50, 44, 0.32));
-}
-
 /* 缩略地图：真实路线 + 当前视野框 + 棋子，点击/拖动直接导航。 */
 .mnp-minimap {
   position: absolute;
@@ -718,7 +689,6 @@ body.mnp-zooming .mnp-diorama-mode .mnp-pawn-tag { font-size: 9px; }
     flex-wrap: wrap;
   }
 
-  .mnp-tilt-view .mnp-board-frame { transform: perspective(1500px) rotateX(7deg) scale(1.01); }
   .mnp-minimap { top: 48px; right: 6px; width: 96px; height: 76px; border-radius: 9px; }
   .mnp-minimap small { font-size: 7px; }
   .mnp-zoom-minimap { right: 10px; bottom: 88px; width: 120px; height: 88px; }
@@ -743,4 +713,392 @@ body.mnp-zooming .mnp-diorama-mode .mnp-pawn-tag { font-size: 9px; }
   .mnp-diorama-mode .mnp-pawn-body.mnp-hop {
     animation: none !important;
   }
+}
+
+/* ============================================================
+   立体模式 v2：真 3D 相机 + 桌面 + 格位卡 + 立牌层
+   棋盘是一块带透视的平面；建筑与棋子是屏幕空间的 2D 立牌（位置由相机投影给出）。
+   ============================================================ */
+
+/* ---------- 桌面 ---------- */
+.mnp-board-shell.mnp-cam-shell {
+  display: block;
+  overflow: hidden;
+  padding: 0;
+  border-radius: 22px;
+  background:
+    radial-gradient(120% 85% at 50% 34%, rgba(255, 224, 170, 0.13), transparent 62%),
+    repeating-linear-gradient(92deg, rgba(255, 255, 255, 0.022) 0 2px, transparent 2px 11px),
+    repeating-linear-gradient(1deg, rgba(0, 0, 0, 0.13) 0 1px, transparent 1px 54px),
+    linear-gradient(165deg, #4b3324, #2f2016 52%, #21150e);
+  box-shadow: inset 0 0 90px rgba(0, 0, 0, 0.6);
+}
+
+.mnp-board-shell.mnp-cam-shell::before { display: none; }
+
+.mnp-board-viewport.mnp-cam-view {
+  height: clamp(320px, calc(100dvh - 330px), 1100px);
+  overflow: visible;
+  perspective: 2400px;
+  perspective-origin: 50% 42%;
+  touch-action: none;
+  cursor: grab;
+  outline: none;
+}
+
+.mnp-board-viewport.mnp-cam-view.mnp-dragging { cursor: grabbing; }
+.mnp-board-viewport.mnp-cam-view:focus-visible { box-shadow: inset 0 0 0 2px rgba(255, 209, 102, 0.55); }
+
+.mnp-cam-view .mnp-board-frame {
+  width: max(100%, 1600px);
+  transform-origin: 50% 50%;
+  will-change: transform;
+}
+
+.mnp-cam-view[data-board-size="100"] { height: clamp(320px, calc(100dvh - 330px), 2000px); }
+.mnp-cam-view[data-board-size="100"] .mnp-board-frame { width: 3200px; }
+.mnp-cam-view[data-board-size="100"] .mnp-pawn-body { width: 72px; }
+
+/* 棋盘本体：薄板 + 印刷边（侧壁由底衬层按真实透视绘制） */
+.mnp-cam-view .mnp-board.mnp-diorama {
+  border-width: 3px;
+  border-radius: 8px;
+  box-shadow:
+    0 0 0 1px rgba(70, 51, 28, 0.72),
+    inset 0 0 0 2px rgba(255, 248, 214, 0.42);
+}
+
+.mnp-cam-view .mnp-diorama .mnp-map { border-radius: 5px; }
+
+/* ---------- 底衬：桌面投影 + 侧壁 ---------- */
+.mnp-board-under {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.mnp-board-under .mnp-wall {
+  fill: #5a3f25;
+  stroke: #34220f;
+  stroke-width: 1;
+  stroke-linejoin: round;
+}
+
+.mnp-board-under .mnp-board-cast { fill: rgba(0, 0, 0, 0.58); }
+
+/* ---------- 格位卡：印在棋盘上的地块 ---------- */
+.mnp-cam-view .mnp-tile.mnp-card {
+  width: clamp(72px, 4.7%, 150px);
+  aspect-ratio: 1 / 1;
+  display: block;
+  transform: translate(-50%, -50%);
+  border-radius: 7px;
+  border: 1px solid rgba(84, 62, 34, 0.62);
+  background: linear-gradient(180deg, #fdf6e3, #efe1bf);
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.78),
+    0 2px 4px rgba(0, 0, 0, 0.34);
+  /* 内城地块很密：按 y 排序，近处的卡片盖住远处的下沿（路名在卡片上半部，不受影响） */
+  z-index: var(--plot-z, 2);
+  cursor: pointer;
+  transition: box-shadow 160ms ease, filter 160ms ease;
+}
+
+.mnp-cam-view .mnp-card .mnp-card-band {
+  position: absolute;
+  left: 3px;
+  right: 3px;
+  top: 3px;
+  height: 24%;
+  border-radius: 4px;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--group-color) 86%, #fff), var(--group-color));
+  box-shadow: inset 0 -1px 0 rgba(0, 0, 0, 0.28);
+}
+
+.mnp-cam-view .mnp-card .mnp-marker {
+  position: absolute;
+  left: 50%;
+  top: 15%;
+  width: 28%;
+  height: auto;
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  font-size: calc(var(--tile-font, 12px) * 0.95);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
+}
+
+.mnp-cam-view .mnp-card:hover .mnp-marker,
+.mnp-cam-view .mnp-card.selected .mnp-marker { transform: translate(-50%, -50%) scale(1.15); }
+
+.mnp-cam-view .mnp-card .mnp-tile-name {
+  position: absolute;
+  left: 3px;
+  right: 3px;
+  top: 31%;
+  max-width: none;
+  padding: 0;
+  background: none;
+  color: #3a2813;
+  font-size: var(--tile-font, 12px);
+  font-weight: 800;
+  line-height: 1.12;
+  text-align: center;
+  text-shadow: none;
+  transform: none;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+.mnp-cam-view .mnp-card.selected .mnp-tile-name { background: none; color: #3a2813; }
+
+.mnp-cam-view .mnp-card .mnp-tile-price {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 4px;
+  padding: 0;
+  background: none;
+  color: #6a4d27;
+  font-size: calc(var(--tile-font, 12px) * 0.84);
+  font-weight: 700;
+  text-align: center;
+}
+
+.mnp-cam-view .mnp-card .mnp-card-owner {
+  position: absolute;
+  right: -6px;
+  top: -6px;
+  width: 28%;
+  max-width: 22px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--owner-color);
+  border: 2px solid #fff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
+}
+
+.mnp-cam-view .mnp-card .mnp-mortgage { left: 4px; top: 4px; font-size: calc(var(--tile-font, 12px) * 0.7); }
+.mnp-cam-view .mnp-card .mnp-trap { right: 4px; bottom: 4px; top: auto; left: auto; }
+.mnp-cam-view .mnp-card.mortgaged { filter: grayscale(0.75) brightness(0.92); }
+
+.mnp-cam-view .mnp-card:hover,
+.mnp-cam-view .mnp-card.selected { z-index: 200; }
+
+.mnp-cam-view .mnp-card.selected {
+  box-shadow:
+    0 0 0 3px var(--map-accent, #ffd166),
+    0 4px 10px rgba(0, 0, 0, 0.42);
+}
+
+.mnp-cam-view .mnp-card.mnp-group-complete { animation: mnp-card-complete 900ms ease-out both; }
+
+@keyframes mnp-card-complete {
+  0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--group-color) 70%, transparent); }
+  45% { box-shadow: 0 0 0 6px color-mix(in srgb, var(--group-color) 40%, transparent), 0 0 22px var(--group-color); }
+  100% { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.78), 0 2px 4px rgba(0, 0, 0, 0.34); }
+}
+
+/* ---------- 立牌层：建筑与棋子 ---------- */
+.mnp-billboards {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: visible;
+  display: none;
+}
+
+/* 立牌层只在相机模式显示；图纸模式下这些元素会停在最后一次投影位置，必须藏起来 */
+.mnp-cam-view .mnp-billboards { display: block; }
+
+.mnp-billboards .mnp-pawns { z-index: auto; }
+
+.mnp-bb {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: var(--bb-w, 150px);
+  height: var(--bb-h, 160px);
+  transform-origin: 50% 86%;
+  will-change: transform;
+  pointer-events: none;
+}
+
+.mnp-bb .mnp-buildings {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  transform: none;
+  transition: none;
+  pointer-events: none;
+}
+
+.mnp-bb .mnp-building-svg {
+  width: 100%;
+  height: 100%;
+  filter: none;
+}
+
+.mnp-bb.mortgaged .mnp-buildings { filter: grayscale(0.8) brightness(0.9); }
+
+.mnp-bb-shadow {
+  position: absolute;
+  left: 50%;
+  bottom: 9%;
+  width: 88%;
+  height: 20%;
+  transform: translateX(-50%);
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(14, 24, 22, 0.52), rgba(14, 24, 22, 0.3) 55%, rgba(14, 24, 22, 0));
+}
+
+.mnp-bb-flag {
+  position: absolute;
+  right: 10%;
+  bottom: 20%;
+  width: 17%;
+  height: 36%;
+}
+
+.mnp-bb-flag::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 3px;
+  height: 100%;
+  background: #5d4630;
+  border-radius: 2px;
+}
+
+.mnp-bb-flag::after {
+  content: "";
+  position: absolute;
+  left: 3px;
+  top: 0;
+  width: 100%;
+  height: 46%;
+  background: var(--owner-color);
+  border-radius: 2px 5px 5px 2px;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+}
+
+.mnp-cam-view .mnp-pawn {
+  transition: none;
+  z-index: auto;
+}
+
+/* ---------- 镜头工具条 ---------- */
+.mnp-camtools {
+  position: absolute;
+  right: 12px;
+  top: 172px;
+  z-index: 215;
+  display: grid;
+  gap: 6px;
+}
+
+.mnp-camtools[hidden] { display: none; }
+
+.mnp-camtools button {
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border-radius: 10px;
+  font-size: 15px;
+  line-height: 1;
+  background: linear-gradient(180deg, rgba(28, 67, 76, 0.94), rgba(15, 42, 52, 0.94));
+  border: 1px solid rgba(255, 255, 255, 0.42);
+  color: #f6f2dc;
+}
+
+/* ---------- 缩略图：相机模式用多边形视野框 ---------- */
+.mnp-mini-view {
+  fill: rgba(255, 244, 205, 0.14);
+  stroke: #fff4cd;
+  stroke-width: 1.6;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+}
+
+.mnp-cam-shell .mnp-minimap-view { display: none; }
+
+/* ---------- 全屏与移动端 ---------- */
+.mnp-zoomstage .mnp-board-viewport.mnp-cam-view {
+  height: calc(100dvh - 210px);
+  max-height: none;
+}
+
+/* 全屏 + 相机：舞台铺满屏幕，棋盘尺寸与平移缩放全部交给相机 */
+.mnp-zoomstage.mnp-cam-stage .mnp-zoom-board {
+  width: 100%;
+  max-width: none;
+}
+
+.mnp-zoomstage.mnp-cam-stage .mnp-zoom-scroll { overflow: hidden; }
+
+@media (max-width: 640px) {
+  .mnp-board-viewport.mnp-cam-view {
+    height: clamp(280px, calc(100dvh - 470px), 620px);
+  }
+
+  .mnp-camtools { top: 132px; right: 6px; }
+  .mnp-camtools button { width: 30px; height: 30px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mnp-cam-view .mnp-card.mnp-group-complete { animation: none; }
+}
+
+/* ---------- 质感补强：方向性投影 + 棋盘纸纹 ---------- */
+
+/* 建筑站在卡片上沿，影子顺着统一光向（右下）落在棋盘平面上 */
+.mnp-cam-view .mnp-card::after {
+  content: "";
+  position: absolute;
+  left: 44%;
+  top: -8%;
+  width: 86%;
+  height: 52%;
+  transform: skewX(40deg);
+  transform-origin: 0 0;
+  border-radius: 42%;
+  background: linear-gradient(100deg, rgba(18, 28, 24, 0.36), rgba(18, 28, 24, 0.14) 55%, rgba(18, 28, 24, 0));
+  pointer-events: none;
+}
+
+/* 印刷棋盘的纸纹：极淡的噪点 + 折痕高光 */
+.mnp-cam-view .mnp-board.mnp-diorama::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+  background:
+    linear-gradient(90deg, transparent calc(50% - 1px), rgba(255, 255, 255, 0.1) calc(50% - 1px) 50%, rgba(0, 0, 0, 0.08) 50% calc(50% + 1px), transparent calc(50% + 1px)),
+    linear-gradient(0deg, transparent calc(50% - 1px), rgba(255, 255, 255, 0.08) calc(50% - 1px) 50%, rgba(0, 0, 0, 0.07) 50% calc(50% + 1px), transparent calc(50% + 1px)),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .35 0 0 0 0 .3 0 0 0 0 .2 0 0 0 .16 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
+  mix-blend-mode: multiply;
+  opacity: 0.55;
+}
+
+/* 格位卡的入场动画：必须保留卡片自身的 translate(-50%, -50%) 定位 */
+.mnp-cam-view .mnp-board-intro .mnp-card {
+  animation: mnp-card-enter 420ms cubic-bezier(0.18, 0.82, 0.28, 1.08) both;
+  animation-delay: calc(var(--intro-order) * 8ms);
+}
+
+@keyframes mnp-card-enter {
+  from { opacity: 0; transform: translate(-50%, -50%) scale(0.6); }
+  to { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mnp-cam-view .mnp-board-intro .mnp-card { animation: none; }
 }

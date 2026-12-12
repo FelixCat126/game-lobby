@@ -64,7 +64,8 @@ import {
   renderDioramaDecor,
   renderDioramaLot,
   renderPawnAvatar
-} from './monopoly/diorama.js?v=40934bfb22f4';
+} from './monopoly/diorama.js?v=10bd2cad577b';
+import { createCamera, CAMERA_PRESETS } from './monopoly/camera.js?v=6e238ad026e0';
 
 const PHASE_LABELS = {
   roll: '等待掷骰',
@@ -212,11 +213,18 @@ export function createMonopolyGame(root) {
             <button type="button" class="mnp-tiltbtn" data-action="tilt" data-role="tilt" title="开关倾斜 3D 镜头" aria-pressed="true">🧊 <span>3D</span></button>
             <button type="button" class="mnp-viewbtn" data-action="view-mode" data-role="view-mode" title="切换微缩景观 / 羊皮纸图纸" aria-pressed="true">🏙️ <span>立体</span></button>
             <button type="button" class="mnp-zoombtn" data-action="zoom" title="放大棋盘（Esc 或再次点击还原）">⛶</button>
-            <div class="mnp-board-viewport" data-role="board-viewport">
+            <div class="mnp-camtools" data-role="camtools" hidden>
+              <button type="button" data-action="cam-zoom-in" title="拉近镜头" aria-label="拉近镜头">＋</button>
+              <button type="button" data-action="cam-zoom-out" title="拉远镜头" aria-label="拉远镜头">－</button>
+              <button type="button" data-action="cam-fit" title="全景：整块棋盘入镜" aria-label="全景">▣</button>
+            </div>
+            <div class="mnp-board-viewport" data-role="board-viewport" tabindex="0" aria-label="棋盘：拖动平移，滚轮缩放，方向键移动">
+              <svg class="mnp-board-under" data-role="board-under" aria-hidden="true"></svg>
               <div class="mnp-board-frame">
                 <div class="mnp-board" data-role="board" aria-label="世界巡回棋盘"></div>
                 <div class="mnp-pawns" data-role="pawns" aria-hidden="true"></div>
               </div>
+              <div class="mnp-billboards" data-role="billboards" aria-hidden="true"></div>
             </div>
             <div class="mnp-board-hud" data-role="center"></div>
             <div class="mnp-minimap" data-role="minimap" role="button" tabindex="0" aria-label="缩略地图，点击或拖动跳转"></div>
@@ -263,6 +271,14 @@ export function createMonopolyGame(root) {
   const tiltButton = root.querySelector('[data-role="tilt"]');
   const centerEl = root.querySelector('[data-role="center"]');
   const minimapEl = root.querySelector('[data-role="minimap"]');
+  const shellEl = root.querySelector('.mnp-board-shell');
+  const frameEl = boardViewportEl.querySelector('.mnp-board-frame');
+  const underEl = root.querySelector('[data-role="board-under"]');
+  const billboardsEl = root.querySelector('[data-role="billboards"]');
+  const camToolsEl = root.querySelector('[data-role="camtools"]');
+  const camera = createCamera({ viewportEl: boardViewportEl, frameEl });
+  let cameraReady = false;
+  const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
   // 地契浮卡与回合横幅在 render() 前创建（见 renderBoard 区域）
   const modalEl = document.createElement('div');
   modalEl.className = 'mnp-modal-host';
@@ -270,7 +286,17 @@ export function createMonopolyGame(root) {
 
   let state = createGame({ characters: [] });
   let visualMode = window.localStorage.getItem('mnp-map-style') === 'atlas' ? 'atlas' : 'diorama';
-  let cameraTilt = window.localStorage.getItem('mnp-camera-tilt') !== '0';
+  // 镜头预设：0 俯视 / 1 斜角 / 2 正视（兼容旧的 mnp-camera-tilt 开关）
+  let cameraPreset = (() => {
+    const saved = Number(window.localStorage.getItem('mnp-camera-preset'));
+    if ([0, 1, 2].includes(saved)) return saved;
+    return window.localStorage.getItem('mnp-camera-tilt') === '0' ? 2 : 0;
+  })();
+
+  /** 立体模式用相机（pan/zoom/tilt/yaw）；图纸模式保持原生布局 */
+  function cameraActive() {
+    return visualMode === 'diorama';
+  }
 
   // 地图包访问（依赖局部 state）
   function activePack() {
@@ -337,11 +363,21 @@ export function createMonopolyGame(root) {
     const landmarks = diorama
       ? renderDioramaDecor(pack)
       : pack.landmarks.map(([icon, x, y]) => `<text x="${x}" y="${y}" class="mnp-map-emoji">${icon}</text>`).join('');
+    // 道路画在嵌套 SVG 里：viewBox 用棋盘实际像素尺寸，保证线宽各向同性且随棋盘缩放
+    // （旧实现用 non-scaling-stroke 的固定像素，100 格棋盘上路只有 12px，像根头发丝）
+    const boardW = boardEl.offsetWidth || 1600;
+    const boardH = boardEl.offsetHeight || 1000;
+    const tileW = clamp(boardW * 0.047, 72, 150);
+    const lane = Math.max(1.5, tileW * 0.012);
+    const lanePeriod = lane * 2.6;
+    const routePx = coords.map(([x, y], index) => `${index === 0 ? 'M' : 'L'}${(x / 100 * boardW).toFixed(1)},${(y / 100 * boardH).toFixed(1)}`).join(' ') + pack.close;
     const routeLayer = diorama ? `
-      <path d="${route}" class="mnp-route-cast" vector-effect="non-scaling-stroke" transform="translate(0, 0.7)"/>
-      <path d="${route}" class="mnp-route-verge" vector-effect="non-scaling-stroke"/>
-      <path d="${route}" class="mnp-route-asphalt" vector-effect="non-scaling-stroke"/>
-      <path d="${route}" class="mnp-route-lane" vector-effect="non-scaling-stroke"/>
+      <svg class="mnp-route-layer" x="0" y="0" width="100" height="100" viewBox="0 0 ${boardW} ${boardH}" preserveAspectRatio="none" style="--lane-period:${lanePeriod.toFixed(2)}px">
+        <path d="${routePx}" class="mnp-route-cast" style="stroke-width:${(tileW * 0.3).toFixed(1)}px" transform="translate(0, ${(tileW * 0.035).toFixed(1)})"/>
+        <path d="${routePx}" class="mnp-route-verge" style="stroke-width:${(tileW * 0.27).toFixed(1)}px"/>
+        <path d="${routePx}" class="mnp-route-asphalt" style="stroke-width:${(tileW * 0.19).toFixed(1)}px"/>
+        <path d="${routePx}" class="mnp-route-lane" style="stroke-width:${lane.toFixed(2)}px;stroke-dasharray:${lanePeriod.toFixed(2)}px ${lanePeriod.toFixed(2)}px"/>
+      </svg>
     ` : `
       <path d="${route}" class="mnp-route-bed" vector-effect="non-scaling-stroke"/>
       <path d="${route}" class="mnp-route" vector-effect="non-scaling-stroke"/>
@@ -545,6 +581,7 @@ export function createMonopolyGame(root) {
   const mapLayer = { key: null, html: '' }; // 地图静态层缓存（SVG + 图题罗盘）
   let minimapKey = null;
   let minimapFrameEl = null;
+  let minimapPolyEl = null;
   let minimapScrollRaf = 0;
   let minimapPointer = null;
   const minimapPawnEls = new Map();
@@ -568,6 +605,16 @@ export function createMonopolyGame(root) {
   }
 
   function updateMinimapViewport() {
+    if (cameraActive()) {
+      if (!minimapPolyEl) return;
+      const width = boardEl.offsetWidth;
+      const height = boardEl.offsetHeight;
+      const points = camera.viewportCorners()
+        .map((corner) => `${clamp(corner.x / width * 100, -40, 140).toFixed(1)},${clamp(corner.y / height * 100, -40, 140).toFixed(1)}`)
+        .join(' ');
+      minimapPolyEl.setAttribute('points', points);
+      return;
+    }
     if (!minimapFrameEl) return;
     const scroller = zoomStage ? zoomScroller : boardViewportEl;
     if (!scroller) return;
@@ -600,12 +647,14 @@ export function createMonopolyGame(root) {
           <g class="mnp-mini-land">${land}</g>
           <path class="mnp-mini-route" d="${route}" vector-effect="non-scaling-stroke"/>
           <g class="mnp-mini-dots">${dots}</g>
+          <polygon class="mnp-mini-view" points=""/>
         </svg>
         <span class="mnp-minimap-view"></span>
         <div class="mnp-minimap-pawns">${state.players.map((player) => `<i data-mini-pawn="${player.id}" style="--player-color:${player.color}" title="${player.name}"></i>`).join('')}</div>
         <small>${state.board.length} 地点</small>
       `;
       minimapFrameEl = minimapEl.querySelector('.mnp-minimap-view');
+      minimapPolyEl = minimapEl.querySelector('.mnp-mini-view');
       minimapPawnEls.clear();
       minimapEl.querySelectorAll('[data-mini-pawn]').forEach((el) => minimapPawnEls.set(Number(el.dataset.miniPawn), el));
       minimapEl.title = `${pack.name} · 点击或拖动跳转，白框为当前视野`;
@@ -638,6 +687,10 @@ export function createMonopolyGame(root) {
     const rect = minimapEl.getBoundingClientRect();
     const x = Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width));
     const y = Math.max(0, Math.min(1, (event.clientY - rect.top) / rect.height));
+    if (cameraActive()) {
+      camera.centerOn(x * boardEl.offsetWidth, y * boardEl.offsetHeight, { smooth: false });
+      return;
+    }
     const scroller = zoomStage ? zoomScroller : boardViewportEl;
     if (!scroller) return;
     const { contentWidth, contentHeight, maxLeft, maxTop } = boardScrollLimits(scroller);
@@ -716,12 +769,20 @@ export function createMonopolyGame(root) {
       const tile = visualPositions?.[player.id] ?? player.position;
       const [x, y] = activePack().coords[tile];
       const [dx, dy] = pawnOffset(player.id, tile);
+      el.classList.toggle('current', state.current === player.id && state.phase !== 'gameover');
+      if (cameraActive()) {
+        const pt = camera.project(x / 100 * boardEl.offsetWidth, y / 100 * boardEl.offsetHeight);
+        el.style.left = '0';
+        el.style.top = '0';
+        el.style.zIndex = String(Math.round(y) + 10);
+        el.style.transform = `translate3d(${(pt.x + dx * pt.scale).toFixed(1)}px, ${(pt.y + dy * pt.scale).toFixed(1)}px, 0) translate(-50%, -94%) scale(${pt.scale.toFixed(4)})`;
+        continue;
+      }
       const anchorY = visualMode === 'diorama' ? -94 : -50;
-      const lift = visualMode === 'diorama' && cameraTilt ? 36 : 0;
-      el.style.transform = `translate(calc(-50% + ${dx}px), calc(${anchorY}% + ${dy}px)) translateZ(${lift}px)`;
+      el.style.zIndex = '';
+      el.style.transform = `translate(calc(-50% + ${dx}px), calc(${anchorY}% + ${dy}px))`;
       if (el.style.left !== `${x}%`) el.style.left = `${x}%`;
       if (el.style.top !== `${y}%`) el.style.top = `${y}%`;
-      el.classList.toggle('current', state.current === player.id && state.phase !== 'gameover');
     }
     renderMinimap();
   }
@@ -805,6 +866,23 @@ export function createMonopolyGame(root) {
       ` : `<p class="mnp-deed-note">${tileDescription(tile)}</p>`}
     `;
     const rect = tileEl.getBoundingClientRect();
+    if (cameraActive()) {
+      // 相机模式：浮卡挂在视口层（屏幕空间），按地块的屏幕位置摆放
+      const view = boardViewportEl.getBoundingClientRect();
+      const cardWidth = deedEl.offsetWidth || 200;
+      const x = rect.left + rect.width / 2 - view.left;
+      const y = rect.top - view.top;
+      deedEl.style.left = `${clamp(x - cardWidth / 2, 8, Math.max(8, view.width - cardWidth - 8))}px`;
+      if (y > view.height * 0.6) {
+        deedEl.style.top = 'auto';
+        deedEl.style.bottom = `${Math.max(8, view.height - y + 16)}px`;
+      } else {
+        deedEl.style.bottom = 'auto';
+        deedEl.style.top = `${Math.max(8, y + 16)}px`;
+      }
+      deedEl.hidden = false;
+      return;
+    }
     const frame = boardEl.getBoundingClientRect();
     const tileX = ((rect.left + rect.width / 2) - frame.left) / frame.width * 100;
     const tileY = ((rect.top) - frame.top) / frame.height * 100;
@@ -815,32 +893,85 @@ export function createMonopolyGame(root) {
   }
   function hideDeed() { deedEl.hidden = true; }
 
-  function renderBoard() {
-    const diorama = visualMode === 'diorama';
-    const cells = state.board.map((tile, index) => {
-      const group = GROUPS[tile.group];
-      const owner = tile.owner !== null && tile.owner !== undefined ? state.players[tile.owner] : null;
-      const isCorner = [0, 10, 20, 30].includes(index);
-      const occupied = state.players.some((p) => !p.bankrupt && (visualPositions?.[p.id] ?? p.position) === index);
-      const classes = [
-        'mnp-tile',
-        occupied ? 'mnp-occupied' : '',
-        `mnp-${tile.type}`,
-        selectedTile === index ? 'selected' : '',
-        tile.mortgaged ? 'mortgaged' : '',
-        owner ? 'owned' : '',
-        isCorner ? 'corner' : '',
-        tile.icon && !isCorner ? 'special' : ''
-      ].filter(Boolean).join(' ');
-      const buildings = diorama
-        ? `<span class="mnp-buildings">${renderDioramaBuilding(tile)}</span>`
-        : (tile.houses > 0 ? `<span class="mnp-buildings">${tile.houses === 5 ? '🏨' : '▰'.repeat(tile.houses)}</span>` : '');
-      const lot = diorama ? renderDioramaLot(Boolean(owner), tile.mortgaged) : '';
-      const tileTitle = tile.price
-        ? `${tile.name} · ${money(tile.price)} · ${owner ? `业主：${owner.name}` : '待售'}${tile.mortgaged ? ' · 抵押中' : ''}`
-        : `${tile.name} · ${tileDescription(tile)}`;
-      const above = activePack().labelAbove?.[index];
-      return `
+  // ----- 渲染底座 -----
+  // 地图层（SVG 轮廓 + 道路 + 图题罗盘）只在 地图/模式/规模 变化时重建；
+  // 地块按「签名」增量更新，只有业主/房屋/抵押/道具/选中/占位 变化的格子才重写 DOM。
+  // 旧实现每次状态变化都整盘 innerHTML 重写（100 格约 3000–6000 节点），是所有卡顿的根源。
+  const mapLayerEl = document.createElement('div');
+  mapLayerEl.className = 'mnp-map-layer';
+  mapLayerEl.setAttribute('aria-hidden', 'true');
+  const dynLayerEl = document.createElement('div');
+  dynLayerEl.className = 'mnp-dyn-layer';
+  let tilesKey = null;
+  let tileEls = [];
+  const tileSigs = [];
+
+  function tileOccupied(index) {
+    return state.players.some((p) => !p.bankrupt && (visualPositions?.[p.id] ?? p.position) === index);
+  }
+
+  function tileSignature(tile, index) {
+    return `${tile.owner ?? '-'}|${tile.houses || 0}|${tile.mortgaged ? 1 : 0}|${tile.mine !== undefined ? 1 : 0}|${tile.roadblock ? 1 : 0}|${selectedTile === index ? 1 : 0}|${tileOccupied(index) ? 1 : 0}`;
+  }
+
+  // 立体模式：地块是印在棋盘上的「格位卡」，建筑与棋子交给 billboard 层立起来
+  function tileCardMarkup(tile, index) {
+    const group = GROUPS[tile.group];
+    const owner = tile.owner !== null && tile.owner !== undefined ? state.players[tile.owner] : null;
+    const isCorner = [0, 10, 20, 30].includes(index);
+    const classes = [
+      'mnp-tile',
+      'mnp-card',
+      tileOccupied(index) ? 'mnp-occupied' : '',
+      `mnp-${tile.type}`,
+      selectedTile === index ? 'selected' : '',
+      tile.mortgaged ? 'mortgaged' : '',
+      owner ? 'owned' : '',
+      isCorner ? 'corner' : '',
+      tile.icon && !isCorner ? 'special' : ''
+    ].filter(Boolean).join(' ');
+    const tileTitle = tile.price
+      ? `${tile.name} · ${money(tile.price)} · ${owner ? `业主：${owner.name}` : '待售'}${tile.mortgaged ? ' · 抵押中' : ''}`
+      : `${tile.name} · ${tileDescription(tile)}`;
+    return `
+        <div class="${classes}" data-tile="${index}" ${tile.group ? `data-group="${tile.group}"` : ''} style="${mapPosition(index)};--group-color:${group?.color || '#7d93b5'};--owner-color:${owner?.color || 'transparent'};--intro-order:${index}" title="${tileTitle}">
+          <span class="mnp-card-band"></span>
+          <span class="mnp-marker">${markerIcon(tile)}</span>
+          <span class="mnp-tile-name">${tile.name}</span>
+          ${tile.price ? `<span class="mnp-tile-price">${money(tile.price)}</span>` : ''}
+          ${tile.mortgaged ? '<span class="mnp-mortgage">抵</span>' : ''}
+          ${tile.mine !== undefined ? '<span class="mnp-trap">💣</span>' : ''}
+          ${tile.roadblock ? '<span class="mnp-trap">🚧</span>' : ''}
+          ${owner ? '<span class="mnp-card-owner"></span>' : ''}
+        </div>
+      `;
+  }
+
+  function tileMarkup(tile, index, diorama) {
+    if (cameraActive()) return tileCardMarkup(tile, index);
+    const group = GROUPS[tile.group];
+    const owner = tile.owner !== null && tile.owner !== undefined ? state.players[tile.owner] : null;
+    const isCorner = [0, 10, 20, 30].includes(index);
+    const occupied = tileOccupied(index);
+    const classes = [
+      'mnp-tile',
+      occupied ? 'mnp-occupied' : '',
+      `mnp-${tile.type}`,
+      selectedTile === index ? 'selected' : '',
+      tile.mortgaged ? 'mortgaged' : '',
+      owner ? 'owned' : '',
+      isCorner ? 'corner' : '',
+      tile.icon && !isCorner ? 'special' : ''
+    ].filter(Boolean).join(' ');
+    const buildings = diorama
+      ? `<span class="mnp-buildings">${renderDioramaBuilding(tile)}</span>`
+      : (tile.houses > 0 ? `<span class="mnp-buildings">${tile.houses === 5 ? '🏨' : '▰'.repeat(tile.houses)}</span>` : '');
+    const lot = diorama ? renderDioramaLot(Boolean(owner), tile.mortgaged) : '';
+    const tileTitle = tile.price
+      ? `${tile.name} · ${money(tile.price)} · ${owner ? `业主：${owner.name}` : '待售'}${tile.mortgaged ? ' · 抵押中' : ''}`
+      : `${tile.name} · ${tileDescription(tile)}`;
+    const above = activePack().labelAbove?.[index];
+    return `
         <div class="${classes} ${above ? 'mnp-tile-above' : ''}" data-tile="${index}" ${tile.group ? `data-group="${tile.group}"` : ''} style="${mapPosition(index)};--group-color:${group?.color || '#7d93b5'};--owner-color:${owner?.color || 'transparent'};--intro-order:${index}" title="${tileTitle}">
           <span class="mnp-marker">${markerIcon(tile)}</span>
           ${lot}
@@ -853,14 +984,120 @@ export function createMonopolyGame(root) {
           ${tile.roadblock ? '<span class="mnp-trap">🚧</span>' : ''}
         </div>
       `;
+  }
+
+  // ----- 立牌层：建筑立在格位卡上，位置与缩放由相机投影给出 -----
+  const bbEls = [];
+  const bbSigs = [];
+  let bbKey = null;
+
+  function tileWidthPx() {
+    return clamp(boardEl.offsetWidth * 0.047, 72, 150);
+  }
+
+  function billboardMarkup(tile) {
+    const owner = tile.owner !== null && tile.owner !== undefined ? state.players[tile.owner] : null;
+    return `<span class="mnp-bb-shadow"></span><span class="mnp-buildings">${renderDioramaBuilding(tile)}</span>${owner ? `<span class="mnp-bb-flag" style="--owner-color:${owner.color}"></span>` : ''}`;
+  }
+
+  function syncBillboards() {
+    const key = `${activePack().id}:${state.board.length}`;
+    if (bbKey !== key) {
+      bbKey = key;
+      billboardsEl.replaceChildren();
+      bbEls.length = 0;
+      bbSigs.length = 0;
+      for (let index = 0; index < state.board.length; index += 1) {
+        const el = document.createElement('div');
+        el.className = 'mnp-bb';
+        el.dataset.tile = String(index);
+        billboardsEl.appendChild(el);
+        bbEls[index] = el;
+        bbSigs[index] = '';
+      }
+      const width = tileWidthPx();
+      billboardsEl.style.setProperty('--bb-w', `${Math.round(width * 0.7)}px`);
+      billboardsEl.style.setProperty('--bb-h', `${Math.round(width * 0.74)}px`);
+      boardEl.style.setProperty('--tile-font', `${Math.max(9, Math.round(width * 0.075))}px`);
+    }
+    for (let index = 0; index < state.board.length; index += 1) {
+      const tile = state.board[index];
+      const sig = `${tile.houses || 0}|${tile.owner ?? '-'}|${tile.mortgaged ? 1 : 0}`;
+      if (bbSigs[index] === sig) continue;
+      bbSigs[index] = sig;
+      bbEls[index].innerHTML = billboardMarkup(tile);
+      bbEls[index].classList.toggle('mortgaged', Boolean(tile.mortgaged));
+    }
+  }
+
+  function layoutBillboards() {
+    if (!cameraActive()) return;
+    const coords = activeCoords();
+    const width = boardEl.offsetWidth;
+    const height = boardEl.offsetHeight;
+    const half = tileWidthPx() / 2;
+    for (let index = 0; index < coords.length; index += 1) {
+      const el = bbEls[index];
+      if (!el) continue;
+      const [x, y] = coords[index];
+      // 建筑站在格位卡的色带（卡片上沿）上，像实体桌游的房屋摆在色带上，路名与价格留在下方可读
+      const pt = camera.project(x / 100 * width, y / 100 * height - half);
+      el.style.transform = `translate3d(${pt.x.toFixed(1)}px, ${pt.y.toFixed(1)}px, 0) translate(-50%, -86%) scale(${pt.scale.toFixed(4)})`;
+      el.style.zIndex = String(Math.round(y) + 10);
+    }
+  }
+
+  /** 棋盘在桌面上的投影 + 四条侧壁（画在棋盘下面，棋盘自身会盖住看不见的那几条） */
+  function layoutBoardUnder() {
+    if (!cameraActive()) return;
+    const width = boardEl.offsetWidth;
+    const height = boardEl.offsetHeight;
+    const viewWidth = boardViewportEl.clientWidth;
+    const viewHeight = boardViewportEl.clientHeight;
+    const corners = [[0, 0], [width, 0], [width, height], [0, height]].map(([bx, by]) => camera.project(bx, by));
+    const scale = camera.project(width / 2, height / 2).scale;
+    const thickness = Math.max(3, 15 * scale);
+    const points = (list) => list.map((pt) => `${pt.x.toFixed(1)},${pt.y.toFixed(1)}`).join(' ');
+    const walls = [0, 1, 2, 3].map((edge) => {
+      const a = corners[edge];
+      const b = corners[(edge + 1) % 4];
+      return `<polygon class="mnp-wall" points="${points([a, b, { x: b.x, y: b.y + thickness }, { x: a.x, y: a.y + thickness }])}"/>`;
     }).join('');
+    const shadow = points(corners.map((pt) => ({ x: pt.x + 9 * scale, y: pt.y + thickness + 20 * scale })));
+    underEl.setAttribute('viewBox', `0 0 ${viewWidth} ${viewHeight}`);
+    underEl.setAttribute('preserveAspectRatio', 'none');
+    underEl.innerHTML = `
+      <defs><filter id="mnpUnderBlur" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="${(13 * scale).toFixed(1)}"/></filter></defs>
+      <polygon class="mnp-board-cast" points="${shadow}" filter="url(#mnpUnderBlur)"/>
+      ${walls}`;
+  }
+
+  /** 相机模式把棋子/地契浮卡移到视口层（屏幕空间），图纸模式放回棋盘帧 */
+  function syncLayers(cam) {
+    if (cam) {
+      if (pawnsEl.parentNode !== billboardsEl) billboardsEl.appendChild(pawnsEl);
+      if (deedEl.parentNode !== boardViewportEl) boardViewportEl.appendChild(deedEl);
+    } else {
+      if (pawnsEl.parentNode !== frameEl) frameEl.appendChild(pawnsEl);
+      if (deedEl.parentNode !== frameEl) frameEl.appendChild(deedEl);
+      frameEl.style.transform = '';
+      underEl.replaceChildren();
+    }
+  }
+
+  function renderBoard() {
+    const diorama = visualMode === 'diorama';
     const packTheme = activePack().theme ?? {};
     const theme = diorama ? { ...packTheme, ...getDioramaTheme(activePack().id) } : packTheme;
+    const cam = cameraActive();
     boardEl.classList.toggle('mnp-diorama', diorama);
     boardEl.classList.toggle('mnp-atlas', !diorama);
-    boardViewportEl.classList.toggle('mnp-diorama-viewport', diorama);
+    boardEl.classList.toggle('mnp-cam-board', cam);
+    boardViewportEl.classList.remove('mnp-diorama-viewport', 'mnp-tilt-view');
+    boardViewportEl.classList.toggle('mnp-cam-view', cam);
     boardViewportEl.parentElement.classList.toggle('mnp-diorama-mode', diorama);
-    boardViewportEl.classList.toggle('mnp-tilt-view', diorama && cameraTilt);
+    shellEl.classList.toggle('mnp-cam-shell', cam);
+    syncLayers(cam);
     boardViewportEl.dataset.boardSize = String(state.board.length);
     if (zoomStage) zoomStage.dataset.boardSize = String(state.board.length);
     boardEl.setAttribute('aria-label', `${activePack().name}棋盘 · ${diorama ? '微缩立体景观' : '羊皮纸图纸'}`);
@@ -874,15 +1111,53 @@ export function createMonopolyGame(root) {
     viewModeButton.innerHTML = diorama ? '🏙️ <span>立体</span>' : '🗺️ <span>图纸</span>';
     viewModeButton.setAttribute('aria-pressed', String(diorama));
     viewModeButton.title = diorama ? '当前：微缩立体景观。点击切换羊皮纸图纸' : '当前：羊皮纸图纸。点击切换微缩立体景观';
-    tiltButton.innerHTML = cameraTilt && diorama ? '🧊 <span>3D</span>' : '▱ <span>正视</span>';
-    tiltButton.setAttribute('aria-pressed', String(cameraTilt && diorama));
-    tiltButton.title = cameraTilt && diorama ? '当前：倾斜 3D 镜头。点击切换正视图' : '当前：正视图。点击开启倾斜 3D 镜头';
-    const staticKey = `${activePack().id}:${visualMode}:${state.board.length}:${activePack().land ? 'full' : 'routes'}`;
+    const preset = CAMERA_PRESETS[cameraPreset];
+    tiltButton.innerHTML = `${preset.icon} <span>${preset.label}</span>`;
+    tiltButton.setAttribute('aria-pressed', String(cameraPreset !== 2));
+    tiltButton.title = `镜头：${preset.label}（点击在 俯视 / 斜角 / 正视 间切换）`;
+    tiltButton.disabled = !diorama;
+    camToolsEl.hidden = !cam;
+    if (!mapLayerEl.parentNode) {
+      boardEl.replaceChildren(mapLayerEl, dynLayerEl);
+    }
+    const staticKey = `${activePack().id}:${visualMode}:${state.board.length}:${activePack().land ? 'full' : 'routes'}:${boardEl.offsetWidth}x${boardEl.offsetHeight}`;
     if (mapLayer.key !== staticKey) {
       mapLayer.key = staticKey;
-      mapLayer.html = mapSvg() + mapFurniture();
+      mapLayerEl.innerHTML = mapSvg() + mapFurniture();
     }
-    boardEl.innerHTML = `<div class="mnp-map-layer" aria-hidden="true">${mapLayer.html}</div><div class="mnp-dyn-layer">${cells}</div>`;
+    const nextTilesKey = `${activePack().id}:${state.board.length}:${visualMode}`;
+    if (tilesKey !== nextTilesKey) {
+      tilesKey = nextTilesKey;
+      cameraReady = false; // 地图/规模/模式变了，相机重新取景
+      dynLayerEl.innerHTML = state.board.map((tile, index) => tileMarkup(tile, index, diorama)).join('');
+      tileEls = [...dynLayerEl.children];
+      tileSigs.length = state.board.length;
+      for (let index = 0; index < state.board.length; index += 1) {
+        tileSigs[index] = tileSignature(state.board[index], index);
+      }
+    } else {
+      for (let index = 0; index < state.board.length; index += 1) {
+        const tile = state.board[index];
+        const sig = tileSignature(tile, index);
+        if (sig === tileSigs[index]) continue;
+        tileSigs[index] = sig;
+        const el = tileEls[index];
+        if (!el) continue;
+        el.insertAdjacentHTML('beforebegin', tileMarkup(tile, index, diorama));
+        el.remove();
+        tileEls[index] = dynLayerEl.children[index];
+      }
+    }
+    if (cam) {
+      syncBillboards();
+      if (!cameraReady) {
+        cameraReady = true;
+        camera.setPreset(cameraPreset);
+      } else {
+        camera.measure();
+        camera.apply();
+      }
+    }
     centerEl.innerHTML = renderCenter();
 
     if (!activePack().land) {
@@ -934,7 +1209,8 @@ export function createMonopolyGame(root) {
       const index = state.board.indexOf(tile);
       const prev = prevHouses.get(index) ?? 0;
       if (tile.houses > prev) {
-        const tileEl = boardEl.querySelector(`[data-tile="${index}"] .mnp-buildings`);
+        const host = cam ? bbEls[index] : boardEl.querySelector(`[data-tile="${index}"]`);
+        const tileEl = host?.querySelector('.mnp-buildings');
         if (tileEl) {
           tileEl.classList.remove(tile.houses === 5 ? 'mnp-pop-hotel' : 'mnp-pop');
           void tileEl.offsetWidth;
@@ -1800,6 +2076,7 @@ export function createMonopolyGame(root) {
     prevStatus.clear();
     prevFullGroups.clear();
     boardIntroPlayed = false;
+    cameraReady = false; // 新局（可能换了地图/规模）让相机重新按预设取景
     aiOfferRound.clear();
     for (const el of pawnEls.values()) el.remove();
     pawnEls.clear();
@@ -1926,17 +2203,31 @@ export function createMonopolyGame(root) {
       return;
     }
     if (action === 'tilt') {
-      cameraTilt = !cameraTilt;
-      window.localStorage.setItem('mnp-camera-tilt', cameraTilt ? '1' : '0');
+      cameraPreset = (cameraPreset + 1) % CAMERA_PRESETS.length;
+      window.localStorage.setItem('mnp-camera-preset', String(cameraPreset));
       hideDeed();
+      camera.setPreset(cameraPreset);
       renderBoard();
       schedule(() => followPawn(state.current, true), 80);
+      return;
+    }
+    if (action === 'cam-zoom-in') {
+      camera.zoomTo(camera.state.zoom * 1.35, { smooth: true });
+      return;
+    }
+    if (action === 'cam-zoom-out') {
+      camera.zoomTo(camera.state.zoom / 1.35, { smooth: true });
+      return;
+    }
+    if (action === 'cam-fit') {
+      camera.zoomTo(camera.fitZoom(), { smooth: true });
       return;
     }
     if (action === 'view-mode') {
       visualMode = visualMode === 'diorama' ? 'atlas' : 'diorama';
       window.localStorage.setItem('mnp-map-style', visualMode);
       zoomStage?.classList.toggle('mnp-diorama-mode', visualMode === 'diorama');
+      zoomStage?.classList.toggle('mnp-cam-stage', cameraActive());
       mapLayer.key = null;
       hideDeed();
       renderBoard();
@@ -2169,6 +2460,13 @@ export function createMonopolyGame(root) {
       if (now - followTimer < 160) return;
       followTimer = now;
     }
+    if (cameraActive()) {
+      const player = state.players.find((p) => p.id === playerId);
+      const tile = visualPositions?.[playerId] ?? player?.position ?? 0;
+      const [x, y] = activePack().coords[tile] ?? [50, 50];
+      camera.centerOn(x / 100 * boardEl.offsetWidth, y / 100 * boardEl.offsetHeight, { smooth: !instant });
+      return;
+    }
     if (!zoomStage || !zoomScroller) {
       const { maxLeft, maxTop } = boardScrollLimits(boardViewportEl);
       if (maxLeft <= 0 && maxTop <= 0) return;
@@ -2207,7 +2505,7 @@ export function createMonopolyGame(root) {
       return;
     }
     const overlay = document.createElement('div');
-    overlay.className = `mnp-zoomstage ${visualMode === 'diorama' ? 'mnp-diorama-mode' : ''}`;
+    overlay.className = `mnp-zoomstage ${visualMode === 'diorama' ? 'mnp-diorama-mode' : ''} ${cameraActive() ? 'mnp-cam-stage' : ''}`;
     overlay.innerHTML = `
       <button type="button" class="mnp-zoombtn zoomed" data-action="zoom" title="还原（Esc）">⛶</button>
       <div class="mnp-zoom-col" data-slot="players"></div>
@@ -2283,6 +2581,116 @@ export function createMonopolyGame(root) {
     }
   }
 
+  // ----- 相机交互：拖拽平移、滚轮缩放、双指捏合、方向键 -----
+  const camPointers = new Map();
+  let camDrag = null;
+  let camPinch = null;
+  let camSuppressClick = false;
+  let camSuppressTimer = 0;
+
+  function viewportPoint(event) {
+    const rect = boardViewportEl.getBoundingClientRect();
+    return { x: event.clientX - rect.left, y: event.clientY - rect.top };
+  }
+
+  function onViewportPointerDown(event) {
+    if (!cameraActive()) return;
+    if (event.pointerType === 'mouse' && event.button !== 0) return;
+    const pt = viewportPoint(event);
+    camPointers.set(event.pointerId, pt);
+    boardViewportEl.setPointerCapture?.(event.pointerId);
+    if (camPointers.size === 1) {
+      camDrag = { id: event.pointerId, startX: pt.x, startY: pt.y, moved: false, grab: null };
+    } else if (camPointers.size === 2) {
+      const [a, b] = [...camPointers.values()];
+      camPinch = { distance: Math.hypot(a.x - b.x, a.y - b.y) };
+      camDrag = null;
+    }
+  }
+
+  function onViewportPointerMove(event) {
+    if (!cameraActive() || !camPointers.has(event.pointerId)) return;
+    const pt = viewportPoint(event);
+    camPointers.set(event.pointerId, pt);
+    if (camPinch && camPointers.size === 2) {
+      const [a, b] = [...camPointers.values()];
+      const distance = Math.hypot(a.x - b.x, a.y - b.y);
+      if (camPinch.distance > 0 && distance > 0) {
+        camera.zoomAt((a.x + b.x) / 2, (a.y + b.y) / 2, distance / camPinch.distance);
+      }
+      camPinch.distance = distance;
+      return;
+    }
+    if (camDrag && camDrag.id === event.pointerId) {
+      if (!camDrag.moved && Math.hypot(pt.x - camDrag.startX, pt.y - camDrag.startY) < 6) return;
+      if (!camDrag.moved) {
+        camDrag.moved = true;
+        camDrag.grab = camera.grab(camDrag.startX, camDrag.startY);
+        boardViewportEl.classList.add('mnp-dragging');
+      }
+      camDrag.grab(pt.x, pt.y);
+    }
+  }
+
+  function onViewportPointerUp(event) {
+    if (!camPointers.has(event.pointerId)) return;
+    camPointers.delete(event.pointerId);
+    if (boardViewportEl.hasPointerCapture?.(event.pointerId)) boardViewportEl.releasePointerCapture(event.pointerId);
+    if (camDrag && camDrag.id === event.pointerId) {
+      if (camDrag.moved) {
+        // 拖拽结束后紧跟的 click 属于拖拽而非点选，吞掉它
+        camSuppressClick = true;
+        window.clearTimeout(camSuppressTimer);
+        camSuppressTimer = window.setTimeout(() => { camSuppressClick = false; }, 0);
+      }
+      camDrag = null;
+      boardViewportEl.classList.remove('mnp-dragging');
+    }
+    if (camPointers.size < 2) camPinch = null;
+  }
+
+  function onViewportClickCapture(event) {
+    if (!camSuppressClick) return;
+    camSuppressClick = false;
+    event.stopPropagation();
+    event.preventDefault();
+  }
+
+  function onViewportWheel(event) {
+    if (!cameraActive()) return;
+    event.preventDefault();
+    const pt = viewportPoint(event);
+    const step = event.deltaMode === 1 ? 0.05 : 0.0016;
+    camera.zoomAt(pt.x, pt.y, Math.exp(-event.deltaY * step));
+  }
+
+  function onViewportKeydown(event) {
+    if (!cameraActive()) return;
+    const moves = { ArrowLeft: [90, 0], ArrowRight: [-90, 0], ArrowUp: [0, 90], ArrowDown: [0, -90] };
+    if (moves[event.key]) {
+      event.preventDefault();
+      camera.panBy(moves[event.key][0], moves[event.key][1]);
+      return;
+    }
+    if (event.key === '+' || event.key === '=') {
+      event.preventDefault();
+      camera.zoomTo(camera.state.zoom * 1.25, { smooth: true });
+    } else if (event.key === '-' || event.key === '_') {
+      event.preventDefault();
+      camera.zoomTo(camera.state.zoom / 1.25, { smooth: true });
+    } else if (event.key === '0') {
+      event.preventDefault();
+      camera.zoomTo(camera.fitZoom(), { smooth: true });
+    }
+  }
+
+  camera.onChange(() => {
+    if (!cameraActive()) return;
+    layoutBillboards();
+    layoutBoardUnder();
+    renderPawns();
+  });
+
   function onHover(event) {
     const tileEl = event.target.closest?.('[data-tile]');
     if (tileEl && boardEl.contains(tileEl)) showDeed(Number(tileEl.dataset.tile), tileEl);
@@ -2293,6 +2701,13 @@ export function createMonopolyGame(root) {
   boardEl.addEventListener('mouseover', onHover);
   boardEl.addEventListener('mouseout', onHoverOut);
   boardViewportEl.addEventListener('scroll', onMinimapScroll, { passive: true });
+  boardViewportEl.addEventListener('pointerdown', onViewportPointerDown);
+  boardViewportEl.addEventListener('pointermove', onViewportPointerMove);
+  boardViewportEl.addEventListener('pointerup', onViewportPointerUp);
+  boardViewportEl.addEventListener('pointercancel', onViewportPointerUp);
+  boardViewportEl.addEventListener('click', onViewportClickCapture, true);
+  boardViewportEl.addEventListener('wheel', onViewportWheel, { passive: false });
+  boardViewportEl.addEventListener('keydown', onViewportKeydown);
   minimapEl.addEventListener('pointerdown', onMinimapPointerDown);
   minimapEl.addEventListener('pointermove', onMinimapPointerMove);
   minimapEl.addEventListener('pointerup', onMinimapPointerUp);
@@ -2320,6 +2735,15 @@ export function createMonopolyGame(root) {
       boardEl.removeEventListener('mouseover', onHover);
       boardEl.removeEventListener('mouseout', onHoverOut);
       boardViewportEl.removeEventListener('scroll', onMinimapScroll);
+      boardViewportEl.removeEventListener('pointerdown', onViewportPointerDown);
+      boardViewportEl.removeEventListener('pointermove', onViewportPointerMove);
+      boardViewportEl.removeEventListener('pointerup', onViewportPointerUp);
+      boardViewportEl.removeEventListener('pointercancel', onViewportPointerUp);
+      boardViewportEl.removeEventListener('click', onViewportClickCapture, true);
+      boardViewportEl.removeEventListener('wheel', onViewportWheel);
+      boardViewportEl.removeEventListener('keydown', onViewportKeydown);
+      window.clearTimeout(camSuppressTimer);
+      camera.destroy();
       minimapEl.removeEventListener('pointerdown', onMinimapPointerDown);
       minimapEl.removeEventListener('pointermove', onMinimapPointerMove);
       minimapEl.removeEventListener('pointerup', onMinimapPointerUp);
@@ -2339,6 +2763,7 @@ export function createMonopolyGame(root) {
     },
     resize() {
       schedule(() => {
+        if (cameraActive()) camera.refresh();
         followPawn(state.current, true);
         updateMinimapViewport();
       }, 60);

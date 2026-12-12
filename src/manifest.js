@@ -1,7 +1,7 @@
 // 此文件由 scripts/build-manifest.mjs 生成，请勿手工编辑。
-export const ASSET_VERSION = '4274885af939';
+export const ASSET_VERSION = '6bb8bce8c79f';
 export const ASSET_HASHES = {
-  "achievements.js": "4d738a657218",
+  "achievements.js": "917c97ea631b",
   "achievementsUi.js": "3769d02940c6",
   "arcade-games/arcade.css": "e0be8d4da2ba",
   "arcade-games/snake.css": "ca45a68815b8",
@@ -17,6 +17,7 @@ export const ASSET_HASHES = {
   "freecellGame.js": "9e688ba9ebc0",
   "game2048.js": "061fcb9eadbe",
   "gameLogic.js": "9822d11b0f0b",
+  "gomokuAi.js": "b76d30b5bb4f",
   "guandan/ai.js": "7dc946dfb12b",
   "guandan/beats.js": "c71c1eece229",
   "guandan/cards.js": "10cf7d53236b",
@@ -34,7 +35,7 @@ export const ASSET_HASHES = {
   "klotskiGame.js": "491f247170a4",
   "linkGame.js": "1620591a5302",
   "ludoGame.js": "ccdeb4e7445d",
-  "main.js": "6cba8d53de73",
+  "main.js": "79a39a9041d8",
   "mazeGame.js": "c565e796dc48",
   "minesweeperGame.js": "a894e2e71a55",
   "monopoly/ai.js": "67c3f4470c98",
@@ -80,7 +81,7 @@ export const ASSET_HASHES = {
   "style.css": "0526cdc02a35",
   "sudokuGame.js": "75810ad549a2",
   "tetrisGame.js": "18c4f8057c55",
-  "tictactoeGame.js": "799f410f7bbb",
+  "tictactoeGame.js": "5d7d4c0b2ef9",
   "touchUtils.js": "c309b295b59c",
   "twentyFourGame.js": "3ef72e2b1a6d",
   "unoGame.js": "d4f09998e9db",

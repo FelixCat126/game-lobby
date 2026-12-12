@@ -182,7 +182,7 @@ const games = [
   { id: 'idiom', name: '猜成语', icon: '🀄', tag: '文字', category: '益智谜题', keywords: ['成语', '文字', 'Wordle', '猜词'], summary: '成语版 Wordle：6 次机会，按颜色提示锁定四字答案。' },
   { id: 'peg', name: '孔明棋', icon: '⚪', tag: '单人棋', category: '益智谜题', keywords: ['孔明棋', '独立钻石', '跳棋', '单身贵族'], summary: '十字棋盘跳子吃子，挑战只剩一颗且位居中心。' },
   { id: 'minesweeper', name: '扫雷', icon: '💣', tag: '策略', category: '棋盘策略', keywords: ['雷区', '旗帜', '推理', '长按'], summary: '20x20 雷区，手机长按或插旗模式标记地雷。' },
-  { id: 'tictactoe', name: '五子棋', icon: '⚫', tag: '双人', category: '棋盘策略', keywords: ['棋盘', '五连', '对战'], summary: '15x15 标准棋盘，黑白双方轮流落子，先连成 5 子获胜。' },
+  { id: 'tictactoe', name: '五子棋', icon: '⚫', tag: '人机', category: '棋盘策略', keywords: ['棋盘', '五连', '对战', 'AI'], summary: '15x15 标准棋盘，三档 AI 对弈或本地双人，先连成 5 子获胜。' },
   { id: 'reversi', name: '黑白棋', icon: '🌓', tag: '策略', category: '棋盘策略', keywords: ['翻转', '棋子', '对战'], summary: '8x8 本地双人对战，alpha-beta 剪枝 AI。' },
   { id: 'sanguosha', name: '三国杀', icon: '🗡️', tag: '桌游', category: '纸牌桌游', keywords: ['三国', '身份', '主公', '反贼', '内奸', '桌游', '杀'], summary: '标准版+风林火山包+一将成名2011-2015，113 将身份局（五人/八人可选），含军争牌，主公忠臣反贼内奸勾心斗角。' },
   { id: 'xiangqi', name: '中国象棋', icon: '🐴', tag: '棋类', category: '棋盘策略', keywords: ['象棋', '楚河汉界', '将帅', 'AI'], summary: '完整规则人机对弈，点子走棋带合法落点提示。' },

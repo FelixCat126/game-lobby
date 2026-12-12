@@ -188,7 +188,7 @@ const GAME_ACHIEVEMENT_HOOKS = {
   yahtzee: [{ id: 'yahtzee-perfect', test: (s) => s.perfect }], // 五子全同
   klotski: [{ id: 'klotski-3min', test: (s) => s.timeMs && s.timeMs < 180000 && s.won }],
   sudoku: [{ id: 'sudoku-10min', test: (s) => s.timeMs && s.timeMs < 600000 && s.won }],
-  tictactoe: [{ id: 'ttt-3wins', test: (s) => s.won }], // 累计 3 胜
+  tictactoe: [{ id: 'ttt-3wins', test: (s) => (s.wins || 0) >= 3 }], // 累计 3 胜
   minesweeper: [{ id: 'minesweeper-clear', test: (s) => s.won }],
   spider: [{ id: 'spider-clear', test: (s) => s.won }],
   'twenty-four': [

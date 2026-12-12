@@ -1,5 +1,5 @@
 /* ============================================================
-   共享纸牌样式（二十一点 / 五张梭哈 / 纸牌接龙 / 蜘蛛纸牌）
+   共享纸牌样式（二十一点 / 纸牌接龙 / 蜘蛛纸牌 / 空当接龙）
    由全局 style.css 拆分而来；进入相关纸牌游戏时按需加载。
    ============================================================ */
 
@@ -329,56 +329,6 @@
     0 10px 18px rgba(2, 8, 20, 0.24);
 }
 
-/* ---------- 五张梭哈 / 扑克对决 / 三张牌 ---------- */
-
-.bridge-trick-area {
-  display: grid;
-  gap: 16px;
-}
-
-.bridge-hand .bridge-play-card {
-  background: transparent;
-  border: 0;
-  padding: 0;
-  box-shadow: none;
-}
-
-.bridge-trick {
-  min-height: 132px;
-}
-
-.poker-showdown-table {
-  gap: 14px;
-}
-
-.poker-player-row,
-.poker-opponent-row {
-  min-height: 144px;
-}
-
-.poker-pick-card {
-  background: transparent;
-  border: 0;
-  padding: 0;
-  box-shadow: none;
-}
-
-.poker-selectable {
-  cursor: pointer;
-  transition:
-    transform 140ms ease,
-    box-shadow 140ms ease;
-}
-
-.poker-selectable:hover {
-  transform: translateY(-4px);
-  box-shadow: 0 14px 24px rgba(2, 8, 20, 0.3);
-}
-
-.poker-inline-help {
-  margin: 12px 0 0;
-}
-
 /* ---------- 纸牌接龙 ---------- */
 
 .solitaire-top {
@@ -642,7 +592,6 @@ button.hint-flash {
   background: var(--warm);
   box-shadow: 0 0 10px rgba(255, 179, 71, 0.8);
 }
-
 
 /* ---- 移动端牌面与布局（从全局响应式中随牌面迁移） ---- */
 .blackjack-cards:empty {

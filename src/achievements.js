@@ -79,7 +79,7 @@ function recordPlay(gameId, stats = {}) {
   }
 
   // 探索：尝试不同款游戏
-  const triedLevels = [3, 5, 10, 20, 30, 40];
+  const triedLevels = [3, 5, 10, 20, 30, 35]; // 35 = 当前全馆游戏数
   for (const level of triedLevels) {
     const id = `tried-${level}`;
     if (distinctCount >= level && !state[id]) unlock(id);
@@ -95,20 +95,19 @@ function recordPlay(gameId, stats = {}) {
     unlock('perfectionist');
   }
 
-  // 试过 3 款骰子类
-  const DICE_GAMES = ['yahtzee', 'ludo', 'snakes-ladders', 'baseball'];
+  // 主题合集：把该分类下的游戏全部试过（清单必须与 main.js 注册表一致，
+  // test/lobbyRegistry.test.js 会校验，防止删游戏后留下永久不可解锁的成就）
+  const DICE_GAMES = ['yahtzee', 'ludo'];
   if (DICE_GAMES.every((g) => counts[g]) && !state['dice-collector']) {
     unlock('dice-collector');
   }
 
-  // 试过 3 款牌类
-  const CARD_GAMES = ['spider', 'solitaire', 'freecell', 'blackjack', 'bridge', 'guandan', 'domino', 'monopoly', 'twenty-four', 'checkers'];
+  const CARD_GAMES = ['spider', 'solitaire', 'freecell', 'blackjack', 'guandan', 'domino', 'uno', 'monopoly', 'sanguosha'];
   if (CARD_GAMES.every((g) => counts[g]) && !state['card-collector']) {
     unlock('card-collector');
   }
 
-  // 试过 3 款益智类
-  const PUZZLE_GAMES = ['sudoku', 'klotski', 'memory-upgrade', 'minesweeper', 'lights', 'link', 'simon', 'guess', 'idiom', 'p15-upgrade', 'peg', 'dot', 'water-sort', 'twenty-four', 'chinese-checkers'];
+  const PUZZLE_GAMES = ['sudoku', 'killer-sudoku', 'nonogram', 'klotski', 'link', '2048', 'guess', 'water-sort', 'idiom', 'peg', 'puzzle15', 'twenty-four'];
   if (PUZZLE_GAMES.every((g) => counts[g]) && !state['puzzle-master']) {
     unlock('puzzle-master');
   }
@@ -136,7 +135,7 @@ function recordPlay(gameId, stats = {}) {
 
   // 罕见：全游戏过半通关（≥22 款有 first 成就）
   const firstCount = Object.keys(state).filter((k) => k.endsWith('-first')).length;
-  if (firstCount >= 22 && !state['polymath']) {
+  if (firstCount >= 18 && !state['polymath']) {
     unlock('polymath');
   }
 }
@@ -190,10 +189,12 @@ const GAME_ACHIEVEMENT_HOOKS = {
   klotski: [{ id: 'klotski-3min', test: (s) => s.timeMs && s.timeMs < 180000 && s.won }],
   sudoku: [{ id: 'sudoku-10min', test: (s) => s.timeMs && s.timeMs < 600000 && s.won }],
   tictactoe: [{ id: 'ttt-3wins', test: (s) => s.won }], // 累计 3 胜
-  memory: [{ id: 'memory-perfect', test: (s) => s.perfect }], // 一次配对全对
   minesweeper: [{ id: 'minesweeper-clear', test: (s) => s.won }],
   spider: [{ id: 'spider-clear', test: (s) => s.won }],
-  'twenty-four': [{ id: '24-fast', test: (s) => s.timeMs && s.timeMs < 15_000 }],
+  'twenty-four': [
+    { id: '24-fast', test: (s) => s.timeMs && s.timeMs < 15_000 },
+    { id: '24-perfect', test: (s) => s.won }
+  ],
   'chinese-checkers': [{ id: 'cc-clear', test: (s) => s.won }],
   guandan: [{ id: 'guandan-clear', test: (s) => s.won }],
   reversi: [{ id: 'reversi-win', test: (s) => s.won }],
@@ -235,7 +236,7 @@ const ACHIEVEMENT_DEFS = {
   'tried-10': { icon: '🌍', name: '游戏探索家', desc: '尝试 10 款不同的游戏' },
   'tried-20': { icon: '🗺️', name: '见多识广', desc: '尝试 20 款不同的游戏' },
   'tried-30': { icon: '🛰️', name: '游遍大厅', desc: '尝试 30 款不同的游戏' },
-  'tried-40': { icon: '👑', name: '大厅之皇', desc: '尝试 40 款游戏（已覆盖全馆）' },
+  'tried-35': { icon: '👑', name: '大厅之皇', desc: '尝试 35 款游戏（已覆盖全馆）' },
 
   // 累计局数
   'total-50': { icon: '🥉', name: '小试牛刀', desc: '累计完成 50 局' },
@@ -254,7 +255,6 @@ const ACHIEVEMENT_DEFS = {
   'snake-score-100': { icon: '🐍', name: '蛇行家入门', desc: '贪吃蛇单局破 100' },
   'snake-score-1000': { icon: '🐲', name: '蛇行家', desc: '贪吃蛇单局破 1000' },
   'ttt-3wins': { icon: '⚫', name: '五子三杀', desc: '五子棋累计 3 局获胜' },
-  'memory-perfect': { icon: '🧠', name: '过目不忘', desc: '记忆翻牌一次配对全对' },
   'minesweeper-clear': { icon: '💣', name: '雷区漫步', desc: '扫雷一局不通雷通关' },
   'spider-clear': { icon: '🕷️', name: '蜘蛛大满贯', desc: '蜘蛛纸牌 8 堆收完通关' },
   '24-perfect': { icon: '🎯', name: '全部凑出', desc: '24 点成功一组' },
@@ -280,7 +280,7 @@ const ACHIEVEMENT_DEFS = {
 
   // 罕见彩蛋
   'night-owl': { icon: '🌙', name: '夜猫子', desc: '凌晨 3-5 点间通关一局' },
-  'polymath': { icon: '🎓', name: '博学者', desc: '22 款以上游戏各自至少通关一次' }
+  'polymath': { icon: '🎓', name: '博学者', desc: '18 款以上游戏各自至少通关一次' }
 };
 
 const ACHIEVEMENT_LIST = Object.keys(ACHIEVEMENT_DEFS);

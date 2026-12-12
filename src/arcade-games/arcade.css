@@ -1,5 +1,5 @@
 /* ============================================================
-   街机动作组专用样式（反应 / 打地鼠 / 打砖块 / 迷宫 / 推箱子）
+   街机动作组专用样式（反应挑战 / 迷宫脱出 / 推箱子）
    由全局 style.css 拆分而来；进入对应游戏时按需加载。
    ============================================================ */
 
@@ -71,57 +71,6 @@
     transform: scale(1);
     opacity: 1;
   }
-}
-
-.whack-board {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 14px;
-  max-width: 620px;
-  width: 100%;
-  margin: 10px auto 0;
-}
-
-.whack-hole {
-  aspect-ratio: 1;
-  border-radius: 24px;
-  position: relative;
-  overflow: hidden;
-  border: 1px solid rgba(126, 178, 224, 0.13);
-  background:
-    linear-gradient(180deg, rgba(20, 46, 68, 0.95), rgba(8, 22, 34, 0.98));
-}
-
-.whack-hole::before {
-  content: "";
-  position: absolute;
-  inset: auto 14% 14% 14%;
-  height: 26%;
-  border-radius: 999px;
-  background: linear-gradient(180deg, rgba(11, 24, 36, 0.98), rgba(4, 10, 16, 0.98));
-}
-
-.whack-hole-inner {
-  position: absolute;
-  left: 50%;
-  bottom: -42%;
-  transform: translateX(-50%);
-  width: 54%;
-  aspect-ratio: 1;
-  border-radius: 50%;
-  display: grid;
-  place-items: center;
-  font-size: clamp(22px, 2.6vw, 34px);
-  font-weight: 800;
-  color: #2b1208;
-  background:
-    radial-gradient(circle at 35% 30%, rgba(255, 236, 215, 0.88), transparent 24%),
-    linear-gradient(180deg, #ffbf80, #c7692a);
-  transition: bottom 140ms ease;
-}
-
-.whack-hole.active .whack-hole-inner {
-  bottom: 18%;
 }
 
 .maze-board {
@@ -249,23 +198,6 @@
   background:
     radial-gradient(circle at 35% 30%, rgba(255, 255, 255, 0.72), transparent 24%),
     linear-gradient(180deg, #6edcff, #1679a4);
-}
-
-.breakout-canvas {
-  width: 100%;
-  max-width: 560px;
-  aspect-ratio: 3 / 2;
-  margin: 8px auto 0;
-  border-radius: 20px;
-  border: 1px solid rgba(126, 178, 224, 0.14);
-  background: #08131f;
-  display: block;
-  touch-action: none;
-  cursor: grab;
-}
-
-.breakout-controls {
-  margin-top: 12px;
 }
 
 /* ---------- 反应挑战：飘字 / 待机视觉 / 目标脉冲 ---------- */

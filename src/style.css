@@ -630,8 +630,6 @@ button,
 .mine-cell,
 .sudoku-cell,
 .puzzle15-tile,
-.light-tile,
-.simon-pad,
 .reversi-cell {
   font-family: inherit;
 }

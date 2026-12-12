@@ -20,7 +20,7 @@ const manifestVersion = manifest.match(/ASSET_VERSION = '([^']+)'/)[1];
 const assetHashes = JSON.parse(manifest.match(/export const ASSET_HASHES = (\{[\s\S]*?\});\n/)[1]);
 
 test('all lazy game modules exist and export their mount factory', () => {
-  assert.equal(moduleEntries.length, 44);
+  assert.equal(moduleEntries.length, 35);
   for (const { id, file, exportName } of moduleEntries) {
     const path = `src/${file}`;
     assert.ok(existsSync(path), `${id}: ${file} 不存在`);
@@ -34,7 +34,7 @@ test('all lazy game modules exist and export their mount factory', () => {
 });
 
 test('all lazy styles exist, are manifest-hashed, and keep shared responsive last', () => {
-  assert.ok(stylePaths.length >= 40, '应至少覆盖 40 个有独立/分组样式的游戏');
+  assert.ok(stylePaths.length >= 25, '应至少覆盖 25 个有独立/分组样式的游戏');
   for (const path of stylePaths) {
     assert.ok(existsSync(`src/${path}`), `${path} 不存在`);
     assert.ok(manifest.includes(`"${path}"`), `${path} 未进入 manifest`);
@@ -105,5 +105,32 @@ test('every game with achievement hooks reports getResultStats', () => {
     assert.ok(file, `成就钩子引用了未知游戏 ${id}`);
     const code = readFileSync(`src/${file}`, 'utf8');
     assert.ok(code.includes('getResultStats'), `${id}（${file}）缺 getResultStats，成就将永远无法解锁`);
+  }
+});
+
+test('achievement collector lists and hooks only reference registered games', () => {
+  const hooksCode = readFileSync('src/achievements.js', 'utf8');
+  const registered = new Set(moduleEntries.map((entry) => entry.id));
+  for (const name of ['DICE_GAMES', 'CARD_GAMES', 'PUZZLE_GAMES']) {
+    const block = hooksCode.split(`const ${name} = [`)[1]?.split(']')[0] ?? '';
+    const ids = [...block.matchAll(/'([^']+)'/g)].map((match) => match[1]);
+    assert.ok(ids.length > 0, `${name} 清单为空`);
+    for (const id of ids) {
+      assert.ok(registered.has(id), `${name} 引用了未注册的游戏 ${id}（成就将永久不可解锁）`);
+    }
+  }
+  // 最高一档「已覆盖全馆」必须等于当前游戏数
+  const top = Number(hooksCode.match(/const triedLevels = \[[^\]]*?(\d+)\][^\n]*当前全馆游戏数/)?.[1]);
+  assert.equal(top, moduleEntries.length, 'triedLevels 最高档应等于注册游戏数');
+  assert.ok(hooksCode.includes(`'tried-${moduleEntries.length}'`), '缺少最高档成就定义');
+});
+
+test('every achievement hook id has a definition', () => {
+  const hooksCode = readFileSync('src/achievements.js', 'utf8');
+  const hookBlock = hooksCode.split('GAME_ACHIEVEMENT_HOOKS = {')[1].split('\n};')[0];
+  const hookIds = [...hookBlock.matchAll(/id: '([^']+)'/g)].map((match) => match[1]);
+  const defBlock = hooksCode.split('const ACHIEVEMENT_DEFS = {')[1].split('\n};')[0];
+  for (const id of hookIds) {
+    assert.ok(defBlock.includes(`'${id}':`), `成就钩子 ${id} 没有对应定义`);
   }
 });

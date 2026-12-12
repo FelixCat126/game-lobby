@@ -39,15 +39,19 @@ function* enumerateGroups(cards, wilds, levelRank) {
     yield jokers;
   }
 
-  // 对子 / 三张 / 炸弹：枚举自然牌取 0..size 张 + 万能补齐的所有 deficit
+  // 对子 / 三张：自然牌 + 万能补齐
   for (const [rank, group] of groups) {
-    for (const size of [2, 3, 4, 5, 6, 7, 8]) {
+    for (const size of [2, 3]) {
       const maxNatural = Math.min(size, group.length);
       for (let naturalCount = Math.max(0, size - wilds.length); naturalCount <= maxNatural; naturalCount += 1) {
         const deficit = size - naturalCount;
         if (deficit > wilds.length) continue;
         yield [...take(group, naturalCount), ...wilds.slice(0, deficit)];
       }
+    }
+    // 炸弹（≥4 张）：逢人配不可充当炸弹成员，只能用自然牌
+    for (let size = 4; size <= 8; size += 1) {
+      if (group.length >= size) yield take(group, size);
     }
   }
 

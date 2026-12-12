@@ -189,17 +189,14 @@ export function identify(cards, levelRank) {
     }
   }
 
-  // 2) 炸弹：N 张同点（N>=4），万能牌可凑数
-  if (count >= 4) {
+  // 2) 炸弹：N 张同点（N>=4）。逢人配不可充当炸弹成员（江苏规则），
+  //    所以带万能牌的四张以上同点不是炸弹。
+  if (count >= 4 && wilds.length === 0) {
     const byRank = groupByRank(naturals);
     for (const [rank, group] of byRank) {
-      if (group.length + wilds.length === count) {
+      if (group.length === count) {
         return { type: 'bomb', key: count, count, cards: [...cards], rank: effectiveRank({ rank, suit: 'S' }, levelRank), isBomb: true };
       }
-    }
-    if (naturals.length === 0 && wilds.length === count) {
-      // 全万能牌（理论上不会发生，最多 2 张逢人配）
-      return { type: 'bomb', key: count, count, cards: [...cards], isBomb: true };
     }
   }
 

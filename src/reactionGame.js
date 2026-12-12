@@ -4,7 +4,7 @@
  * - 点空会断连击；「排雷」模式里红色炸弹靶不能碰，碰到扣分并断连击。
  * - 靶子随时间略微缩小，越到后面越考验准头。
  */
-import { play as playSfx, createMuteButton } from './shared/sfx.js?v=20b42081e181';
+import { play as playSfx, createMuteButton } from './shared/sfx.js?v=eb2e254f6d21';
 
 const ROUND_MS = 20000;
 const TARGET_SIZE = 72;

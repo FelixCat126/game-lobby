@@ -18,7 +18,7 @@ import {
   coachReport,
   stepAdvice
 } from './guessEngine.js?v=004b64f3157d';
-import { play as playSfx, createMuteButton } from './shared/sfx.js?v=20b42081e181';
+import { play as playSfx, createMuteButton } from './shared/sfx.js?v=eb2e254f6d21';
 
 const RANGE_KEY = 'lobby:guess-range';
 const MODE_KEY = 'lobby:guess-mode';

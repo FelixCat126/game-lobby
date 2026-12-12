@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createTable, playCards, passTurn, isTableOver, tableResult, teamOf } from '../src/guandan/table.js';
+import { createTable, playCards, passTurn, mustPlay, isTableOver, tableResult, teamOf } from '../src/guandan/table.js';
 import { createMatch, deal, settleRound, applyTribute, applyReturn } from '../src/guandan/match.js';
 import { identify } from '../src/guandan/combos.js';
 
@@ -62,42 +62,94 @@ test('完整一轮：能压必须压 + 连续过结束本轮', () => {
   assert.ok(!r9.ok || r9.reason); // 南压不住对 K，出牌应失败
 });
 
-test('休闲规则：能压可不压，任何情况都可以过', () => {
+test('能压必须压：对手压场且能压时不能过', () => {
   const hands = [
-    [c('S', 3, 1), c('D', 3, 2), c('S', 7, 9), c('D', 7, 10), c('H', 8, 11)],
-    [c('S', 4, 3), c('D', 4, 4), c('S', 9, 12), c('D', 9, 13), c('H', 10, 14)],
-    [c('S', 5, 5), c('D', 5, 6), c('S', 11, 15), c('D', 11, 16), c('H', 12, 17)],
-    [c('S', 6, 7), c('D', 6, 8), c('S', 13, 18), c('D', 13, 19), c('H', 14, 20)],
+    [c('S', 3, 1), c('D', 3, 2), c('S', 7, 9)],
+    [c('S', 4, 3), c('D', 4, 4), c('S', 9, 12)],
+    [c('S', 5, 5), c('D', 5, 6), c('S', 11, 15)],
+    [c('S', 6, 7), c('D', 6, 8), c('S', 13, 18)],
   ];
   const table = createTable(hands, LEVEL, 0);
 
-  // 南出对 3，西有对 4 能压，但休闲规则下可以过
-  playCards(table, 0, [table.hands[0][0], table.hands[0][1]]);
-  const westPass = passTurn(table, 1);
-  assert.ok(westPass.ok);
+  playCards(table, 0, [table.hands[0][0], table.hands[0][1]]); // 南出对 3
+  assert.equal(mustPlay(table, 1), true);
+  const westPass = passTurn(table, 1); // 西有对 4
+  assert.equal(westPass.ok, false);
+  assert.equal(westPass.reason, '能压必须压');
+  assert.equal(table.turn, 1, '过牌被拒不应改变轮次');
+  assert.equal(table.passes, 0);
 
-  // 北也可以过
-  const northPass = passTurn(table, 2);
-  assert.ok(northPass.ok);
+  assert.ok(playCards(table, 1, [table.hands[1][0], table.hands[1][1]]).ok); // 西压对 4
+  assert.equal(passTurn(table, 2).ok, false, '北有对 5，同样必须压');
 });
 
-test('队友的牌可以自由过', () => {
+test('队友的牌可以自由过；压不住的牌也可以过', () => {
   const hands = [
-    [c('S', 3, 1), c('S', 4, 5)],
-    [c('S', 5, 2)],
-    [c('S', 6, 3)],
-    [c('S', 7, 4)],
+    [c('S', 9, 1), c('S', 4, 5)],
+    [c('S', 3, 2)], // 西：只有 3，压不住 9
+    [c('S', 11, 3)], // 北（南的队友）：有 J，可过
+    [c('S', 5, 4)], // 东：5 也压不住 9
   ];
   const table = createTable(hands, LEVEL, 0);
 
-  playCards(table, 0, [table.hands[0][0]]); // 南出 3
-  // 西（对手）有 5，休闲规则下可以过
-  const westPass = passTurn(table, 1);
-  assert.ok(westPass.ok);
+  playCards(table, 0, [table.hands[0][0]]); // 南出 9
+  assert.equal(mustPlay(table, 1), false);
+  assert.ok(passTurn(table, 1).ok);
+  assert.equal(mustPlay(table, 2), false, '队友的牌可自由过');
+  assert.ok(passTurn(table, 2).ok);
+  const eastPass = passTurn(table, 3);
+  assert.ok(eastPass.ok && eastPass.roundEnd, '三家过结束本轮');
+  assert.equal(table.turn, 0, '最后出牌者获首出权');
+});
 
-  // 北（南的队友）有 6，队友的牌可自由过
-  const northPass = passTurn(table, 2);
-  assert.ok(northPass.ok);
+test('能压必须压：只有炸弹能压时也必须炸', () => {
+  const hands = [
+    [c('S', 9, 1), c('D', 9, 2), c('H', 9, 3), c('C', 9, 4)], // 南：四个 9
+    [c('S', 5, 5), c('S', 6, 6)], // 西
+    [c('S', 3, 7)], // 北：压不住 5
+    [c('S', 4, 8)], // 东：压不住 5
+  ];
+  const table = createTable(hands, LEVEL, 1); // 西先出
+
+  playCards(table, 1, [table.hands[1][0]]); // 西出 5
+  assert.ok(passTurn(table, 2).ok);
+  assert.ok(passTurn(table, 3).ok);
+  const south = passTurn(table, 0);
+  assert.equal(south.ok, false);
+  assert.equal(south.reason, '能压必须压');
+});
+
+test('过牌计数按在场人数：有人出完后不必等 3 家过', () => {
+  const hands = [
+    [c('S', 9, 1)], // 南：出完即头游
+    [c('S', 3, 2), c('S', 4, 6)], // 西
+    [c('S', 11, 3), c('S', 12, 7)], // 北（南的队友）
+    [c('S', 5, 4), c('S', 6, 8)], // 东
+  ];
+  const table = createTable(hands, LEVEL, 0);
+  const first = playCards(table, 0, [table.hands[0][0]]); // 南出 9 出完
+  assert.ok(first.ok && first.finished);
+
+  assert.ok(passTurn(table, 1).ok, '西压不住');
+  const second = passTurn(table, 2);
+  assert.ok(second.ok && second.roundEnd, '在场 3 人时两家过就结束本轮');
+  assert.equal(table.turn, 1, '头游已出完，首出权顺延到下一位在场玩家');
+});
+
+test('过牌计数：只剩两人在场时一家过即结束', () => {
+  const hands = [
+    [c('S', 9, 1), c('S', 10, 5)],
+    [c('S', 3, 2), c('S', 4, 6)],
+    [],
+    [],
+  ];
+  const table = createTable(hands, LEVEL, 0);
+  table.finishedSeats = [2, 3];
+
+  playCards(table, 0, [table.hands[0][0]]); // 南出 9
+  const west = passTurn(table, 1);
+  assert.ok(west.ok && west.roundEnd);
+  assert.equal(table.turn, 0);
 });
 
 test('连续过结束本轮，最后出牌者获首出权', () => {

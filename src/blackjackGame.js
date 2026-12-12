@@ -16,7 +16,7 @@ import {
   SHOE_TOTAL,
   RESHUFFLE_LEFT
 } from './blackjackEngine.js?v=33cd29b871a6';
-import { play as playSfx, createMuteButton } from './shared/sfx.js?v=20b42081e181';
+import { play as playSfx, createMuteButton } from './shared/sfx.js?v=eb2e254f6d21';
 
 const BANKROLL_KEY = 'lobby:blackjack-bankroll';
 const HINT_KEY = 'lobby:blackjack-hint';

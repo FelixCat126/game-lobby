@@ -114,3 +114,11 @@ test('枚举：万能牌补对子', () => {
   const combos = enumerateMoves(hand, LEVEL);
   assert.ok(combos.some((combo) => combo.type === 'pair' && combo.cards.length === 2));
 });
+
+test('枚举：逢人配不参与炸弹', () => {
+  const withWild = [c('S', 9, 1), c('D', 9, 2), c('H', 9, 3), c('H', 5, 4)]; // 红桃 5 = 逢人配
+  const combos = enumerateMoves(withWild, LEVEL);
+  assert.ok(!combos.some((combo) => combo.type === 'bomb'), '逢人配不可充当炸弹成员');
+  const natural = [c('S', 9, 1), c('D', 9, 2), c('H', 9, 3), c('C', 9, 4)];
+  assert.ok(enumerateMoves(natural, LEVEL).some((combo) => combo.type === 'bomb'), '四张自然牌仍是炸弹');
+});

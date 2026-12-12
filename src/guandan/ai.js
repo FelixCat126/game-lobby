@@ -166,7 +166,7 @@ export function decide(table, seat, opponentsRemaining = [27, 27, 27]) {
     return 'pass';
   }
 
-  // 对手压场：能压可不压，AI 选择性地压
+  // 对手压场：能压必须压（江苏规则），所以从能压的牌里挑代价最小的一手
   const beats = enumerateBeats(hand, lastPlay.combo, levelRank);
   if (beats.length === 0) {
     return 'pass';
@@ -182,33 +182,26 @@ export function decide(table, seat, opponentsRemaining = [27, 27, 27]) {
       return { cards: nonBombs[0].cards };
     }
     const bomb = smallestBomb(beats);
-    if (bomb) {
-      return { cards: bomb.cards };
-    }
-    return 'pass';
+    return { cards: bomb.cards };
   }
 
-  // 常规：评估「压了之后手牌是否更优」，否则藏牌
+  // 常规：必须压，挑「压完之后剩余手牌手数最少」的一手（并列取点数最小）
   if (smallest) {
-    const afterPlay = hand.filter((card) => !smallest.cards.some((c) => c.id === card.id));
-    const turnsBefore = estimateTurns(hand, levelRank);
-    const turnsAfter = estimateTurns(afterPlay, levelRank);
-    // 压了之后手数不增加，或对手也快出完 → 压
-    if (turnsAfter <= turnsBefore || minOpponentRemaining <= 8) {
-      return { cards: smallest.cards };
+    const candidates = [...nonBombs].sort((a, b) => keyOf(a) - keyOf(b)).slice(0, 8);
+    let best = smallest;
+    let bestTurns = Infinity;
+    for (const combo of candidates) {
+      const afterPlay = hand.filter((card) => !combo.cards.some((c) => c.id === card.id));
+      const turns = estimateTurns(afterPlay, levelRank);
+      if (turns < bestTurns || (turns === bestTurns && keyOf(combo) < keyOf(best))) {
+        best = combo;
+        bestTurns = turns;
+      }
     }
-    // 藏牌：能压但不压
-    return 'pass';
+    return { cards: best.cards };
   }
 
-  // 只有炸弹能压：不轻易炸，除非对手报牌或本轮不炸即失去出牌权
+  // 只有炸弹能压：必须炸，选最小的
   const bomb = smallestBomb(beats);
-  if (bomb && beats.every((combo) => isBomb(combo))) {
-    const opponentsClose = opponentsRemaining.some((count) => count <= 8 && count > 0);
-    if (opponentsClose) {
-      return { cards: bomb.cards };
-    }
-  }
-
-  return 'pass';
+  return bomb ? { cards: bomb.cards } : 'pass';
 }

@@ -83,13 +83,15 @@ test('连对与钢板', () => {
 test('炸弹识别', () => {
   assert.equal(id(['9S', '9D', '9H', '9C']).type, 'bomb');
   assert.equal(id(['9S', '9D', '9H', '9C', '9S']).count, 5);
-  assert.equal(id(['9S', '9D', '9H', '5H']).type, 'bomb'); // 万能凑 4 张同点炸弹合法
 });
 
-test('万能牌凑炸弹', () => {
-  const bomb = id(['9S', '9D', '9H', '5H']);
-  assert.equal(bomb.type, 'bomb');
-  assert.equal(bomb.count, 4);
+test('逢人配不可充当炸弹成员（江苏规则）', () => {
+  assert.equal(id(['9S', '9D', '9H', '5H']), null); // 三张 9 + 逢人配不是炸弹
+  assert.equal(id(['9S', '9D', '9H', '9C', '5H']), null); // 四张 9 + 逢人配也不是
+  assert.equal(id(['5H', '5H']).type, 'pair'); // 两张红桃级牌本身是一对级牌，不是炸弹
+  assert.equal(id(['5H', '5H', '5H', '5H']), null); // 四张逢人配什么都不是
+  // 级牌（非红桃）照常可以组炸弹
+  assert.equal(id(['5S', '5D', '5C', '5S']).type, 'bomb');
 });
 
 test('天王炸', () => {
@@ -116,12 +118,14 @@ test('牌型不同不压', () => {
 });
 
 test('炸弹压普通牌型', () => {
-  assert.ok(canBeat(combo(['5S', '5D', '5H', '5C']), combo(['AS']), LEVEL));
-  assert.ok(!canBeat(combo(['AS']), combo(['5S', '5D', '5H', '5C']), LEVEL));
+  // 级牌 5 的红桃是逢人配，不能进炸弹，所以用黑桃/方块/梅花凑
+  const bomb = combo(['5S', '5D', '5C', '5S']);
+  assert.ok(canBeat(bomb, combo(['AS']), LEVEL));
+  assert.ok(!canBeat(combo(['AS']), bomb, LEVEL));
 });
 
 test('炸弹层级：4<5<同花顺<6<7<8', () => {
-  const bomb4 = combo(['5S', '5D', '5H', '5C']);
+  const bomb4 = combo(['5S', '5D', '5C', '5S']);
   const bomb5 = combo(['6S', '6D', '6H', '6C', '6S']);
   const bomb6 = combo(['7S', '7D', '7H', '7C', '7S', '7D']);
   const flush = combo(['6H', '7H', '8H', '9H', '10H']);
@@ -140,7 +144,7 @@ test('炸弹层级：4<5<同花顺<6<7<8', () => {
 test('天王炸压一切', () => {
   const superBomb = combo(['SJOKER', 'BJOKER', 'SJOKER', 'BJOKER']);
   const flush = combo(['6H', '7H', '8H', '9H', '10H']);
-  const bomb8 = combo(['5S', '5D', '5H', '5C', '5S', '5D', '5H', '5C']);
+  const bomb8 = combo(['4S', '4D', '4H', '4C', '4S', '4D', '4H', '4C']); // 4 不是级牌，红桃可入炸弹
 
   assert.ok(canBeat(superBomb, flush, LEVEL));
   assert.ok(canBeat(superBomb, bomb8, LEVEL));

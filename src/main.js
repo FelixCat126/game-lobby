@@ -194,7 +194,7 @@ const games = [
   { id: 'domino', name: '多米诺', icon: '🁢', tag: '骨牌', category: '纸牌桌游', keywords: ['多米诺', '接龙', '骨牌', '双6'], summary: '双 6 骨牌经典接龙：人机对战，摸底/过牌/精确拼连。' },
   { id: 'uno', name: 'UNO 牌', icon: '🟥', tag: '聚会', category: '纸牌桌游', keywords: ['UNO', '颜色', '接龙', '功能牌'], summary: '经典 UNO：出牌+反转+跳过+万能，2-4 人 AI 对战。' },
   { id: 'blackjack', name: '二十一点', icon: '🃏', tag: '策略', category: '纸牌桌游', keywords: ['21点', '庄家', '加倍', '分牌'], summary: '筹码下注、加倍、分牌，内置基本策略教练陪你打赢庄家。' },
-  { id: 'guandan', name: '掼蛋', icon: '🃏', tag: '卡牌', category: '纸牌桌游', keywords: ['掼蛋', '逢人配', '升级', '2v2'], summary: '江苏休闲规则人机 2v2，能压可不压，逢人配变牌、进贡升级。' },
+  { id: 'guandan', name: '掼蛋', icon: '🃏', tag: '策略', category: '纸牌桌游', keywords: ['掼蛋', '逢人配', '升级', '2v2', '能压必须压'], summary: '江苏规则人机 2v2：能压必须压、逢人配变牌、进贡升级，实时牌型提示与智能选牌。' },
   { id: 'solitaire', name: '纸牌接龙', icon: '♠️', tag: '卡牌', category: '纸牌桌游', keywords: ['扑克', '接龙', '基础堆'], summary: '经典单人接龙，抽牌、移牌并把牌送入基础堆。' },
   { id: 'monopoly', name: '大富翁', icon: '🏘️', tag: '经营', category: '纸牌桌游', keywords: ['大富翁', 'Monopoly', '投骰', '买地', '收租', '建房', '交易', '拍卖', '大亨'], summary: '地产大亨·风云：6 张真实地图各 100 地点（可选 60/40），三圈立体城市与缩略导航，21 类机构、股票、道具，AI 全策略。' },
   { id: 'twenty-four', name: '24 点', icon: '🔢', tag: '计算', category: '益智谜题', keywords: ['24点', '算术', '口算', '凑数'], summary: '4 张牌用 + - × ÷ 凑 24，提示解法、自动换题。' },

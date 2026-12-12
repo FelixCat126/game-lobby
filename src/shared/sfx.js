@@ -151,6 +151,15 @@ const RECIPES = {
   },
   push() {
     return [{ freq: 440, type: 'sine', duration: 0.12, gain: 0.05 }];
+  },
+  deal() {
+    return [0, 1, 2, 3, 4].map((index) => ({ freq: 1900 - index * 120, type: 'triangle', delay: index * 0.045, duration: 0.03, gain: 0.03 }));
+  },
+  pass() {
+    return [{ freq: 260, end: 200, type: 'sine', duration: 0.09, gain: 0.04 }];
+  },
+  levelup() {
+    return [392, 523, 659, 784].map((freq, index) => ({ freq, type: 'triangle', delay: index * 0.09, duration: 0.14, gain: 0.06 }));
   }
 };
 

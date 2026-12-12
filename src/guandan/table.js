@@ -3,7 +3,7 @@
  *
  * - 4 人 2v2（0/2 一队，1/3 一队），逆时针出牌。
  * - 能压必须压（对非队友），队友的牌可自由过。
- * - 连续 3 家过 → 本轮结束，最后出牌者获首出权；出完即头游/二游/三游/末游。
+ * - 其余在场玩家全部过 → 本轮结束，最后出牌者获首出权；出完即头游/二游/三游/末游。
  * - 剩 ≤10 张自动报牌。
  */
 
@@ -37,9 +37,11 @@ export function remainingCount(table, seat) {
   return table.hands[seat].length;
 }
 
-/** 当前玩家是否必须出牌（非队友压场时能压必须压） */
-export function mustPlay(table) {
-  return false; // 休闲规则：能压可不压
+/** 当前玩家是否必须出牌：对手压场且手里有能压的牌 → 能压必须压（队友的牌可自由过） */
+export function mustPlay(table, seat = table.turn) {
+  if (!table.current || !table.lastPlay) return false;
+  if (isTeammate(seat, table.lastPlay.seat)) return false;
+  return enumerateBeats(table.hands[seat], table.lastPlay.combo, table.levelRank).length > 0;
 }
 
 /** 当前玩家的合法出牌列表 */
@@ -62,7 +64,6 @@ export function playCards(table, seat, cards) {
     return { ok: false, reason: '无效牌型' };
   }
 
-  // 休闲规则：能压可不压，所以不校验能压必须压，只校验牌型合法性
   if (table.current && table.lastPlay) {
     const beats = enumerateBeats(hand, table.lastPlay.combo, levelRank);
     const legal = beats.some((beat) => sameCards(beat.cards, cards));
@@ -123,14 +124,17 @@ export function playCards(table, seat, cards) {
   return { ok: true };
 }
 
-/** 过牌。休闲规则：能压可不压，任何情况下都可以过。 */
+/** 过牌。对手压场且能压时必须出牌（能压必须压）。 */
 export function passTurn(table, seat) {
+  if (mustPlay(table, seat)) {
+    return { ok: false, reason: '能压必须压' };
+  }
   table.passes += 1;
   table.log.push({ seat, type: 'pass' });
 
-  // 连续 3 家过 → 本轮结束
-  const activeSeats = [0, 1, 2, 3].filter((s) => table.hands[s].length > 0 || table.finishedSeats.includes(s) === false);
-  if (table.passes >= 3 || countActive(table) <= 1) {
+  // 其余在场玩家全部过 → 本轮结束（4 人时是 3 家过，有人出完后按在场人数递减）
+  const active = countActive(table);
+  if (active <= 1 || table.passes >= active - 1) {
     const winner = table.lastPlay?.seat;
     table.current = null;
     table.lastPlay = null;

@@ -85,6 +85,30 @@
   animation: card-play-in 260ms cubic-bezier(0.2, 0.9, 0.3, 1.2);
 }
 
+.gd-played-cards {
+  display: inline-flex;
+  gap: 3px;
+  align-items: center;
+}
+
+.gd-played-label {
+  margin-left: 6px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #d9f3ff;
+  background: rgba(126, 178, 224, 0.14);
+  border: 1px solid rgba(126, 178, 224, 0.22);
+  white-space: nowrap;
+}
+
+.gd-played.leading .gd-played-label {
+  color: #ffe8b0;
+  background: rgba(255, 179, 71, 0.16);
+  border-color: rgba(255, 199, 97, 0.42);
+}
+
 @keyframes card-play-in {
   0% {
     opacity: 0;
@@ -180,17 +204,6 @@
   overflow-y: visible;
   scrollbar-width: thin;
   position: relative;
-}
-
-.gd-hand::after {
-  content: "◂ 滑动查看更多 ▸";
-  position: absolute;
-  right: 10px;
-  bottom: 2px;
-  font-size: 9px;
-  color: var(--muted-2);
-  pointer-events: none;
-  opacity: 0.6;
 }
 
 .gd-hand .gd-card {
@@ -432,4 +445,273 @@
     padding: 8px 14px;
     font-size: 13px;
   }
+}
+
+/* ============================================================
+   掼蛋 v2：提示行 / 名次 / 横幅 / 可出高亮 / 规则面板 / 演出
+   ============================================================ */
+
+.gd-top-actions {
+  margin-bottom: 0;
+}
+
+.gd-place {
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 800;
+  color: #2d1308;
+  background: linear-gradient(120deg, #ffca60, #e15e1c);
+}
+
+.gd-place[data-place="0"] { background: linear-gradient(120deg, #ffe27a, #ffb347); }
+.gd-place[data-place="1"] { background: linear-gradient(120deg, #d9e6f2, #9fb6cc); }
+.gd-place[data-place="2"] { background: linear-gradient(120deg, #e7c9a5, #b98a5a); }
+.gd-place[data-place="3"] { background: linear-gradient(120deg, #b9c2cf, #7f8b9c); }
+
+/* ---------- 中央横幅 ---------- */
+.gd-banner {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  z-index: 6;
+  padding: 8px 18px;
+  border-radius: 999px;
+  font-size: 16px;
+  font-weight: 800;
+  color: #fff;
+  background: rgba(8, 18, 34, 0.92);
+  border: 1px solid rgba(126, 178, 224, 0.35);
+  box-shadow: 0 10px 30px rgba(2, 8, 20, 0.5);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+.gd-banner[data-kind="bomb"] {
+  color: #2d1308;
+  background: linear-gradient(120deg, #ffca60, #e15e1c);
+  border-color: rgba(255, 214, 140, 0.7);
+}
+
+.gd-banner[data-kind="finish"] {
+  color: #b8ffd9;
+  border-color: rgba(89, 222, 149, 0.5);
+}
+
+.gd-banner[data-kind="settle"] {
+  color: #ffe8b0;
+  border-color: rgba(255, 199, 97, 0.5);
+}
+
+.gd-banner.show { animation: gd-banner-in 320ms cubic-bezier(0.2, 0.9, 0.3, 1.2); }
+
+@keyframes gd-banner-in {
+  from { opacity: 0; transform: translate(-50%, -50%) scale(0.7); }
+  to { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+}
+
+/* ---------- 提示行 ---------- */
+.gd-hintline {
+  margin: 0;
+  min-height: 22px;
+  padding: 0 4px;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+.gd-hintline.good { color: #7ddcb4; }
+.gd-hintline.bad { color: #ffb38a; }
+
+/* ---------- 手牌状态 ---------- */
+.gd-card.level-card::after {
+  content: "级";
+  position: absolute;
+  right: 3px;
+  top: 3px;
+  font-size: 9px;
+  font-weight: 800;
+  color: rgba(53, 150, 190, 0.9);
+  border: 1px solid rgba(53, 150, 190, 0.5);
+  border-radius: 3px;
+  padding: 0 2px;
+  line-height: 1.2;
+}
+
+.gd-card.wildcard::after { color: rgba(191, 105, 34, 0.9); }
+
+.gd-hand .gd-card.playable {
+  box-shadow:
+    0 0 0 1.5px rgba(53, 226, 197, 0.55),
+    0 6px 14px rgba(2, 8, 20, 0.36);
+}
+
+.gd-hand .gd-card.dim {
+  filter: saturate(0.55) brightness(0.78);
+}
+
+.gd-hand .gd-card.dim:hover { filter: saturate(0.8) brightness(0.9); }
+
+.gd-hand.gd-invalid { animation: gd-shake 300ms ease; }
+
+@keyframes gd-shake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-7px); }
+  45% { transform: translateX(6px); }
+  70% { transform: translateX(-4px); }
+  88% { transform: translateX(2px); }
+}
+
+.gd-table.gd-shake { animation: gd-shake 360ms ease; }
+
+/* 发牌：手牌依次落位 */
+.gd-dealing .gd-hand .gd-card {
+  animation: gd-deal-in 300ms cubic-bezier(0.2, 0.9, 0.3, 1.1) backwards;
+  animation-delay: calc(var(--i, 0) * 14ms);
+}
+
+@keyframes gd-deal-in {
+  from { opacity: 0; transform: translateY(-26px) scale(0.8); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+/* ---------- 主按钮 ---------- */
+.gd-controls button.gd-primary {
+  border-color: transparent;
+  background: var(--accent-gradient);
+  color: #04241d;
+  box-shadow: 0 8px 20px rgba(53, 226, 197, 0.22);
+}
+
+.gd-controls button.gd-primary:hover:not(:disabled) {
+  background: var(--accent-gradient);
+  filter: brightness(1.06);
+}
+
+/* ---------- 规则面板 ---------- */
+.gd-modal {
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgba(2, 8, 16, 0.72);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+
+.gd-modal[hidden] { display: none; }
+
+.gd-modal-panel {
+  width: min(680px, 100%);
+  max-height: 100%;
+  overflow: auto;
+  padding: 16px 18px;
+  border-radius: 16px;
+  border: 1px solid rgba(126, 178, 224, 0.24);
+  background: linear-gradient(180deg, rgba(17, 38, 55, 0.98), rgba(6, 19, 30, 0.99));
+  box-shadow: 0 24px 60px rgba(2, 6, 18, 0.6);
+}
+
+.gd-modal-panel header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+
+.gd-modal-panel header strong { font-size: 16px; color: #eaf2ff; }
+
+.gd-modal-panel header button {
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border-radius: 9px;
+  font-size: 16px;
+}
+
+.gd-rules p {
+  margin: 0 0 9px;
+  font-size: 13px;
+  line-height: 1.65;
+  color: #b9c9de;
+}
+
+.gd-rules b { color: #eaf2ff; }
+
+@media (max-width: 640px) {
+  .gd-hintline { font-size: 12px; }
+  .gd-banner { font-size: 14px; padding: 6px 14px; }
+  .gd-played-label { font-size: 9.5px; padding: 1px 6px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gd-dealing .gd-hand .gd-card,
+  .gd-played .gd-card,
+  .gd-banner.show,
+  .gd-hand.gd-invalid,
+  .gd-table.gd-shake {
+    animation: none !important;
+  }
+}
+
+/* 三家 AI 的出牌区很窄：牌面缩小，避免溢出座位 */
+.gd-seat:not(.gd-seat-south) .gd-played .gd-card {
+  width: 36px;
+  height: 50px;
+  font-size: 11px;
+  padding: 2px 3px;
+  border-radius: 6px;
+}
+
+.gd-seat:not(.gd-seat-south) .gd-played .gd-card-suit { font-size: 11px; }
+.gd-seat:not(.gd-seat-south) .gd-played .gd-card.wildcard::after,
+.gd-seat:not(.gd-seat-south) .gd-played .gd-card.level-card::after { font-size: 7px; right: 1px; top: 1px; }
+
+.gd-center-info small {
+  display: block;
+  margin-top: 2px;
+  font-size: 11px;
+  color: var(--muted-2);
+}
+
+.gd-center-info b { color: #eaf2ff; }
+
+@media (max-width: 980px) {
+  .gd-seat:not(.gd-seat-south) .gd-played .gd-card {
+    width: 30px;
+    height: 42px;
+    font-size: 9.5px;
+  }
+}
+
+/* 牌面是 <button>：全局 button:hover / :active 的背景与按压位移会盖掉牌面样式，这里挡回去 */
+.gd-card:hover:not(:disabled),
+.gd-card:focus-visible:not(:disabled) {
+  background: linear-gradient(170deg, #fdfeff, #e2ecf5 90%);
+  border-color: rgba(53, 226, 197, 0.75);
+  box-shadow: 0 8px 18px rgba(2, 8, 20, 0.4);
+}
+
+.gd-card.wildcard:hover:not(:disabled) { border-color: rgba(255, 179, 71, 0.95); }
+
+.gd-hand .gd-card:active:not(:disabled):not(.selected) { transform: translateY(-4px); }
+.gd-hand .gd-card.selected:active:not(:disabled) { transform: translateY(-12px); }
+.gd-played .gd-card:active:not(:disabled) { transform: none; }
+
+@media (max-width: 640px) {
+  /* 手机上三家的出牌区只有一百多像素宽，牌面再缩一档并允许换行 */
+  .gd-seat:not(.gd-seat-south) .gd-played { gap: 2px; }
+
+  .gd-seat:not(.gd-seat-south) .gd-played .gd-card {
+    width: 22px;
+    height: 30px;
+    font-size: 8px;
+    padding: 1px 2px;
+    border-radius: 4px;
+  }
+
+  .gd-seat:not(.gd-seat-south) .gd-played .gd-card-suit { font-size: 8px; }
 }

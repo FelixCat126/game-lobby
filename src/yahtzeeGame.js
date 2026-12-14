@@ -7,21 +7,8 @@
 
 const BEST_KEY = 'lobby:yahtzee-best';
 
-const CATEGORIES = [
-  { key: 'ones', label: '1 点', group: 'upper', hint: '所有 1 的总和' },
-  { key: 'twos', label: '2 点', group: 'upper', hint: '所有 2 的总和' },
-  { key: 'threes', label: '3 点', group: 'upper', hint: '所有 3 的总和' },
-  { key: 'fours', label: '4 点', group: 'upper', hint: '所有 4 的总和' },
-  { key: 'fives', label: '5 点', group: 'upper', hint: '所有 5 的总和' },
-  { key: 'sixes', label: '6 点', group: 'upper', hint: '所有 6 的总和' },
-  { key: 'three-kind', label: '三条', group: 'lower', hint: '同一骰面至少 3 颗，计全部点数' },
-  { key: 'four-kind', label: '四条', group: 'lower', hint: '同一骰面至少 4 颗，计全部点数' },
-  { key: 'full-house', label: '葫芦', group: 'lower', hint: '三张 + 一对，固定 25 分' },
-  { key: 'small-straight', label: '小顺', group: 'lower', hint: '四个连续骰面，固定 30 分' },
-  { key: 'large-straight', label: '大顺', group: 'lower', hint: '五个连续骰面，固定 40 分' },
-  { key: 'yahtzee', label: '快艇', group: 'lower', hint: '五颗相同，固定 50 分' },
-  { key: 'chance', label: '杂点', group: 'lower', hint: '任意组合，计全部点数' }
-];
+import { CATEGORIES, scoreCategory, totalScore as computeTotalScore } from './yahtzeeCore.js?v=a428b6be1303';
+import { playAiRound } from './yahtzeeAi.js?v=b422f762738a';
 
 const PIP_LAYOUT = {
   1: [4],
@@ -38,39 +25,6 @@ function loadBest() {
     return Number.isFinite(saved) && saved > 0 ? saved : 0;
   } catch {
     return 0;
-  }
-}
-
-function scoreCategory(dice, key) {
-  const counts = new Map();
-  dice.forEach((v) => counts.set(v, (counts.get(v) || 0) + 1));
-  const countList = [...counts.entries()].sort((a, b) => b[1] - a[1] || b[0] - a[0]);
-  const total = dice.reduce((sum, v) => sum + v, 0);
-  const faces = new Set(dice);
-
-  const upperSum = (face) => dice.filter((v) => v === face).reduce((sum, v) => sum + v, 0);
-
-  switch (key) {
-    case 'ones': return upperSum(1);
-    case 'twos': return upperSum(2);
-    case 'threes': return upperSum(3);
-    case 'fours': return upperSum(4);
-    case 'fives': return upperSum(5);
-    case 'sixes': return upperSum(6);
-    case 'three-kind': return countList[0][1] >= 3 ? total : 0;
-    case 'four-kind': return countList[0][1] >= 4 ? total : 0;
-    case 'full-house': return countList[0][1] === 3 && countList[1]?.[1] === 2 ? 25 : 0;
-    case 'small-straight': {
-      const runs = [[1, 2, 3, 4], [2, 3, 4, 5], [3, 4, 5, 6]];
-      return runs.some((run) => run.every((f) => faces.has(f))) ? 30 : 0;
-    }
-    case 'large-straight': {
-      const runs = [[1, 2, 3, 4, 5], [2, 3, 4, 5, 6]];
-      return runs.some((run) => run.every((f) => faces.has(f))) ? 40 : 0;
-    }
-    case 'yahtzee': return countList[0][1] === 5 ? 50 : 0;
-    case 'chance': return total;
-    default: return 0;
   }
 }
 
@@ -94,11 +48,17 @@ export function createYahtzeeGame(root) {
           <span class="label">最高分</span>
           <strong data-role="best">${loadBest()}</strong>
         </div>
+        <div class="stat-card" data-role="ai-stat" hidden>
+          <span class="label">电脑总分</span>
+          <strong data-role="ai-total">0</strong>
+        </div>
       </section>
 
       <div class="dice-row" data-role="dice"></div>
 
       <div class="actions">
+        <div class="difficulty-chips" data-role="modes" role="radiogroup" aria-label="模式"></div>
+        <div class="difficulty-chips" data-role="levels" role="radiogroup" aria-label="电脑强度"></div>
         <button data-action="roll" type="button">掷骰</button>
         <span class="actions-spacer"></span>
         <span class="label" data-role="hint">点击骰子可锁定 / 解锁</span>
@@ -106,6 +66,7 @@ export function createYahtzeeGame(root) {
 
       <div class="scorecard" data-role="scorecard"></div>
 
+      <p class="help" data-role="ai-summary" hidden></p>
       <p class="help">每轮最多掷 3 次：先掷骰，再点骰子锁定想保留的，继续掷或直接选一格计分；每轮必须选一格（没有合适组合可以记 0）。</p>
 
       <div class="klotski-overlay hidden" data-role="overlay">
@@ -127,7 +88,16 @@ export function createYahtzeeGame(root) {
   const overlayEl = root.querySelector('[data-role="overlay"]');
   const overlayTitleEl = root.querySelector('[data-role="overlay-title"]');
   const overlayDetailEl = root.querySelector('[data-role="overlay-detail"]');
+  const modesEl = root.querySelector('[data-role="modes"]');
+  const levelsEl = root.querySelector('[data-role="levels"]');
+  const aiStatEl = root.querySelector('[data-role="ai-stat"]');
+  const aiTotalEl = root.querySelector('[data-role="ai-total"]');
+  const aiSummaryEl = root.querySelector('[data-role="ai-summary"]');
 
+  let mode = localStorage.getItem('lobby:yahtzee-mode') === 'duel' ? 'duel' : 'solo';
+  let level = [1, 2, 3].includes(Number(localStorage.getItem('lobby:yahtzee-level'))) ? Number(localStorage.getItem('lobby:yahtzee-level')) : 2;
+  let aiScores = {};
+  let aiSummary = '';
   let dice = [1, 2, 3, 4, 5];
   let held = [false, false, false, false, false];
   let rollsLeft = 3;
@@ -182,7 +152,8 @@ export function createYahtzeeGame(root) {
       recordNote = '，刷新最高纪录！';
     }
     overlayTitleEl.textContent = `总分 ${total}${recordNote}`;
-    overlayDetailEl.textContent = `上半区 ${upperSubtotal()} + 奖励 ${bonus()}，历史最高 ${best}`;
+    const duelText = mode === 'duel' ? `；电脑 ${computeTotalScore(aiScores)} 分，${total > computeTotalScore(aiScores) ? '你赢了！' : total < computeTotalScore(aiScores) ? '电脑获胜' : '平局'}` : '';
+    overlayDetailEl.textContent = `上半区 ${upperSubtotal()} + 奖励 ${bonus()}，历史最高 ${best}${duelText}`;
     overlayEl.classList.remove('hidden');
     document.body.dataset.status = 'gameover';
     render();
@@ -191,6 +162,12 @@ export function createYahtzeeGame(root) {
   function chooseCategory(key) {
     if (rollsLeft === 3 || scores[key] !== undefined || rolling) return;
     scores[key] = scoreCategory(dice, key);
+    if (mode === 'duel') {
+      const result = playAiRound(aiScores, level);
+      aiScores[result.key] = result.score;
+      const label = CATEGORIES.find((item) => item.key === result.key)?.label ?? result.key;
+      aiSummary = `电脑本轮骰出 ${result.dice.join(' / ')}，在「${label}」记 ${result.score} 分；当前 ${computeTotalScore(aiScores)} 分。`;
+    }
     if (round >= 13) {
       render();
       finishGame();
@@ -218,7 +195,18 @@ export function createYahtzeeGame(root) {
     `).join('');
   }
 
+  function renderChips() {
+    modesEl.innerHTML = [['solo', '单人挑战'], ['duel', '人机比分']].map(([key, label]) => `<button type="button" role="radio" aria-checked="${key === mode}" class="difficulty-chip ${key === mode ? 'active' : ''}" data-mode="${key}">${label}</button>`).join('');
+    levelsEl.hidden = mode !== 'duel';
+    levelsEl.innerHTML = [[1, '入门'], [2, '进阶'], [3, '大师']].map(([value, label]) => `<button type="button" role="radio" aria-checked="${value === level}" class="difficulty-chip ${value === level ? 'active' : ''}" data-level="${value}">${label}</button>`).join('');
+  }
+
   function render() {
+    renderChips();
+    aiStatEl.hidden = mode !== 'duel';
+    aiTotalEl.textContent = String(computeTotalScore(aiScores));
+    aiSummaryEl.hidden = mode !== 'duel' || !aiSummary;
+    aiSummaryEl.textContent = aiSummary;
     renderDice();
     rollsEl.textContent = String(rollsLeft);
     roundEl.textContent = `${round}/13`;
@@ -286,11 +274,29 @@ export function createYahtzeeGame(root) {
     rollsLeft = 3;
     round = 1;
     scores = {};
+    aiScores = {};
+    aiSummary = '';
     overlayEl.classList.add('hidden');
     document.body.dataset.status = 'running';
     render();
   }
 
+  function onOptionClick(event) {
+    const modeChip = event.target instanceof Element ? event.target.closest('[data-mode]') : null;
+    const levelChip = event.target instanceof Element ? event.target.closest('[data-level]') : null;
+    if (modeChip) {
+      mode = modeChip.dataset.mode;
+      localStorage.setItem('lobby:yahtzee-mode', mode);
+      resetGame();
+    } else if (levelChip) {
+      level = Number(levelChip.dataset.level);
+      localStorage.setItem('lobby:yahtzee-level', String(level));
+      renderChips();
+    }
+  }
+
+  modesEl.addEventListener('click', onOptionClick);
+  levelsEl.addEventListener('click', onOptionClick);
   diceEl.addEventListener('click', onDiceClick);
   scorecardEl.addEventListener('click', onScorecardClick);
   rollButton.addEventListener('click', rollDice);
@@ -300,6 +306,8 @@ export function createYahtzeeGame(root) {
 
   return {
     destroy() {
+      modesEl.removeEventListener('click', onOptionClick);
+      levelsEl.removeEventListener('click', onOptionClick);
       diceEl.removeEventListener('click', onDiceClick);
       scorecardEl.removeEventListener('click', onScorecardClick);
       rollButton.removeEventListener('click', rollDice);
@@ -309,9 +317,12 @@ export function createYahtzeeGame(root) {
     resize() {},
     getResultStats() {
       return {
-        won: Object.keys(scores).length >= CATEGORIES.length, // 13 轮打完
+        won: Object.keys(scores).length >= CATEGORIES.length && (mode !== 'duel' || totalScore() > computeTotalScore(aiScores)),
         perfect: scores.yahtzee === 50,
-        score: totalScore()
+        score: totalScore(),
+        opponentScore: mode === 'duel' ? computeTotalScore(aiScores) : null,
+        mode,
+        level
       };
     }
   };

@@ -1,10 +1,12 @@
+import { chooseDominoMove } from './dominoAi.js';
+
 /**
  * 多米诺牌（Dominoes）
  * - 双 6：28 张牌（0-0 到 6-6）。
  * - 经典玩法：4 名玩家每人 7 张，中心留底牌；首家用最大双牌出（或随机）。
  * - 跟牌：只能出与桌面末端数字相同的牌；双牌横放、视为双向。
  * - 跳过：3 家都过 → 本轮收牌（按规则：last winner 收回，缺牌时从底牌补）。
- * - 出完手牌即胜。AI：贪心出最大点数牌。
+ * - 出完手牌即胜。AI：入门贪心 / 进阶连通性 / 大师缺门与锁局。
  * - 简化：4 玩家改成 2 玩家（人 vs AI），更易上手。
  */
 
@@ -39,7 +41,17 @@ function deal() {
       hands[p].push(stock.pop());
     }
   }
-  return { hands, stock, board: [], leftEnd: -1, rightEnd: -1, current: 0, passCount: 0, winner: -1 };
+  return {
+    hands,
+    stock,
+    board: [],
+    leftEnd: -1,
+    rightEnd: -1,
+    current: 0,
+    passCount: 0,
+    publicPasses: [],
+    winner: -1
+  };
 }
 
 function canPlayPiece(piece, leftEnd, rightEnd) {
@@ -90,13 +102,14 @@ function canPlay(state, player) {
   return state.hands[player].some((p) => canPlayPiece(p, state.leftEnd, state.rightEnd));
 }
 
-function aiPlay(state) {
-  const hand = state.hands[state.current];
-  const candidates = hand.filter((p) => canPlayPiece(p, state.leftEnd, state.rightEnd));
-  if (candidates.length === 0) return null;
-  // 贪心：先出能出的最大点数牌
-  candidates.sort((a, b) => (b.a + b.b) - (a.a + a.b));
-  return candidates[0];
+function recordPublicPass(state, player) {
+  if (!Array.isArray(state.publicPasses)) state.publicPasses = [];
+  state.publicPasses.push({
+    player,
+    leftEnd: state.leftEnd,
+    rightEnd: state.rightEnd,
+    stockCount: state.stock.length
+  });
 }
 
 function checkWin(state) {
@@ -131,6 +144,7 @@ export function createDominoGame(root) {
       </section>
 
       <div class="actions">
+        <div class="difficulty-chips" data-role="levels" role="radiogroup" aria-label="AI 强度"></div>
         <button data-action="pass" type="button">过</button>
         <button data-action="draw" type="button">摸底牌</button>
         <button data-action="restart" type="button">重新开始</button>
@@ -151,12 +165,46 @@ export function createDominoGame(root) {
   const boardEl = root.querySelector('[data-role="board"]');
   const handEl = root.querySelector('[data-role="hand"]');
   const messageEl = root.querySelector('[data-role="message"]');
+  const levelEl = root.querySelector('[data-role="levels"]');
+  const LEVEL_KEY = 'lobby:domino-level';
+  let level = (() => {
+    try {
+      const saved = Number(localStorage.getItem(LEVEL_KEY));
+      return [1, 2, 3].includes(saved) ? saved : 2;
+    } catch {
+      return 2;
+    }
+  })();
 
   let state = deal();
   let selectedPiece = null;
   let selectedSide = 'auto';
   let busy = false;
-  let aiTimerId = 0;
+  let destroyed = false;
+  let aiEpoch = 0;
+  const aiTimerIds = new Set();
+
+  function clearAiTimers() {
+    aiEpoch += 1;
+    for (const id of aiTimerIds) clearTimeout(id);
+    aiTimerIds.clear();
+  }
+
+  function scheduleAi(callback, delay) {
+    const epoch = aiEpoch;
+    const id = window.setTimeout(() => {
+      aiTimerIds.delete(id);
+      if (destroyed || epoch !== aiEpoch) return;
+      callback();
+    }, delay);
+    aiTimerIds.add(id);
+  }
+
+  function renderLevelChips() {
+    levelEl.innerHTML = [[1, '入门'], [2, '进阶'], [3, '大师']].map(([value, label]) => `
+      <button type="button" role="radio" aria-checked="${value === level}" class="difficulty-chip ${value === level ? 'active' : ''}" data-level="${value}">${label}</button>
+    `).join('');
+  }
 
   function render() {
     playerHandEl.textContent = String(state.hands[0].length);
@@ -263,6 +311,7 @@ export function createDominoGame(root) {
       return;
     }
     state.passCount += 1;
+    recordPublicPass(state, 0);
     if (settleLockedBoard()) return;
     state.current = (state.current + 1) % NUM_PLAYERS;
     messageEl.textContent = '你跳过';
@@ -302,45 +351,60 @@ export function createDominoGame(root) {
     render();
   }
 
-  function aiTurn() {
-    busy = true;
-    render();
-    aiTimerId = window.setTimeout(() => {
-      const pick = aiPlay(state);
-      if (pick) {
-        const side = pick.a === state.leftEnd || pick.b === state.leftEnd ? 'left'
-          : pick.a === state.rightEnd || pick.b === state.rightEnd ? 'right'
-          : 'left';
-        const before = { left: state.leftEnd, right: state.rightEnd };
-        playPiece(state, 1, pick, side);
-        messageEl.textContent = `电脑出了 [${pick.a}|${pick.b}]`;
-      } else {
-        if (state.stock.length > 0) {
-          const card = state.stock.pop();
-          state.hands[1].push(card);
-          messageEl.textContent = `电脑摸底牌`;
-          state.passCount = 0;
-          busy = false;
-          state.current = 1; // 摸牌后继续电脑回合
-          render();
-          window.setTimeout(() => aiTurn(), 400);
-          return;
-        }
-        messageEl.textContent = '电脑跳过';
-        state.passCount += 1;
-        if (settleLockedBoard()) { busy = false; return; }
-        state.current = 0;
-      }
-      if (checkWin(state) >= 0) {
-        state.winner = checkWin(state);
-        busy = false;
-        render();
-        return;
-      }
-      state.current = 0;
+  function runAiTurn() {
+    if (destroyed || state.winner >= 0 || state.current !== 1) {
       busy = false;
       render();
-    }, 600);
+      return;
+    }
+    const pick = chooseDominoMove({
+      hand: state.hands[1],
+      handCounts: state.hands.map((hand) => hand.length),
+      current: 1,
+      board: state.board,
+      leftEnd: state.leftEnd,
+      rightEnd: state.rightEnd,
+      stockCount: state.stock.length,
+      passCount: state.passCount,
+      publicPasses: state.publicPasses
+    }, 1, level);
+    if (pick) {
+      playPiece(state, 1, pick.piece, pick.side);
+      messageEl.textContent = `电脑出了 [${pick.piece.a}|${pick.piece.b}]`;
+    } else {
+      if (state.stock.length > 0) {
+        const card = state.stock.pop();
+        state.hands[1].push(card);
+        messageEl.textContent = '电脑摸底牌';
+        state.passCount = 0;
+        busy = true;
+        state.current = 1; // 摸牌后继续电脑回合
+        render();
+        scheduleAi(runAiTurn, 400);
+        return;
+      }
+      messageEl.textContent = '电脑跳过';
+      state.passCount += 1;
+      recordPublicPass(state, 1);
+      if (settleLockedBoard()) { busy = false; return; }
+      state.current = 0;
+    }
+    if (checkWin(state) >= 0) {
+      state.winner = checkWin(state);
+      busy = false;
+      render();
+      return;
+    }
+    state.current = 0;
+    busy = false;
+    render();
+  }
+
+  function aiTurn() {
+    if (destroyed || state.winner >= 0 || state.current !== 1) return;
+    busy = true;
+    render();
+    scheduleAi(runAiTurn, 600);
   }
 
   function nextTurn() {
@@ -352,12 +416,29 @@ export function createDominoGame(root) {
   }
 
   function onRestart() {
+    clearAiTimers();
     state = deal();
     selectedPiece = null;
+    selectedSide = 'auto';
     busy = false;
     document.body.dataset.status = 'running';
     messageEl.textContent = '新一局，红色先走。';
+    renderLevelChips();
     render();
+  }
+
+  function onLevelClick(event) {
+    const chip = event.target instanceof Element ? event.target.closest('[data-level]') : null;
+    if (!chip) return;
+    const next = Number(chip.dataset.level);
+    if (![1, 2, 3].includes(next) || next === level) return;
+    level = next;
+    try {
+      localStorage.setItem(LEVEL_KEY, String(level));
+    } catch {
+      /* 忽略隐私模式 */
+    }
+    onRestart();
   }
 
   // 提交按钮（动态创建）
@@ -371,20 +452,33 @@ export function createDominoGame(root) {
   root.querySelector('[data-action="pass"]').addEventListener('click', onPass);
   root.querySelector('[data-action="draw"]').addEventListener('click', onDraw);
   root.querySelector('[data-action="restart"]').addEventListener('click', onRestart);
+  levelEl.addEventListener('click', onLevelClick);
 
+  renderLevelChips();
   render();
 
   return {
     destroy() {
+      destroyed = true;
+      clearAiTimers();
       handEl.removeEventListener('click', onHandClick);
       boardEl.removeEventListener('click', onBoardClick);
       root.querySelector('[data-action="pass"]')?.removeEventListener('click', onPass);
       root.querySelector('[data-action="draw"]')?.removeEventListener('click', onDraw);
       root.querySelector('[data-action="restart"]')?.removeEventListener('click', onRestart);
+      levelEl.removeEventListener('click', onLevelClick);
       submitBtn.removeEventListener('click', onSubmitClick);
-      if (aiTimerId) clearTimeout(aiTimerId);
       root.innerHTML = '';
     },
-    resize() {}
+    resize() {},
+    getResultStats() {
+      const pips = (hand) => hand.reduce((sum, piece) => sum + piece.a + piece.b, 0);
+      return {
+        won: state.winner === 0,
+        score: pips(state.hands[0]),
+        opponentScore: pips(state.hands[1]),
+        level
+      };
+    }
   };
 }

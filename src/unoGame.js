@@ -1,3 +1,5 @@
+import { chooseUnoMove } from './unoAi.js';
+
 /**
  * UNO 牌 — 经典 2-4 人
  * - 108 张：76 数字牌（4 色 × 19 张：0×1 + 1-9×2）、24 功能牌（每色：跳过/反转/+2 各 2 张）、8 黑色万能（变色 4 + +4 4 张）
@@ -81,6 +83,7 @@ export function createUnoGame(root) {
 
       <div class="actions">
         <div class="difficulty-chips" data-role="players" role="radiogroup" aria-label="人数"></div>
+        <div class="difficulty-chips" data-role="levels" role="radiogroup" aria-label="AI 强度"></div>
         <button data-action="play" type="button">出牌</button>
         <button data-action="draw" type="button">抽牌</button>
         <button data-action="pass" type="button">不出</button>
@@ -107,6 +110,7 @@ export function createUnoGame(root) {
   const aiCardEl = root.querySelector('[data-role="ai-card"]');
   const aiCountsEl = root.querySelector('[data-role="ai-counts"]');
   const playersEl = root.querySelector('[data-role="players"]');
+  const levelEl = root.querySelector('[data-role="levels"]');
   const statusEl = root.querySelector('[data-role="status"]');
   const discardEl = root.querySelector('[data-role="discard"]');
   const handEl = root.querySelector('[data-role="hand"]');
@@ -119,6 +123,7 @@ export function createUnoGame(root) {
 
   const PLAYER_OPTIONS = [2, 3, 4];
   const PLAYERS_KEY = 'lobby:uno-players';
+  const LEVEL_KEY = 'lobby:uno-level';
   const names = ['你', '电脑 1', '电脑 2', '电脑 3'];
   let playerCount = (() => {
     try {
@@ -126,6 +131,14 @@ export function createUnoGame(root) {
       return PLAYER_OPTIONS.includes(saved) ? saved : 3;
     } catch {
       return 3;
+    }
+  })();
+  let level = (() => {
+    try {
+      const saved = Number(localStorage.getItem(LEVEL_KEY));
+      return [1, 2, 3].includes(saved) ? saved : 2;
+    } catch {
+      return 2;
     }
   })();
   let deck = [];
@@ -168,6 +181,12 @@ export function createUnoGame(root) {
     `).join('');
   }
 
+  function renderLevelChips() {
+    levelEl.innerHTML = [[1, '入门'], [2, '进阶'], [3, '大师']].map(([value, label]) => `
+      <button type="button" role="radio" aria-checked="${value === level}" class="difficulty-chip ${value === level ? 'active' : ''}" data-level="${value}">${label}</button>
+    `).join('');
+  }
+
   function newGame() {
     if (aiTimerId) clearTimeout(aiTimerId);
     aiTimerId = 0;
@@ -195,6 +214,7 @@ export function createUnoGame(root) {
     winner = -1;
     messageEl.textContent = `已开局（${playerCount} 人）。你先出。`;
     renderPlayerChips();
+    renderLevelChips();
     render();
   }
 
@@ -324,8 +344,17 @@ export function createUnoGame(root) {
     if (winner >= 0) return;
     const hand = hands[player];
     const top = discard[discard.length - 1];
-    const playable = hand.filter((c) => canPlay(c, top));
-    if (playable.length === 0) {
+    const publicState = () => ({
+      hand,
+      handCounts: hands.map((entries) => entries.length),
+      current: player,
+      playerCount,
+      direction,
+      top,
+      discard
+    });
+    let decision = chooseUnoMove(publicState(), player, level);
+    if (!decision) {
       // 抽牌
       if (deck.length === 0) {
         const t = discard.pop();
@@ -334,35 +363,18 @@ export function createUnoGame(root) {
       }
       const drawnCard = deck.pop();
       hand.push(drawnCard);
-      // 抽到的牌能出就立刻出（官方规则允许）
+      // 抽到的牌能出就立刻出；选择逻辑与正常回合一致（包括万能选色）。
       if (canPlay(drawnCard, top)) {
-        playCard(player, drawnCard);
-        return;
+        decision = chooseUnoMove({ ...publicState(), top }, player, level);
+        if (decision) {
+          playCard(player, { ...decision.card, chosenColor: decision.chosenColor });
+          return;
+        }
       }
       advanceTurn(player);
       return;
     }
-    // 优先出万能 +4，再出 +2/功能，最后普通
-    const scoreCard = (c) => {
-      if (c.type === TYPE.WILD4) return 100;
-      if (c.type === TYPE.WILD) return 50;
-      if (c.type === TYPE.DRAW2 || c.type === TYPE.SKIP || c.type === TYPE.REVERSE) return 30;
-      if (c.type === TYPE.NUMBER) return c.value;
-      return 0;
-    };
-    playable.sort((a, b) => scoreCard(b) - scoreCard(a));
-    const card = playable[0];
-    if (card.type === TYPE.WILD || card.type === TYPE.WILD4) {
-      // 选 AI 手中颜色最多的
-      const colorCount = {};
-      for (const c of hand) {
-        if (c.color === 'black') continue;
-        colorCount[c.color] = (colorCount[c.color] || 0) + 1;
-      }
-      const best = Object.entries(colorCount).sort((a, b) => b[1] - a[1])[0]?.[0] || 'red';
-      card.chosenColor = best;
-    }
-    playCard(player, card);
+    playCard(player, { ...decision.card, chosenColor: decision.chosenColor });
   }
 
   function onDraw() {
@@ -428,6 +440,20 @@ export function createUnoGame(root) {
     newGame();
   }
 
+  function onLevelClick(event) {
+    const chip = event.target instanceof Element ? event.target.closest('[data-level]') : null;
+    if (!chip) return;
+    const next = Number(chip.dataset.level);
+    if (![1, 2, 3].includes(next) || next === level) return;
+    level = next;
+    try {
+      localStorage.setItem(LEVEL_KEY, String(level));
+    } catch {
+      /* 忽略隐私模式 */
+    }
+    newGame();
+  }
+
   function onPass() {
     // 抽到可出的牌但选择不出：结束本回合
     if (!justDrew || busy || winner >= 0 || current !== 0) return;
@@ -451,6 +477,7 @@ export function createUnoGame(root) {
   playButton.addEventListener('click', onPlayClick);
   colorsEl.addEventListener('click', onColorPick);
   playersEl.addEventListener('click', onPlayersClick);
+  levelEl.addEventListener('click', onLevelClick);
   root.querySelector('[data-action="pass"]')?.addEventListener('click', onPass);
 
   newGame();
@@ -466,12 +493,13 @@ export function createUnoGame(root) {
       playButton?.removeEventListener('click', onPlayClick);
       colorsEl.removeEventListener('click', onColorPick);
       playersEl.removeEventListener('click', onPlayersClick);
+      levelEl.removeEventListener('click', onLevelClick);
       root.querySelector('[data-action="pass"]')?.removeEventListener('click', onPass);
       root.innerHTML = '';
     },
     resize() {},
     getResultStats() {
-      return { won: winner === 0, playerCount };
+      return { won: winner === 0, playerCount, level };
     }
   };
 }

@@ -20,7 +20,7 @@ const manifestVersion = manifest.match(/ASSET_VERSION = '([^']+)'/)[1];
 const assetHashes = JSON.parse(manifest.match(/export const ASSET_HASHES = (\{[\s\S]*?\});\n/)[1]);
 
 test('all lazy game modules exist and export their mount factory', () => {
-  assert.equal(moduleEntries.length, 35);
+  assert.equal(moduleEntries.length, 32);
   for (const { id, file, exportName } of moduleEntries) {
     const path = `src/${file}`;
     assert.ok(existsSync(path), `${id}: ${file} 不存在`);
@@ -133,4 +133,33 @@ test('every achievement hook id has a definition', () => {
   for (const id of hookIds) {
     assert.ok(defBlock.includes(`'${id}':`), `成就钩子 ${id} 没有对应定义`);
   }
+});
+
+test('catalog, lazy modules and style registry stay in sync', () => {
+  const catalogBlock = main.split('const games = [')[1].split('\n];')[0];
+  const catalogIds = [...catalogBlock.matchAll(/^  \{ id: '([^']+)'/gm)].map((match) => match[1]);
+  const moduleIds = moduleEntries.map((entry) => entry.id);
+  assert.equal(new Set(catalogIds).size, catalogIds.length, '展示表不能有重复 id');
+  assert.deepEqual([...catalogIds].sort(), [...moduleIds].sort(), '展示表与懒加载模块必须一一对应');
+  const styleIds = new Set(styleEntries.map((entry) => entry.id));
+  for (const id of ['freecell', 'domino', 'twenty-four', 'tetris', 'nonogram']) {
+    assert.ok(styleIds.has(id), `${id} 缺少样式登记`);
+  }
+});
+
+test('key game selectors have real styles instead of bare DOM', () => {
+  const allCss = [
+    'src/card-games/cards.css', 'src/puzzle-games/puzzle.css', 'src/arcade-games/arcade.css'
+  ].map((path) => readFileSync(path, 'utf8')).join('\n');
+  for (const selector of ['.fc-tableau', '.domino-hand', '.tf-cards', '.ts-board', '.nonogram-stage']) {
+    assert.ok(allCss.includes(selector), `${selector} 没有实际样式`);
+  }
+});
+
+test('snake achievement is reachable on both desktop and mobile boards', () => {
+  const hooksCode = readFileSync('src/achievements.js', 'utf8');
+  assert.ok(hooksCode.includes("'snake-score-400'"));
+  assert.ok(!hooksCode.includes("'snake-score-1000'"));
+  const mobileCapacity = 18 * 24 - 3;
+  assert.ok(400 <= mobileCapacity, '400 分必须在手机棋盘容量内');
 });

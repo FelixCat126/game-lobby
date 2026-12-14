@@ -5,100 +5,7 @@
  * - 提示按钮：DFS 搜索所有可能解；计时 / 至少 / 最多完成。
  */
 
-const OPERATORS = ['+', '-', '*', '/'];
-
-function generateDeal() {
-  const nums = [];
-  while (nums.length < 4) {
-    const n = 1 + Math.floor(Math.random() * 13);
-    nums.push(n);
-  }
-  return nums;
-}
-
-function applyOp(a, b, op) {
-  switch (op) {
-    case '+': return a + b;
-    case '-': return a - b;
-    case '*': return a * b;
-    case '/': return b === 0 ? null : a / b;
-    default: return null;
-  }
-}
-
-function tryAll(arr, current) {
-  if (Math.abs(current - 24) < 1e-6) return true;
-  if (arr.length === 0) return false;
-  for (let i = 0; i < arr.length; i += 1) {
-    const rest = arr.slice(0, i).concat(arr.slice(i + 1));
-    if (tryAll(rest, arr[i])) return true;
-    if (current !== null) {
-      for (const op of OPERATORS) {
-        const r = applyOp(current, arr[i], op);
-        if (r !== null && tryAll(rest, r)) return true;
-        const r2 = applyOp(arr[i], current, op);
-        if (r2 !== null && tryAll(rest, r2)) return true;
-      }
-    }
-  }
-  return false;
-}
-
-function isSolvable(nums) {
-  // 使用稍宽松的容差（避免浮点边界）
-  return tryAll(nums.map((n) => n * 1.0), null);
-}
-
-function findOneSolution(nums) {
-  const ops = ['', ...OPERATORS, '(', ')'];
-  // 简单输出一个解
-  return trySolve(nums);
-}
-
-function trySolve(nums) {
-  if (nums.length === 0) return '';
-  for (let i = 0; i < nums.length; i += 1) {
-    for (let j = 0; j < nums.length; j += 1) {
-      if (i === j) continue;
-      for (const op of OPERATORS) {
-        const a = nums[i];
-        const b = nums[j];
-        const r = applyOp(a, b, op);
-        if (r === null) continue;
-        const rest = nums.filter((_, idx) => idx !== i && idx !== j);
-        const inner = trySolve([r, ...rest]);
-        if (inner) {
-          return `(${a}${op}${b})${inner.startsWith('(') ? inner : (inner ? '' : '')}`;
-        }
-      }
-    }
-  }
-  return '';
-}
-
-function bestDisplaySolution(nums) {
-  // 输出易于读的解（不保证最短，但能展示思路）
-  // 简单尝试三种两两合并顺序
-  const tries = [];
-  for (let i = 0; i < nums.length - 1; i += 1) {
-    for (let j = i + 1; j < nums.length; j += 1) {
-      for (const op of ['+', '-', '*', '/']) {
-        const a = nums[i];
-        const b = nums[j];
-        const r = applyOp(a, b, op);
-        if (r === null) continue;
-        const rest = nums.filter((_, idx) => idx !== i && idx !== j);
-        const sub = bestDisplaySolution([r, ...rest]);
-        if (sub !== null) {
-          // 用括号保证运算顺序
-          tries.push(`(${a}${op}${b})${rest.length > 1 ? ' → ' + sub : ''}`);
-          return tries[tries.length - 1];
-        }
-      }
-    }
-  }
-  return null;
-}
+import { solve24, isSolvable24 } from './twentyFourSolver.js?v=73aa3bc4c8c1';
 
 export function createTwentyFourGame(root) {
   root.innerHTML = `
@@ -170,7 +77,7 @@ export function createTwentyFourGame(root) {
 
   function ensureSolvable() {
     let attempts = 0;
-    while (!isSolvable(nums) && attempts < 50) {
+    while (!isSolvable24(nums) && attempts < 50) {
       nums = generateDeal();
       attempts += 1;
     }
@@ -241,40 +148,11 @@ export function createTwentyFourGame(root) {
   }
 
   function onHint() {
-    const solution = bestDisplaySolution(nums);
+    const solution = solve24(nums);
     if (solution) {
       messageEl.textContent = `一组解法：${solution} = 24`;
-      inputEl.value = solution.replace(/ → /g, '').replace(/[0-9+\-*/()]+/g, (m) => {
-        // 简单填入核心算式
-        return nums.join('');
-      });
-      // 简化：直接给一个算式骨架，不真的把整个表达式灌进输入框
-      inputEl.value = '';
-      // 找最简单的一组 op: ((a op b) op c) op d
-      const options = [];
-      for (const op1 of ['+', '-', '*', '/']) {
-        for (const op2 of ['+', '-', '*', '/']) {
-          for (const op3 of ['+', '-', '*', '/']) {
-            const [a, b, c, d] = nums;
-            try {
-              const step1 = applyOp(a, b, op1);
-              if (step1 === null) continue;
-              const step2 = applyOp(step1, c, op2);
-              if (step2 === null) continue;
-              const step3 = applyOp(step2, d, op3);
-              if (step3 !== null && Math.abs(step3 - 24) < 1e-6) {
-                options.push(`(((${a}${op1}${b})${op2}${c})${op3}${d}) = 24`);
-              }
-            } catch (e) {
-              // ignore
-            }
-          }
-        }
-      }
-      if (options.length > 0) {
-        inputEl.value = options[0].replace(' = 24', '');
-        expression = inputEl.value;
-      }
+      inputEl.value = solution;
+      expression = solution;
     } else {
       messageEl.textContent = '此组无解。';
     }

@@ -24,7 +24,7 @@ const POSITION_WEIGHTS = [
   [100, -20, 10,  5,  5, 10, -20, 100]
 ];
 
-function createBoard() {
+export function createBoard() {
   const board = Array.from({ length: SIZE }, () => Array(SIZE).fill(null));
   board[3][3] = 'white';
   board[3][4] = 'black';
@@ -62,7 +62,7 @@ function getFlips(board, row, col, player) {
   return flips;
 }
 
-function getValidMoves(board, player) {
+export function getValidMoves(board, player) {
   const moves = [];
   for (let row = 0; row < SIZE; row += 1) {
     for (let col = 0; col < SIZE; col += 1) {
@@ -75,29 +75,11 @@ function getValidMoves(board, player) {
   return moves;
 }
 
-function applyMove(board, move) {
-  board[move.row][move.col] = 'temp';
-  for (const [r, c] of move.flips) {
-    board[r][c] = 'temp';
-  }
-  for (let r = 0; r < SIZE; r += 1) {
-    for (let c = 0; c < SIZE; c += 1) {
-      if (board[r][c] === 'temp') {
-        // 区分：是 move 落点还是 flip
-      }
-    }
-  }
-  // 直接覆盖更清晰
-  for (let r = 0; r < SIZE; r += 1) {
-    for (let c = 0; c < SIZE; c += 1) {
-      if (board[r][c] === 'temp') {
-        board[r][c] = null;
-      }
-    }
-  }
+export function applyMove(board, move) {
+  // 落子与被夹住的棋子全部变成走子方颜色；此前翻子误写成 opponent()，等于没有翻子
   board[move.row][move.col] = move.player;
   for (const [r, c] of move.flips) {
-    board[r][c] = opponent(move.player);
+    board[r][c] = move.player;
   }
 }
 
@@ -105,7 +87,7 @@ function cloneBoard(board) {
   return board.map((row) => row.slice());
 }
 
-function evaluate(board, player) {
+export function evaluate(board, player) {
   const opp = opponent(player);
   let myScore = 0;
   let oppScore = 0;
@@ -128,12 +110,13 @@ function evaluate(board, player) {
   if (myMobility === 0 && oppMobility === 0) {
     const myCount = countPieces(board, player);
     const oppCount = countPieces(board, opp);
+    if (myCount === oppCount) return 0;
     return myCount > oppCount ? 10000 + (myCount - oppCount) : -10000 - (oppCount - myCount);
   }
   return (myScore - oppScore) + (myMobility - oppMobility) * 2;
 }
 
-function countPieces(board, player) {
+export function countPieces(board, player) {
   let n = 0;
   for (let r = 0; r < SIZE; r += 1) {
     for (let c = 0; c < SIZE; c += 1) {

@@ -1,66 +1,4 @@
-/* ============================================================
-   街机动作组专用样式（反应挑战 / 迷宫脱出 / 推箱子）
-   由全局 style.css 拆分而来；进入对应游戏时按需加载。
-   ============================================================ */
 
-/* ============================================================
-   街机动作
-   ============================================================ */
-
-.reaction-stage {
-  flex: 1;
-  min-height: 280px;
-  position: relative;
-  border-radius: 22px;
-  border: 1px solid rgba(126, 178, 224, 0.12);
-  background:
-    radial-gradient(circle at 50% 20%, rgba(74, 176, 224, 0.13), transparent 26%),
-    linear-gradient(180deg, rgba(11, 27, 41, 0.95), rgba(5, 17, 27, 0.98));
-  overflow: hidden;
-}
-
-.reaction-overlay {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  place-content: center;
-  gap: 10px;
-  text-align: center;
-  padding: 24px;
-  background: rgba(3, 10, 18, 0.42);
-  color: var(--text);
-  z-index: 2;
-}
-
-.reaction-overlay strong {
-  font-size: 28px;
-  letter-spacing: 0.4px;
-}
-
-.reaction-overlay span {
-  color: var(--muted);
-  line-height: 1.5;
-}
-
-.reaction-target {
-  position: absolute;
-  width: var(--size, 72px);
-  height: var(--size, 72px);
-  border-radius: 50%;
-  border: 1px solid rgba(255, 204, 126, 0.4);
-  background:
-    radial-gradient(circle at 35% 30%, rgba(255, 250, 224, 0.8), transparent 24%),
-    linear-gradient(180deg, #ffca60, #e15e1c);
-  color: #2d1308;
-  font-size: 18px;
-  font-weight: 700;
-  box-shadow:
-    0 14px 30px rgba(2, 8, 20, 0.4),
-    0 0 24px rgba(255, 170, 70, 0.3),
-    inset 0 1px 0 rgba(255, 255, 255, 0.28);
-  cursor: pointer;
-  animation: target-pop 160ms ease;
-}
 
 @keyframes target-pop {
   from {
@@ -200,105 +138,14 @@
     linear-gradient(180deg, #6edcff, #1679a4);
 }
 
-/* ---------- 反应挑战：飘字 / 待机视觉 / 目标脉冲 ---------- */
-
-.reaction-overlay-icon {
-  font-size: 44px;
-  line-height: 1;
-  filter: drop-shadow(0 6px 14px rgba(2, 8, 20, 0.5));
-}
-
-.reaction-target-glow {
-  position: absolute;
-  width: 220px;
-  height: 220px;
-  left: 50%;
-  top: 50%;
-  transform: translate(-50%, -50%);
-  border-radius: 50%;
-  background: radial-gradient(circle, rgba(255, 170, 70, 0.14), transparent 62%);
-  pointer-events: none;
-}
-
-.reaction-target::after {
-  content: "";
-  position: absolute;
-  inset: -9px;
-  border-radius: 50%;
-  border: 2px dashed rgba(255, 214, 140, 0.65);
-  animation: target-ring 1.6s linear infinite;
-}
-
 @keyframes target-ring {
   from { transform: rotate(0deg); }
   to { transform: rotate(360deg); }
 }
 
-.reaction-float {
-  position: absolute;
-  z-index: 3;
-  font-size: 15px;
-  font-weight: 800;
-  color: #ffe9b8;
-  text-shadow: 0 2px 6px rgba(2, 8, 20, 0.6);
-  pointer-events: none;
-  animation: float-up 600ms ease-out forwards;
-}
-
 @keyframes float-up {
   from { opacity: 1; transform: translateY(0); }
   to { opacity: 0; transform: translateY(-26px); }
-}
-
-/* ---------- 反应挑战 v2：计时条 / 连击 / 炸弹 / 火花 ---------- */
-
-.reaction-timer {
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 4px;
-  background: rgba(8, 16, 30, 0.72);
-  z-index: 2;
-}
-
-.reaction-timer i {
-  display: block;
-  height: 100%;
-  background: linear-gradient(90deg, var(--accent), var(--accent-2));
-  transform-origin: left center;
-  box-shadow: 0 0 10px rgba(53, 226, 197, 0.5);
-}
-
-.reaction-timer i.urgent {
-  background: linear-gradient(90deg, var(--warm), var(--danger));
-  box-shadow: 0 0 10px rgba(255, 111, 111, 0.55);
-}
-
-.reaction-combo {
-  position: absolute;
-  top: 12px;
-  left: 14px;
-  z-index: 3;
-  padding: 6px 13px;
-  border-radius: 999px;
-  font-size: 13px;
-  font-weight: 800;
-  color: #ffe9b8;
-  background: rgba(43, 28, 8, 0.78);
-  border: 1px solid rgba(255, 179, 71, 0.45);
-  box-shadow: 0 6px 18px rgba(2, 8, 20, 0.45);
-  pointer-events: none;
-}
-
-.reaction-combo.max {
-  color: #2d1308;
-  background: linear-gradient(120deg, #ffca60, #e15e1c);
-  border-color: rgba(255, 214, 140, 0.7);
-}
-
-.reaction-combo.bump {
-  animation: combo-bump 180ms ease;
 }
 
 @keyframes combo-bump {
@@ -307,42 +154,9 @@
   100% { transform: scale(1); }
 }
 
-.reaction-targets {
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-}
-
-.reaction-target {
-  z-index: 1;
-}
-
-.reaction-decoy {
-  position: absolute;
-  width: var(--size, 60px);
-  height: var(--size, 60px);
-  border-radius: 50%;
-  border: 1px solid rgba(255, 111, 111, 0.5);
-  background:
-    radial-gradient(circle at 35% 30%, rgba(255, 214, 214, 0.5), transparent 26%),
-    linear-gradient(180deg, #e2503f, #8f1d17);
-  color: #ffe3dc;
-  font-size: 20px;
-  font-weight: 800;
-  cursor: not-allowed;
-  box-shadow:
-    0 12px 26px rgba(2, 8, 20, 0.42),
-    inset 0 1px 0 rgba(255, 255, 255, 0.16);
-  animation: decoy-wobble 1.4s ease-in-out infinite;
-}
-
 @keyframes decoy-wobble {
   0%, 100% { transform: rotate(-6deg); }
   50% { transform: rotate(6deg); }
-}
-
-.reaction-decoy.boom {
-  animation: decoy-boom 360ms ease-out forwards;
 }
 
 @keyframes decoy-boom {
@@ -351,56 +165,9 @@
   100% { transform: scale(0.9); opacity: 0.25; }
 }
 
-.reaction-fx {
-  position: absolute;
-  inset: 0;
-  z-index: 4;
-  pointer-events: none;
-}
-
-.reaction-float.bullseye {
-  color: #7dffb9;
-  font-size: 17px;
-}
-
-.reaction-float.miss {
-  color: #9fb3d9;
-  font-weight: 600;
-}
-
-.reaction-float.bomb {
-  color: #ff9c8a;
-  font-size: 17px;
-}
-
-.reaction-spark {
-  position: absolute;
-  width: 6px;
-  height: 6px;
-  margin: -3px 0 0 -3px;
-  border-radius: 50%;
-  background: #ffd98a;
-  box-shadow: 0 0 8px rgba(255, 217, 138, 0.8);
-  animation: spark-fly 440ms ease-out forwards;
-}
-
-.reaction-spark.bullseye {
-  background: #7dffb9;
-  box-shadow: 0 0 8px rgba(125, 255, 185, 0.8);
-}
-
-.reaction-spark.bomb {
-  background: #ff9c8a;
-  box-shadow: 0 0 10px rgba(255, 156, 138, 0.85);
-}
-
 @keyframes spark-fly {
   from { opacity: 1; transform: translate(0, 0) scale(1); }
   to { opacity: 0; transform: translate(var(--dx, 0px), var(--dy, -30px)) scale(0.5); }
-}
-
-.reaction-stage.shake {
-  animation: reaction-shake 320ms ease;
 }
 
 @keyframes reaction-shake {
@@ -411,7 +178,5 @@
   88% { transform: translateX(2px); }
 }
 
-.reaction-overlay-foot {
-  color: var(--muted-2) !important;
-  font-size: 12.5px;
-}
+/* ---------- 俄罗斯方块 ---------- */
+.ts-stage{display:flex;gap:16px;justify-content:center;align-items:flex-start;min-height:0}.ts-board{display:grid;grid-template-columns:repeat(10,1fr);grid-template-rows:repeat(20,1fr);width:min(300px,72vw);aspect-ratio:1/2;border:3px solid rgba(126,178,224,.35);border-radius:10px;overflow:hidden;background:#050c17;box-shadow:0 16px 34px rgba(2,8,20,.45)}.ts-cell{border:1px solid rgba(126,178,224,.055);min-width:0;min-height:0}.ts-cell.locked,.ts-cell.active{box-shadow:inset 0 2px 0 rgba(255,255,255,.25),inset 0 -2px 0 rgba(0,0,0,.2)}.ts-cell.ghost{border:1px dashed rgba(234,242,255,.28);background:rgba(234,242,255,.055)}.ts-side{display:grid;gap:12px;width:110px}.ts-box{padding:10px;border-radius:13px;background:rgba(8,18,34,.65);border:1px solid rgba(126,178,224,.16);text-align:center}.ts-box header{font-size:12px;color:var(--muted);margin-bottom:8px}.ts-mini{min-height:48px;display:grid;place-items:center}.ts-mini-grid{display:grid;gap:1px}.ts-mini-cell{width:12px;height:12px;border-radius:2px}.ts-mini-empty{color:var(--muted-2)}.ts-controls{display:grid;grid-template-columns:repeat(5,minmax(44px,1fr));gap:7px;max-width:430px;margin:12px auto 0}.ts-controls button{padding:9px 6px}.ts-controls [data-action=soft]{grid-column:3}.tetris-game{overflow:auto}@media(max-width:640px){.ts-stage{gap:8px}.ts-board{width:min(240px,66vw)}.ts-side{width:78px}.ts-box{padding:7px}.ts-controls{grid-template-columns:repeat(3,1fr)}.ts-controls [data-action=soft]{grid-column:auto}}

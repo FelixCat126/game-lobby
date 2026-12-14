@@ -1,8 +1,3 @@
-/* ============================================================
-   益智谜题组专用样式（数独 / 杀手数独 / 数织 / 华容道 / 连连看 / 2048 / 数字拼图 / 水排序 / 猜成语 / 猜数字 / 孔明棋 / 24 点）
-   由全局 style.css 拆分而来；进入对应游戏时按需加载。
-   ============================================================ */
-
 .sudoku-board {
   display: grid;
   grid-template-columns: repeat(9, minmax(0, 1fr));
@@ -47,7 +42,6 @@
     linear-gradient(180deg, rgba(120, 35, 31, 0.94), rgba(63, 19, 18, 0.98));
 }
 
-/* 杀手数独：格子容器 + 笼子和角标 + 单元格按钮 */
 .killer-cell {
   position: relative;
   aspect-ratio: 1;
@@ -91,7 +85,6 @@
   cursor: default;
 }
 
-/* 3×3 宫的粗分隔线（row-group=宫右缘，col-group=宫底缘） */
 .killer-input.row-group {
   border-right: 2px solid rgba(126, 178, 224, 0.5);
 }
@@ -146,46 +139,6 @@
   color: transparent;
   box-shadow: none;
   cursor: default;
-}
-
-.link-board {
-  display: grid;
-  grid-template-columns: repeat(12, minmax(0, 1fr));
-  gap: 4px;
-  max-width: 940px;
-  width: 100%;
-  margin: 6px auto 0;
-  flex-shrink: 0;
-  overflow: auto;
-}
-
-.link-tile {
-  aspect-ratio: 1;
-  border-radius: 10px;
-  border: 1px solid rgba(126, 178, 224, 0.14);
-  background:
-    linear-gradient(180deg, rgba(42, 84, 116, 0.96), rgba(12, 31, 46, 0.98));
-  color: #eef9ff;
-  font-size: clamp(12px, 1.3vw, 18px);
-  font-weight: 800;
-  cursor: pointer;
-  transition: transform 120ms ease, border-color 120ms ease, box-shadow 120ms ease;
-}
-
-.link-tile:hover {
-  transform: translateY(-1px);
-}
-
-.link-tile.selected {
-  border-color: rgba(255, 202, 104, 0.5);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.16),
-    0 0 20px rgba(255, 180, 82, 0.22);
-}
-
-.link-tile.cleared {
-  visibility: hidden;
-  pointer-events: none;
 }
 
 .merge-board {
@@ -257,36 +210,6 @@
   box-shadow: 0 0 0 3px rgba(74, 168, 255, 0.16);
 }
 
-.guess-panel {
-  margin-top: 8px;
-  padding: 18px;
-  border-radius: 18px;
-  border: 1px solid rgba(126, 178, 224, 0.14);
-  background:
-    linear-gradient(180deg, rgba(17, 38, 55, 0.96), rgba(6, 19, 30, 0.98));
-}
-
-.guess-message {
-  margin: 0 0 14px;
-  font-size: 18px;
-  line-height: 1.5;
-}
-
-.guess-history {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-}
-
-.guess-log {
-  border-radius: 999px;
-  padding: 8px 12px;
-  background: rgba(94, 167, 211, 0.14);
-  border: 1px solid rgba(126, 178, 224, 0.18);
-  color: #dff6ff;
-  font-size: 13px;
-}
-
 .water-sort-board {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(72px, 1fr));
@@ -316,7 +239,6 @@
   box-shadow: 0 14px 26px rgba(2, 8, 20, 0.4), 0 0 22px rgba(255, 195, 100, 0.2);
 }
 
-/* 按压时保留选中抬升，避免被全局 button:active 打断 */
 button.tube:active {
   transform: translateY(-4px) scale(0.99);
 }
@@ -350,8 +272,6 @@ button.tube:active {
 .liquid.mint { background: linear-gradient(180deg, #7ff2ca, #23926c); }
 .liquid.sky { background: linear-gradient(180deg, #88daff, #277cae); }
 .liquid.violet { background: linear-gradient(180deg, #d49cff, #7d44ac); }
-
-/* ---------- 华容道 ---------- */
 
 .klotski-area {
   padding: 12px;
@@ -475,8 +395,7 @@ button.tube:active {
     0 10px 24px rgba(2, 8, 20, 0.44);
 }
 
-.klotski-overlay,
-.dots-overlay {
+.klotski-overlay, .dots-overlay {
   position: absolute;
   inset: 0;
   z-index: 5;
@@ -505,8 +424,7 @@ button.tube:active {
   to { opacity: 1; transform: scale(1); }
 }
 
-.klotski-overlay strong,
-.dots-overlay strong {
+.klotski-overlay strong, .dots-overlay strong {
   font-size: clamp(22px, 3vw, 30px);
   background: var(--accent-gradient);
   -webkit-background-clip: text;
@@ -514,14 +432,9 @@ button.tube:active {
   color: transparent;
 }
 
-.klotski-overlay span,
-.dots-overlay span {
+.klotski-overlay span, .dots-overlay span {
   color: var(--muted);
 }
-
-/* ============================================================
-   猜成语
-   ============================================================ */
 
 .idiom-board {
   display: grid;
@@ -584,10 +497,6 @@ button.tube:active {
   border-color: rgba(126, 178, 224, 0.1);
   color: var(--muted-2);
 }
-
-/* ============================================================
-   孔明棋
-   ============================================================ */
 
 .peg-area {
   padding: 12px;
@@ -675,178 +584,11 @@ button.tube:active {
   pointer-events: none;
 }
 
-/* ---------- 猜数字：区间可视化 ---------- */
-
-.guess-stage {
-  display: grid;
-  gap: 16px;
-  justify-items: center;
-  padding: 22px 10px;
-}
-
-.guess-rangebar-wrap {
-  width: min(100%, 560px);
-  display: grid;
-  gap: 7px;
-}
-
-.guess-scale {
-  display: flex;
-  justify-content: space-between;
-  font-size: 10.5px;
-  color: var(--muted-2);
-  font-variant-numeric: tabular-nums;
-  padding: 0 2px;
-}
-
-.guess-rangebar {
-  position: relative;
-  height: 30px;
-  border-radius: 999px;
-  border: 1px solid rgba(126, 178, 224, 0.18);
-  background: rgba(8, 16, 30, 0.8);
-  overflow: visible;
-}
-
-.guess-zone {
-  position: absolute;
-  top: 3px;
-  bottom: 3px;
-  border-radius: 999px;
-  background: linear-gradient(90deg, rgba(53, 226, 197, 0.32), rgba(74, 168, 255, 0.32));
-  border: 1px solid rgba(94, 200, 230, 0.45);
-  box-shadow: 0 0 18px rgba(63, 180, 226, 0.18);
-  transition: left 300ms cubic-bezier(0.32, 0.9, 0.36, 1), width 300ms cubic-bezier(0.32, 0.9, 0.36, 1);
-  min-width: 10px;
-}
-
-.guess-zone.hit {
-  background: linear-gradient(90deg, rgba(70, 214, 151, 0.5), rgba(70, 214, 151, 0.3));
-  border-color: rgba(70, 214, 151, 0.7);
-  box-shadow: 0 0 24px rgba(70, 214, 151, 0.35);
-}
-
-.guess-marks {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-}
-
-.guess-mark {
-  position: absolute;
-  top: 50%;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  transform: translate(-50%, -50%);
-  box-shadow: 0 0 0 2px rgba(5, 10, 22, 0.9);
-}
-
-.guess-mark.low {
-  background: #4aa8ff;
-}
-
-.guess-mark.high {
-  background: #ff8a6b;
-}
-
-.guess-mark.hit {
-  background: #3fe08f;
-  width: 12px;
-  height: 12px;
-  box-shadow: 0 0 0 2px rgba(5, 10, 22, 0.9), 0 0 14px rgba(63, 224, 143, 0.8);
-}
-
-.guess-controls {
-  display: flex;
-  gap: 9px;
-  flex-wrap: wrap;
-  justify-content: center;
-}
-
-/* ---------- 猜数字 v2：教练 / 冷热 / 限次 ---------- */
-
-.guess-actions {
-  gap: 12px;
-}
-
-.guess-actions .difficulty-chips {
-  flex: 0 1 auto;
-}
-
-.guess-coach {
-  margin: 0 0 12px;
-  min-height: 22px;
-  font-size: 13.5px;
-  line-height: 1.55;
-  color: #7ddcb4;
-}
-
-.guess-message {
-  margin: 0 0 8px;
-}
-
-.guess-zone.fail {
-  background: linear-gradient(90deg, rgba(255, 111, 111, 0.4), rgba(126, 34, 26, 0.36));
-  border-color: rgba(255, 135, 116, 0.6);
-  box-shadow: 0 0 20px rgba(255, 111, 111, 0.28);
-}
-
-.guess-log {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 7px;
-}
-
-.guess-log b {
-  font-size: 14.5px;
-  font-variant-numeric: tabular-nums;
-}
-
-.guess-log i {
-  font-style: normal;
-  font-size: 11px;
-  opacity: 0.82;
-}
-
-.guess-log.heat-hot,
-.guess-log.heat-blazing {
-  background: rgba(255, 179, 71, 0.16);
-  border-color: rgba(255, 179, 71, 0.42);
-  color: #ffe3b0;
-}
-
-.guess-log.heat-warm {
-  color: #f2e6c8;
-}
-
-.guess-mark.hot {
-  background: #ffb347;
-  box-shadow: 0 0 0 2px rgba(5, 10, 22, 0.9), 0 0 10px rgba(255, 179, 71, 0.8);
-}
-
 .stat-card strong.urgent {
   color: #ff8a6b;
   text-shadow: 0 0 14px rgba(255, 111, 111, 0.4);
 }
 
-.guess-log.low {
-  color: #a8d4ff;
-}
-
-.guess-log.high {
-  color: #ffc2ae;
-}
-
-.guess-log.hit {
-  color: #b8ffd9;
-  border-color: rgba(63, 224, 143, 0.5);
-  background: rgba(63, 224, 143, 0.14);
-}
-
-/* ===== 修复丢失的游戏棋盘样式（puzzle15/checkers/chinese-checkers/jungle/ludo） ===== */
-
-/* 数字拼图 */
 .p15-board {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -886,3 +628,10 @@ button.tube:active {
   border-radius: 50%;
   background: #ff6b6b;
 }
+
+/* ---------- 24 点 ---------- */
+.tf-cards{display:flex;gap:14px;justify-content:center;flex-wrap:wrap;margin:18px 0}.tf-card{width:82px;height:112px;border-radius:15px;background:linear-gradient(160deg,#fff8e7,#dce8ef);color:#173247;border:1px solid rgba(174,196,210,.65);font-size:38px;font-weight:900;box-shadow:0 12px 24px rgba(2,8,20,.3)}.tf-card.ace{color:#b32c3d}.tf-input{display:flex;justify-content:center;margin:8px 0 14px}.tf-input input{width:min(420px,100%);font-size:17px}
+
+/* ---------- 数织 ---------- */
+.nonogram-stage{overflow:auto;padding:12px;border-radius:16px;background:rgba(6,19,30,.55);border:1px solid rgba(126,178,224,.14);align-self:center;max-width:100%}.nonogram-row{display:grid;gap:2px;width:max-content;margin-bottom:2px}.nonogram-clue-cell{display:flex;align-items:center;justify-content:center;min-height:28px;color:#b9c9de;font-size:11px;font-weight:700;white-space:pre-wrap;text-align:center}.nonogram-row-clue{justify-content:flex-end;padding-right:7px}.nonogram-clues{align-items:end}.nonogram-cell{width:32px;height:32px;min-width:32px;padding:0;border-radius:4px;background:rgba(20,43,66,.8);border:1px solid rgba(126,178,224,.18);box-shadow:none;color:#eaf2ff;font-size:15px}.nonogram-cell.filled{background:linear-gradient(160deg,#54d9bd,#218c83);color:#052b28}.nonogram-cell.marked-x{color:#ff9b8c;background:rgba(80,28,35,.6)}.nonogram-cell:active:not(:disabled){transform:none}
+@media(max-width:640px){.nonogram-cell{width:26px;height:26px;min-width:26px;font-size:12px}.nonogram-clue-cell{font-size:9px}.tf-card{width:66px;height:92px;font-size:30px}}

@@ -21,7 +21,7 @@
   <text x="110" y="152" fill="#79cfff" font-size="28" font-family="Segoe UI, Arial, sans-serif" letter-spacing="6">GAME.CIDER-BAR.COM</text>
   <text x="110" y="252" fill="#f0fbff" font-size="86" font-weight="700" font-family="Segoe UI, Arial, sans-serif">游戏大厅</text>
   <text x="110" y="320" fill="#a7c2d3" font-size="32" font-family="Segoe UI, Arial, sans-serif">中文休闲小游戏合集，打开即玩。</text>
-  <text x="110" y="370" fill="#a7c2d3" font-size="32" font-family="Segoe UI, Arial, sans-serif">贪吃蛇、扫雷、数独、连连看、二十一点等。</text>
+  <text x="110" y="370" fill="#a7c2d3" font-size="32" font-family="Segoe UI, Arial, sans-serif">大富翁、三国杀、掼蛋、五子棋、象棋、二十一点等。</text>
   <g transform="translate(720 140)">
     <rect width="320" height="120" rx="24" fill="url(#card)" stroke="#7ed2ff" stroke-opacity="0.16"/>
     <text x="28" y="48" fill="#d7f6ff" font-size="22" font-family="Segoe UI, Arial, sans-serif">已收录</text>

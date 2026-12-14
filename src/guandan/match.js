@@ -31,7 +31,17 @@ export function createMatch(options = {}) {
 }
 
 export function deal(match, seed) {
-  const deck = shuffle(createDeck());
+  // 支持数字种子或 rng 函数；不传时保持线上随机发牌
+  let rng = Math.random;
+  if (typeof seed === 'function') rng = seed;
+  else if (Number.isFinite(seed)) {
+    let value = seed >>> 0;
+    rng = () => {
+      value = (value * 1664525 + 1013904223) >>> 0;
+      return value / 4294967296;
+    };
+  }
+  const deck = shuffle(createDeck(), rng);
   const hands = [[], [], [], []];
   for (let i = 0; i < deck.length; i += 1) {
     hands[i % 4].push(deck[i]);

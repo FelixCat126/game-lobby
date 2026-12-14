@@ -1,10 +1,3 @@
-/* ============================================================
-   游戏共享响应式（移动端尺寸规则）
-   由全局 style.css 拆分而来；进入需要这些规则的游戏时按需加载。
-   ============================================================ */
-
-/* ---------- 共享音效开关 ---------- */
-
 .sfx-toggle {
   padding: 7px 12px;
   border-radius: 999px;
@@ -32,14 +25,8 @@
     border-radius: 6px;
   }
 
-  .merge-board,
-  .ttt-board {
+  .merge-board, .ttt-board {
     max-width: 100%;
-  }
-
-  .link-board {
-    max-width: 100%;
-    gap: 3px;
   }
 
   .sokoban-board {
@@ -52,9 +39,7 @@
     border-radius: 9px;
   }
 
-  .puzzle15-board,
-  .reversi-board,
-  .maze-board {
+  .puzzle15-board, .reversi-board, .maze-board {
     max-width: 100%;
   }
 
@@ -110,15 +95,6 @@
     padding: 6px;
   }
 
-  .link-board {
-    gap: 2px;
-  }
-
-  .link-tile {
-    border-radius: 7px;
-    font-size: 10px;
-  }
-
   .sokoban-board {
     grid-template-columns: repeat(var(--sokoban-cols), minmax(0, 28px));
     gap: 3px;
@@ -140,9 +116,7 @@
     min-height: 30px;
   }
 
-  .puzzle15-board,
-  .reversi-board,
-  .maze-board {
+  .puzzle15-board, .reversi-board, .maze-board {
     gap: 4px;
     padding: 8px;
   }

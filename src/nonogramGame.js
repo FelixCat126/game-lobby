@@ -293,7 +293,8 @@ export function createNonogramGame(root) {
   function renderBoard() {
     renderStats();
     const rows = [];
-    rows.push(`<div class="nonogram-row nonogram-clues" style="grid-template-columns: ${puzzle.cols}px repeat(${puzzle.cols}, 1fr);">`);
+    const clueWidth = Math.max(52, puzzle.cols * 3);
+    rows.push(`<div class="nonogram-row nonogram-clues" style="grid-template-columns: ${clueWidth}px repeat(${puzzle.cols}, 32px);">`);
     rows.push('<div></div>');
     for (let c = 0; c < puzzle.cols; c += 1) {
       const clues = puzzle.colClues[c];
@@ -305,7 +306,7 @@ export function createNonogramGame(root) {
     for (let r = 0; r < puzzle.rows; r += 1) {
       const clues = puzzle.rowClues[r];
       const cluesText = clues.length === 1 && clues[0] === 0 ? '' : clues.join(' ');
-      rows.push(`<div class="nonogram-row" style="grid-template-columns: ${puzzle.cols}px repeat(${puzzle.cols}, 1fr);">`);
+      rows.push(`<div class="nonogram-row" style="grid-template-columns: ${clueWidth}px repeat(${puzzle.cols}, 32px);">`);
       rows.push(`<div class="nonogram-clue-cell nonogram-row-clue">${cluesText}</div>`);
       for (let c = 0; c < puzzle.cols; c += 1) rows.push(cellHTML(r, c));
       rows.push('</div>');

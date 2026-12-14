@@ -79,7 +79,7 @@ function recordPlay(gameId, stats = {}) {
   }
 
   // 探索：尝试不同款游戏
-  const triedLevels = [3, 5, 10, 20, 30, 35]; // 35 = 当前全馆游戏数
+  const triedLevels = [3, 5, 10, 20, 30, 32]; // 35 = 当前全馆游戏数
   for (const level of triedLevels) {
     const id = `tried-${level}`;
     if (distinctCount >= level && !state[id]) unlock(id);
@@ -107,7 +107,7 @@ function recordPlay(gameId, stats = {}) {
     unlock('card-collector');
   }
 
-  const PUZZLE_GAMES = ['sudoku', 'killer-sudoku', 'nonogram', 'klotski', 'link', '2048', 'guess', 'water-sort', 'idiom', 'peg', 'puzzle15', 'twenty-four'];
+  const PUZZLE_GAMES = ['sudoku', 'killer-sudoku', 'nonogram', 'klotski', '2048', 'water-sort', 'idiom', 'peg', 'puzzle15', 'twenty-four'];
   if (PUZZLE_GAMES.every((g) => counts[g]) && !state['puzzle-master']) {
     unlock('puzzle-master');
   }
@@ -184,7 +184,7 @@ function getProgress() {
 
 /** 各款游戏在哪些成就中可触发 */
 const GAME_ACHIEVEMENT_HOOKS = {
-  snake: [{ id: 'snake-score-100', test: (s) => s.score >= 100 }, { id: 'snake-score-1000', test: (s) => s.score >= 1000 }],
+  snake: [{ id: 'snake-score-100', test: (s) => s.score >= 100 }, { id: 'snake-score-400', test: (s) => s.score >= 400 }],
   yahtzee: [{ id: 'yahtzee-perfect', test: (s) => s.perfect }], // 五子全同
   klotski: [{ id: 'klotski-3min', test: (s) => s.timeMs && s.timeMs < 180000 && s.won }],
   sudoku: [{ id: 'sudoku-10min', test: (s) => s.timeMs && s.timeMs < 600000 && s.won }],
@@ -214,15 +214,6 @@ const GAME_ACHIEVEMENT_HOOKS = {
     { id: 'tetris-four', test: (s) => (s.tetrises || 0) >= 1 },
     { id: 'tetris-tspin', test: (s) => (s.tSpins || 0) >= 1 },
     { id: 'tetris-combo', test: (s) => (s.combo || 0) >= 3 }
-  ],
-  reaction: [
-    { id: 'reaction-combo-15', test: (s) => (s.maxCombo || 0) >= 15 },
-    { id: 'reaction-score-800', test: (s) => (s.score || 0) >= 800 },
-    { id: 'reaction-sweep-clean', test: (s) => s.mode === 'sweep' && (s.score || 0) >= 400 && (s.bombs || 0) === 0 && (s.hits || 0) >= 10 }
-  ],
-  guess: [
-    { id: 'guess-master', test: (s) => s.won && s.max === 1000 && (s.tries || 0) <= 10 },
-    { id: 'guess-sharp', test: (s) => s.won && typeof s.efficiency === 'number' && s.efficiency >= 0.45 }
   ],
   sanguosha: [
     { id: 'sgs-win', test: (s) => s.won },
@@ -258,7 +249,7 @@ const ACHIEVEMENT_DEFS = {
   'tried-10': { icon: '🌍', name: '游戏探索家', desc: '尝试 10 款不同的游戏' },
   'tried-20': { icon: '🗺️', name: '见多识广', desc: '尝试 20 款不同的游戏' },
   'tried-30': { icon: '🛰️', name: '游遍大厅', desc: '尝试 30 款不同的游戏' },
-  'tried-35': { icon: '👑', name: '大厅之皇', desc: '尝试 35 款游戏（已覆盖全馆）' },
+  'tried-32': { icon: '👑', name: '大厅之皇', desc: '尝试 32 款游戏（已覆盖全馆）' },
 
   // 累计局数
   'total-50': { icon: '🥉', name: '小试牛刀', desc: '累计完成 50 局' },
@@ -266,6 +257,8 @@ const ACHIEVEMENT_DEFS = {
   'total-250': { icon: '🥇', name: '资深玩家', desc: '累计完成 250 局' },
   'total-500': { icon: '🏆', name: '大师', desc: '累计完成 500 局' },
   'total-1000': { icon: '✨', name: '传奇', desc: '累计完成 1000 局' },
+
+  'perfectionist': { icon: '💎', name: '完美主义', desc: '以零失误或完美表现完成一局' },
 
   // 速度
   'speed-runner': { icon: '⚡', name: '快枪手', desc: '某款游戏 30 秒内完成一局' },
@@ -275,7 +268,7 @@ const ACHIEVEMENT_DEFS = {
 
   // 专精
   'snake-score-100': { icon: '🐍', name: '蛇行家入门', desc: '贪吃蛇单局破 100' },
-  'snake-score-1000': { icon: '🐲', name: '蛇行家', desc: '贪吃蛇单局破 1000' },
+  'snake-score-400': { icon: '🐲', name: '蛇行家', desc: '贪吃蛇单局破 400' },
   'ttt-3wins': { icon: '⚫', name: '五子三杀', desc: '五子棋累计 3 局获胜' },
   'minesweeper-clear': { icon: '💣', name: '雷区漫步', desc: '扫雷一局不通雷通关' },
   'spider-clear': { icon: '🕷️', name: '蜘蛛大满贯', desc: '蜘蛛纸牌 8 堆收完通关' },
@@ -295,11 +288,6 @@ const ACHIEVEMENT_DEFS = {
   'guandan-head': { icon: '🥇', name: '头游立功', desc: '掼蛋在一局中率先出完手牌（头游）' },
   'guandan-level5': { icon: '📈', name: '连升五级', desc: '掼蛋青队级数达到 5 且完成至少两局' },
   'yahtzee-perfect': { icon: '🎲', name: '骰子之神', desc: '快艇骰子五子同点' },
-  'reaction-combo-15': { icon: '⚡', name: '连击大师', desc: '反应挑战单局打出 15 连击' },
-  'reaction-score-800': { icon: '🎯', name: '神射手', desc: '反应挑战单局 800 分' },
-  'reaction-sweep-clean': { icon: '💣', name: '排雷专家', desc: '排雷模式 400 分且零误触' },
-  'guess-master': { icon: '🧠', name: '千级大师', desc: '在 1-1000 范围 10 次内猜中' },
-  'guess-sharp': { icon: '📐', name: '精准切割', desc: '猜数字获胜且平均每步排除 ≥45% 可能' },
   'sgs-win': { icon: '🗡️', name: '初阵告捷', desc: '三国杀身份局获胜一次' },
   'sgs-lord': { icon: '👑', name: '坐稳江山', desc: '三国杀以主公身份获胜' },
   'sgs-rebel': { icon: '🔥', name: '推翻暴政', desc: '三国杀以反贼身份获胜' },

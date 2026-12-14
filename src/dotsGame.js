@@ -57,19 +57,27 @@ function inBounds(x, y) {
   return x >= 0 && y >= 0 && x < BOXES && y < BOXES;
 }
 
-function givesAwayBox(state, edge) {
+function completesBox(state, edge) {
   return edgeNeighborBoxes(edge).some(([x, y]) => inBounds(x, y) && boxEdgeCount(state, x, y) === 3);
 }
 
-function completesBox(state, edge) {
-  return edgeNeighborBoxes(edge).some(([x, y]) => inBounds(x, y) && boxEdgeCount(state, x, y) === 3);
+/** 走后是否让对手立刻有格可补；与“这一手自己补格”不是一回事 */
+export function givesAwayBox(state, edge, owner = state.current ?? 'two') {
+  const test = cloneState(state);
+  const claimed = applyEdge(test, edge, owner);
+  if (claimed.length > 0) return false;
+  return availableEdges(test).some((next) => completesBox(test, next));
 }
 
 function countSafeEdges(state) {
   return availableEdges(state).filter((edge) => !givesAwayBox(state, edge)).length;
 }
 
-function chooseAiEdge(state, level = 2, rng = Math.random) {
+export function other(side) {
+  return side === 'one' ? 'two' : 'one';
+}
+
+export function chooseAiEdge(state, level = 2, rng = Math.random) {
   const edges = availableEdges(state);
   if (edges.length === 0) {
     return null;
@@ -122,51 +130,54 @@ function chooseAiEdge(state, level = 2, rng = Math.random) {
   return safe2[0];
 }
 
-function applyEdge(stateArg, edge, owner) {
+export function applyEdge(stateArg, edge, owner) {
   // 与 playEdge 相同的状态变更，但作用于任意状态（AI 模拟用）
-  if (edge.type === 'h') {
-    stateArg.hEdges[edge.y][edge.x] = owner;
-  } else {
-    stateArg.vEdges[edge.y][edge.x] = owner;
-  }
+  if (edge.type === 'h') stateArg.hEdges[edge.y][edge.x] = owner;
+  else stateArg.vEdges[edge.y][edge.x] = owner;
+  const claimed = [];
   edgeNeighborBoxes(edge).forEach(([x, y]) => {
     if (inBounds(x, y) && !stateArg.boxes[y][x] && boxEdgeCount(stateArg, x, y) === 4) {
       stateArg.boxes[y][x] = owner;
+      claimed.push({ x, y });
     }
   });
+  // 补格后继续行动；否则换边。行动方必须进入模拟状态与搜索 key。
+  stateArg.current = claimed.length > 0 ? owner : other(owner);
+  return claimed;
+}
+
+function dotsFinished(state) {
+  return state.boxes.every((row) => row.every(Boolean));
 }
 
 function simulateGiveAwayChain(state, edge) {
-  // 模拟下 edge（必然送格）后，对手吃掉 chain 还会迫使我方再送的边数
   const test = cloneState(state);
-  test.current = other(test.current);
-  applyEdge(test, edge, test.current);
+  const mover = state.current ?? 'two';
+  const claimed = applyEdge(test, edge, mover);
+  if (claimed.length > 0) return 0;
   let chain = 0;
   let guard = 0;
-  while (!isFinished(test) && guard < 30) {
-    const oppMoves = availableEdges(test).filter((e) => completesBox(test, e));
-    if (oppMoves.length === 0) break;
-    applyEdge(test, oppMoves[0], test.current);
-    chain += 1;
-    test.current = other(test.current);
+  while (!dotsFinished(test) && guard < 30) {
+    const completing = availableEdges(test).filter((e) => completesBox(test, e));
+    if (completing.length === 0) break;
+    const taken = applyEdge(test, completing[0], test.current);
+    chain += taken.length; // 补格后继续，由 applyEdge 保持同一行动方
   }
   return chain;
 }
 
 function countOpponentOptionsAfter(state, edge) {
   const test = cloneState(state);
-  applyEdge(test, edge, test.current);
-  const opp = other(test.current);
-  // 对手有多少可选边
-  return availableEdgesFor(test, opp).length;
+  applyEdge(test, edge, state.current ?? 'two');
+  return availableEdgesFor(test, test.current).length;
 }
 
-function cloneState(state) {
+export function cloneState(state) {
   return {
     hEdges: state.hEdges.map((row) => row.slice()),
     vEdges: state.vEdges.map((row) => row.slice()),
     boxes: state.boxes.map((row) => row.slice()),
-    current: state.current,
+    current: state.current ?? 'two',
     pending: state.pending,
     turn: state.turn,
     pass: state.pass,
@@ -259,7 +270,8 @@ export function createDotsGame(root) {
     return {
       hEdges: createEdges(BOXES + 1, BOXES),
       vEdges: createEdges(BOXES, BOXES + 1),
-      boxes: Array.from({ length: BOXES }, () => Array(BOXES).fill(null))
+      boxes: Array.from({ length: BOXES }, () => Array(BOXES).fill(null)),
+      current: 'one'
     };
   }
 
@@ -297,9 +309,8 @@ export function createDotsGame(root) {
     }
     const claimed = claimBoxes(edge, owner);
 
-    if (claimed.length === 0) {
-      current = owner === 'one' ? 'two' : 'one';
-    }
+    if (claimed.length === 0) current = other(owner);
+    state.current = current;
 
     render();
 

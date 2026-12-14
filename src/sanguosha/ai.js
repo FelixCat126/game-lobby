@@ -378,9 +378,9 @@ function aiChoice(ctx, player, q) {
     case 'jiefan':
       return 'no';
     case 'fencheng-respond':
-      return p.hand.length ? 'discard' : 'damage';
+      return player.hand.length ? 'discard' : 'damage';
     case 'miewei-respond':
-      return p.equips.weapon ? 'discard' : 'damage';
+      return player.equips.weapon ? 'discard' : 'damage';
     case 'chengxiang':
       return 'no';
     case 'lihuo':

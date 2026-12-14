@@ -626,7 +626,6 @@ body[data-status="gameover"] .status-badge::before {
 
 button,
 .ttt-cell,
-.link-tile,
 .mine-cell,
 .sudoku-cell,
 .puzzle15-tile,

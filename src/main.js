@@ -15,7 +15,6 @@ import { assetUrl } from './manifest.js';
 
 const GAME_MODULES = {
   'snake': ['snakeGame.js', 'createSnakeGame'],
-  'reaction': ['reactionGame.js', 'createReactionGame'],
   'maze': ['mazeGame.js', 'createMazeGame'],
   'sokoban': ['sokobanGame.js', 'createSokobanGame'],
   'sudoku': ['sudokuGame.js', 'createSudokuGame'],
@@ -23,9 +22,7 @@ const GAME_MODULES = {
   'killer-sudoku': ['killerSudokuGame.js', 'createKillerSudokuGame'],
   'nonogram': ['nonogramGame.js', 'createNonogramGame'],
   'klotski': ['klotskiGame.js', 'createKlotskiGame'],
-  'link': ['linkGame.js', 'createLinkGame'],
   '2048': ['game2048.js', 'create2048Game'],
-  'guess': ['guessNumberGame.js', 'createGuessNumberGame'],
   'water-sort': ['waterSortGame.js', 'createWaterSortGame'],
   'idiom': ['idiomGame.js', 'createIdiomGame'],
   'peg': ['pegSolitaireGame.js', 'createPegSolitaireGame'],
@@ -57,10 +54,11 @@ const GAME_STYLES = {
   guandan: ['guandan/guandan.css'],
   blackjack: ['card-games/cards.css', 'shared/game-responsive.css'],
   solitaire: ['card-games/cards.css', 'shared/game-responsive.css'],
+  freecell: ['card-games/cards.css', 'shared/game-responsive.css'],
+  domino: ['card-games/cards.css', 'shared/game-responsive.css'],
   spider: ['card-games/cards.css', 'shared/game-responsive.css'],
   uno: ['card-games/uno.css'],
   snake: ['arcade-games/snake.css'],
-  reaction: ['arcade-games/arcade.css', 'shared/game-responsive.css'],
   maze: ['arcade-games/arcade.css', 'shared/game-responsive.css'],
   sokoban: ['arcade-games/arcade.css', 'shared/game-responsive.css'],
   sudoku: ['puzzle-games/puzzle.css', 'shared/game-responsive.css'],
@@ -68,10 +66,9 @@ const GAME_STYLES = {
   'killer-sudoku': ['puzzle-games/puzzle.css', 'shared/game-responsive.css'],
   nonogram: ['puzzle-games/puzzle.css', 'shared/game-responsive.css'],
   klotski: ['puzzle-games/puzzle.css', 'shared/game-responsive.css'],
-  link: ['puzzle-games/puzzle.css', 'shared/game-responsive.css'],
   2048: ['puzzle-games/puzzle.css', 'shared/game-responsive.css'],
-  guess: ['puzzle-games/puzzle.css', 'shared/game-responsive.css'],
   'water-sort': ['puzzle-games/puzzle.css', 'shared/game-responsive.css'],
+  'twenty-four': ['puzzle-games/puzzle.css', 'shared/game-responsive.css'],
   idiom: ['puzzle-games/puzzle.css', 'shared/game-responsive.css'],
   peg: ['puzzle-games/puzzle.css', 'shared/game-responsive.css'],
   dots: ['board-games/board.css', 'shared/game-responsive.css'],
@@ -82,6 +79,7 @@ const GAME_STYLES = {
   'chinese-checkers': ['board-games/board.css', 'shared/game-responsive.css'],
   jungle: ['board-games/board.css', 'shared/game-responsive.css'],
   ludo: ['board-games/board.css', 'shared/game-responsive.css'],
+  tetris: ['arcade-games/arcade.css', 'shared/game-responsive.css'],
   yahtzee: ['dice-games/dice.css']
 };
 
@@ -167,7 +165,6 @@ const categoryLabelMap = {
 
 const games = [
   { id: 'snake', name: '经典贪吃蛇', icon: '🐍', tag: '街机', category: '街机动作', keywords: ['蛇', '方向键', '生存', '滑动'], summary: '经典生存吃分，速度随得分递增，手机上直接滑动操控。' },
-  { id: 'reaction', name: '反应挑战', icon: '⚡', tag: '手速', category: '街机动作', keywords: ['点击', '反应', '限时', '连击', '排雷'], summary: '20 秒连击倍率点靶：正中靶心加分，排雷模式还得躲开炸弹。' },
   { id: 'maze', name: '迷宫脱出', icon: '🌀', tag: '闯关', category: '街机动作', keywords: ['迷宫', '迷雾', '探索', '方向键'], summary: '迷雾迷宫：只看清周围一格，凭记忆找到出口。' },
   { id: 'sokoban', name: '推箱子', icon: '📦', tag: '闯关', category: '街机动作', keywords: ['箱子', '关卡', '移动', '悔棋'], summary: '把箱子逐个推进目标点，支持键盘和屏幕按钮 + 悔棋。' },
   { id: 'sudoku', name: '数独', icon: '9️⃣', tag: '数字', category: '益智谜题', keywords: ['数字', '九宫格', '填数'], summary: '动态生成 + 唯一解校验、3 档难度持久化。' },
@@ -175,9 +172,7 @@ const games = [
   { id: 'killer-sudoku', name: '杀手数独', icon: '🔪', tag: '数独', category: '益智谜题', keywords: ['杀手', '数独', '虚线笼', '加法'], summary: '数独变体：虚线笼内数字不重复且和等于笼提示。' },
   { id: 'nonogram', name: '数织', icon: '🧩', tag: '逻辑画图', category: '益智谜题', keywords: ['数织', 'Nonogram', '黑白画', '逻辑'], summary: '按行/列提示填涂格子，逐步绘出隐藏的像素画。' },
   { id: 'klotski', name: '华容道', icon: '🧩', tag: '滑块', category: '益智谜题', keywords: ['华容道', '曹操', '滑块', '横刀立马'], summary: '横刀立马/镜像/关羽让路三种可解开布局，送曹操逃出出口。' },
-  { id: 'link', name: '连连看', icon: '🔗', tag: '经典', category: '益智谜题', keywords: ['配对', '消除', '图块'], summary: '10x12 图块阵列，两次转折内连通相同图块即可消除。' },
   { id: '2048', name: '数字合并', icon: '🔢', tag: '合成', category: '益智谜题', keywords: ['2048', '数字', '滑动'], summary: '滑动数字方块，合成更大的数字，手机上滑屏即玩。' },
-  { id: 'guess', name: '猜数字', icon: '🎯', tag: '推理', category: '益智谜题', keywords: ['数字', '猜谜', '区间', '二分'], summary: '冷热提示 + 区间可视化逼近答案，教练逐步点评你的每次切割。' },
   { id: 'water-sort', name: '水排序', icon: '🧪', tag: '休闲', category: '益智谜题', keywords: ['颜色', '试管', '排序'], summary: '把不同颜色液体倒回各自试管，全部归位即可通关。' },
   { id: 'idiom', name: '猜成语', icon: '🀄', tag: '文字', category: '益智谜题', keywords: ['成语', '文字', 'Wordle', '猜词'], summary: '成语版 Wordle：6 次机会，按颜色提示锁定四字答案。' },
   { id: 'peg', name: '孔明棋', icon: '⚪', tag: '单人棋', category: '益智谜题', keywords: ['孔明棋', '独立钻石', '跳棋', '单身贵族'], summary: '经典中空与双空两种可解开布局，挑战只剩一颗且位居中心。' },

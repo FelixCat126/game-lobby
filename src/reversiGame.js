@@ -169,10 +169,104 @@ function alphaBeta(board, player, depth, alpha, beta, maxPlayer, startTime) {
   return best;
 }
 
+export const REVERSI_DIAGNOSTICS = { nodes: 0, completedDepth: 0, elapsedMs: 0, timedOut: false };
+
+function frontierCount(board, player) {
+  let count = 0;
+  for (let r = 0; r < SIZE; r += 1) for (let c = 0; c < SIZE; c += 1) {
+    if (board[r][c] !== player) continue;
+    if (DIRECTIONS.some(([dr, dc]) => inBounds(r + dr, c + dc) && !board[r + dr][c + dc])) count += 1;
+  }
+  return count;
+}
+
+function evaluateStage(board, player) {
+  const empty = SIZE * SIZE - countPieces(board, 'black') - countPieces(board, 'white');
+  const opp = opponent(player);
+  const discDiff = countPieces(board, player) - countPieces(board, opp);
+  const frontier = frontierCount(board, opp) - frontierCount(board, player);
+  const weight = empty <= 14 ? 18 : empty <= 24 ? 4 : 0.4;
+  return evaluate(board, player) + discDiff * weight + frontier * (empty > 14 ? 2 : 0);
+}
+
+function orderedMoves(board, player) {
+  const moves = getValidMoves(board, player);
+  return moves.map((move) => {
+    const next = cloneBoard(board);
+    applyMove(next, { ...move, player });
+    const corner = isCorner(move.row, move.col) ? 100000 : 0;
+    return { ...move, order: corner + evaluateStage(next, player) };
+  }).sort((a, b) => b.order - a.order);
+}
+
+function hardSearch(board, side, depth, alpha, beta, maxPlayer, context) {
+  context.nodes += 1;
+  if ((context.nodes & 63) === 0 && (performance.now() >= context.deadline || context.nodes > context.maxNodes)) throw context.timeout;
+  const moves = getValidMoves(board, side);
+  if (!moves.length) {
+    if (!getValidMoves(board, opponent(side)).length) {
+      const diff = countPieces(board, maxPlayer) - countPieces(board, opponent(maxPlayer));
+      return diff === 0 ? 0 : (diff > 0 ? 100000 + diff : -100000 + diff);
+    }
+    return hardSearch(board, opponent(side), depth, alpha, beta, maxPlayer, context);
+  }
+  if (depth <= 0) return evaluateStage(board, maxPlayer);
+  const key = `${side}:${depth}:` + board.map((row) => row.map((v) => v?.[0] || '.').join('')).join('/');
+  const cached = context.tt.get(key);
+  if (cached !== undefined) return cached;
+  const maximizing = side === maxPlayer;
+  let best = maximizing ? -Infinity : Infinity;
+  for (const move of orderedMoves(board, side)) {
+    const next = cloneBoard(board);
+    applyMove(next, { ...move, player: side });
+    const value = hardSearch(next, opponent(side), depth - 1, alpha, beta, maxPlayer, context);
+    if (maximizing) { best = Math.max(best, value); alpha = Math.max(alpha, best); }
+    else { best = Math.min(best, value); beta = Math.min(beta, best); }
+    if (alpha >= beta) break;
+  }
+  context.tt.set(key, best);
+  return best;
+}
+
+function aiMoveHard(board, player) {
+  const started = performance.now();
+  const empty = SIZE * SIZE - countPieces(board, 'black') - countPieces(board, 'white');
+  const context = { nodes: 0, deadline: started + 320, maxNodes: 180000, tt: new Map(), timeout: {} };
+  let best = orderedMoves(board, player)[0] ?? null;
+  const maxDepth = empty <= 12 ? 18 : 8;
+  for (let depth = 4; depth <= maxDepth; depth += 1) {
+    let candidate = best;
+    let value = -Infinity;
+    let complete = true;
+    try {
+      for (const move of orderedMoves(board, player)) {
+        const next = cloneBoard(board);
+        applyMove(next, { ...move, player });
+        const score = hardSearch(next, opponent(player), depth - 1, -Infinity, Infinity, player, context);
+        if (score > value) { value = score; candidate = move; }
+      }
+    } catch (error) {
+      if (error !== context.timeout) throw error;
+      complete = false;
+    }
+    if (!complete) break;
+    best = candidate;
+    Object.assign(REVERSI_DIAGNOSTICS, { completedDepth: depth });
+    if (empty <= 12 && depth >= empty) break;
+  }
+  Object.assign(REVERSI_DIAGNOSTICS, {
+    nodes: context.nodes,
+    elapsedMs: performance.now() - started,
+    timedOut: performance.now() >= context.deadline || context.nodes > context.maxNodes
+  });
+  return best;
+}
+
 export function aiMove(board, player, level = 2) {
   const startTime = performance.now();
   const moves = getValidMoves(board, player);
   if (moves.length === 0) return null;
+  if (level === 3) return aiMoveHard(board, player);
 
   if (level === 1) {
     // 入门：按位置与翻子粗评，在前几名中随机，给新手机会
@@ -185,7 +279,7 @@ export function aiMove(board, player, level = 2) {
   }
 
   const emptyCount = SIZE * SIZE - countPieces(board, 'black') - countPieces(board, 'white');
-  const depth = emptyCount <= 12 ? (level === 3 ? 10 : 8) : (level === 3 ? 6 : 4);
+  const depth = emptyCount <= 12 ? 8 : 4;
   let best = -Infinity;
   let bestMove = null;
   for (const move of moves) {
@@ -454,7 +548,7 @@ export function createReversiGame(root) {
       if (mode === 'pvp') return { won: false }; // 本地双人没有「我方」
       // ai-black = 人 vs AI（你黑）；ai-white = 你白
       const humanColor = mode === 'ai-black' ? 'black' : 'white';
-      return { won: humanColor === 'black' ? black > white : white > black, score: humanColor === 'black' ? black : white };
+      return { won: humanColor === 'black' ? black > white : white > black, score: humanColor === 'black' ? black : white, level };
     }
   };
 }

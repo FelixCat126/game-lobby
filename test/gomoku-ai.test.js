@@ -94,3 +94,30 @@ test('大师档单步耗时可接受（< 400ms）', () => {
   assert.ok(move);
   assert.ok(ms < 400, `耗时 ${ms.toFixed(0)}ms`);
 });
+
+import { analyzeThreats, findVCF, AI_DIAGNOSTICS } from '../src/gomokuAi.js';
+
+test('双活三被识别为双威胁', () => {
+  const board = empty();
+  place(board, [[7, 5], [7, 6], [5, 7], [6, 7]], 'sun');
+  const threat = analyzeThreats(board, 7, 7, 'sun');
+  assert.ok(threat.openThrees >= 2);
+  assert.ok(threat.doubleThreat);
+});
+
+test('VCF 返回合法强制序列且搜索不修改原棋盘', () => {
+  const board = empty();
+  place(board, [[7, 3], [7, 4], [7, 5], [6, 4]], 'sun');
+  place(board, [[8, 3], [8, 5], [9, 4]], 'moon');
+  const before = JSON.stringify(board);
+  const sequence = findVCF(board, 'sun', 8, 5000);
+  if (sequence) {
+    assert.equal(sequence.length % 2, 1);
+    assert.equal(board[sequence[0].row][sequence[0].col], '');
+  }
+  assert.equal(JSON.stringify(board), before);
+  const move = chooseMove(board, 'sun', 3);
+  assert.ok(move);
+  assert.equal(JSON.stringify(board), before);
+  assert.ok(AI_DIAGNOSTICS.elapsedMs >= 0);
+});

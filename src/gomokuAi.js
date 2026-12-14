@@ -1,39 +1,22 @@
-/**
- * 五子棋 AI（gomokuAi.js）— 纯逻辑，不碰 DOM
- *
- * 三档强度：
- *   1 入门：一步贪心（能赢就赢、能堵就堵，否则按棋型打分，带一点随机）
- *   2 进阶：两层搜索（我走一步 → 对手最强回应）
- *   3 大师：三层 alpha-beta + 候选排序
- *
- * 棋型打分按「连子数 × 两端是否空」计：连五 > 活四 > 冲四 > 活三 > 眠三 > 活二 …
- */
+/** 五子棋 AI：棋型评估 + 强制威胁（VCF）+ 有预算的迭代加深搜索 */
 
 export const SIZE = 15;
 export const CONNECT = 5;
 const DIRS = [[1, 0], [0, 1], [1, 1], [1, -1]];
-
 const inBounds = (row, col) => row >= 0 && row < SIZE && col >= 0 && col < SIZE;
 
-/** 以 (row, col) 为一端，沿方向数同色连子，并统计两端是否为空 */
+export const AI_DIAGNOSTICS = { nodes: 0, completedDepth: 0, elapsedMs: 0, timedOut: false, vcf: false };
+
 function lineInfo(board, row, col, dr, dc, player) {
   let count = 1;
   let openEnds = 0;
   let r = row + dr;
   let c = col + dc;
-  while (inBounds(r, c) && board[r][c] === player) {
-    count += 1;
-    r += dr;
-    c += dc;
-  }
+  while (inBounds(r, c) && board[r][c] === player) { count += 1; r += dr; c += dc; }
   if (inBounds(r, c) && board[r][c] === '') openEnds += 1;
   r = row - dr;
   c = col - dc;
-  while (inBounds(r, c) && board[r][c] === player) {
-    count += 1;
-    r -= dr;
-    c -= dc;
-  }
+  while (inBounds(r, c) && board[r][c] === player) { count += 1; r -= dr; c -= dc; }
   if (inBounds(r, c) && board[r][c] === '') openEnds += 1;
   return { count, openEnds };
 }
@@ -46,7 +29,6 @@ function shapeScore(count, openEnds) {
   return openEnds === 2 ? 10 : 2;
 }
 
-/** 在 (row, col) 落下 player 后，这一点的棋型分（用于选点与局面评估） */
 export function scorePoint(board, row, col, player) {
   let score = 0;
   for (const [dr, dc] of DIRS) {
@@ -56,31 +38,31 @@ export function scorePoint(board, row, col, player) {
   return score;
 }
 
-/** 这一手是否直接连成五子 */
 export function isWinningMove(board, row, col, player) {
-  for (const [dr, dc] of DIRS) {
-    const { count } = lineInfo(board, row, col, dr, dc, player);
-    if (count >= CONNECT) return true;
-  }
-  return false;
+  return DIRS.some(([dr, dc]) => lineInfo(board, row, col, dr, dc, player).count >= CONNECT);
 }
 
-/** 局面评估（站在 player 视角）：双方棋型分之差，轮到谁走谁略占优 */
+/** 每条连子只从起点计一次，避免同一串按棋子数量重复加权 */
 export function evaluateBoard(board, player, opponent) {
   let score = 0;
   for (let row = 0; row < SIZE; row += 1) {
     for (let col = 0; col < SIZE; col += 1) {
       const stone = board[row][col];
       if (!stone) continue;
-      // 只数每条连子的起点，避免同一串被重复计分
-      const value = scorePoint(board, row, col, stone);
-      score += stone === player ? value : -value * 1.1;
+      let value = 0;
+      for (const [dr, dc] of DIRS) {
+        const pr = row - dr;
+        const pc = col - dc;
+        if (inBounds(pr, pc) && board[pr][pc] === stone) continue;
+        const { count, openEnds } = lineInfo(board, row, col, dr, dc, stone);
+        value += shapeScore(count, openEnds);
+      }
+      score += stone === player ? value : -value * 1.08;
     }
   }
   return score;
 }
 
-/** 候选点：已有棋子周围 2 格内的空位；空盘时给天元 */
 export function candidateMoves(board) {
   const moves = [];
   let hasStone = false;
@@ -107,82 +89,235 @@ export function candidateMoves(board) {
   });
 }
 
-/** 选点：先看这一步落下后的攻防价值（攻 1.0 / 防 1.15），用于排序与入门档 */
 function rankedMoves(board, player, opponent) {
-  return candidateMoves(board)
-    .map((move) => {
-      const attack = scorePoint(board, move.row, move.col, player);
-      const defense = scorePoint(board, move.row, move.col, opponent);
-      return { ...move, attack, defense, weight: attack + defense * 1.15 };
-    })
-    .sort((a, b) => b.weight - a.weight);
+  return candidateMoves(board).map((move) => {
+    const attack = scorePoint(board, move.row, move.col, player);
+    const defense = scorePoint(board, move.row, move.col, opponent);
+    return { ...move, attack, defense, weight: attack + defense * 1.15 };
+  }).sort((a, b) => b.weight - a.weight);
 }
 
-function search(board, player, opponent, depth, alpha, beta, maximizing, width) {
-  if (depth === 0) return evaluateBoard(board, player, opponent);
-  const moves = rankedMoves(board, maximizing ? player : opponent, maximizing ? opponent : player).slice(0, width);
-  if (moves.length === 0) return 0;
+/** 含跳四：任一五格窗口已有 4 子 1 空，就形成下一手连五威胁 */
+function hasFourThreat(line, player, opponent) {
+  for (let start = 0; start + CONNECT <= line.length; start += 1) {
+    let own = 0;
+    let empty = 0;
+    let blocked = false;
+    for (let i = start; i < start + CONNECT; i += 1) {
+      if (line[i] === player) own += 1;
+      else if (line[i] === '') empty += 1;
+      else blocked = true;
+    }
+    if (!blocked && own === 4 && empty === 1) return true;
+  }
+  return false;
+}
+
+export function analyzeThreats(board, row, col, player) {
+  const opponent = player === 'sun' ? 'moon' : 'sun';
+  const original = board[row][col];
+  board[row][col] = player;
+  let fours = 0;
+  let openThrees = 0;
+  for (const [dr, dc] of DIRS) {
+    const line = [];
+    for (let step = -4; step <= 4; step += 1) {
+      const r = row + dr * step;
+      const c = col + dc * step;
+      line.push(inBounds(r, c) ? board[r][c] : opponent);
+    }
+    if (hasFourThreat(line, player, opponent)) fours += 1;
+    const info = lineInfo(board, row, col, dr, dc, player);
+    if (info.count === 3 && info.openEnds === 2) openThrees += 1;
+  }
+  board[row][col] = original;
+  return { fours, openThrees, doubleThreat: fours >= 2 || openThrees >= 2 || (fours > 0 && openThrees > 0) };
+}
+
+function immediateWins(board, player, limit = 4) {
+  const wins = [];
+  for (const move of candidateMoves(board)) {
+    board[move.row][move.col] = player;
+    const won = isWinningMove(board, move.row, move.col, player);
+    board[move.row][move.col] = '';
+    if (won) {
+      wins.push(move);
+      if (wins.length >= limit) break;
+    }
+  }
+  return wins;
+}
+
+/** 连续冲四/双威胁搜索；返回先手序列，找不到返回 null */
+export function findVCF(board, player, maxDepth = 8, nodeBudget = 5000) {
+  const work = board.map((row) => [...row]);
+  const opponent = player === 'sun' ? 'moon' : 'sun';
+  let nodes = 0;
+
+  function dfs(side, depth) {
+    nodes += 1;
+    if (nodes > nodeBudget || depth <= 0) return null;
+    const wins = immediateWins(work, side, 1);
+    if (wins.length) return [wins[0]];
+    const otherSide = side === 'sun' ? 'moon' : 'sun';
+    const forcing = rankedMoves(work, side, otherSide).map((move) => {
+      const threat = analyzeThreats(work, move.row, move.col, side);
+      return { ...move, threat };
+    }).filter((move) => move.threat.fours > 0 || move.threat.doubleThreat)
+      .sort((a, b) => (b.threat.fours - a.threat.fours) || (b.weight - a.weight)).slice(0, 12);
+
+    for (const move of forcing) {
+      work[move.row][move.col] = side;
+      if (isWinningMove(work, move.row, move.col, side)) {
+        work[move.row][move.col] = '';
+        return [{ row: move.row, col: move.col }];
+      }
+      // 对手若已有直接胜，当前强制手不成立
+      if (immediateWins(work, otherSide, 1).length) {
+        work[move.row][move.col] = '';
+        continue;
+      }
+      const replies = immediateWins(work, side, 3);
+      if (replies.length >= 2) {
+        work[move.row][move.col] = '';
+        return [{ row: move.row, col: move.col }]; // 双杀，对手只能挡一个
+      }
+      if (replies.length === 0 && !move.threat.doubleThreat) {
+        work[move.row][move.col] = '';
+        continue;
+      }
+      const blocks = replies.length === 1 ? replies : candidateMoves(work).filter((candidate) => {
+        const threat = analyzeThreats(work, candidate.row, candidate.col, otherSide);
+        return threat.fours > 0 || threat.doubleThreat;
+      }).slice(0, 3);
+      for (const block of blocks) {
+        if (work[block.row][block.col] !== '') continue;
+        work[block.row][block.col] = otherSide;
+        const sub = dfs(side, depth - 2);
+        work[block.row][block.col] = '';
+        if (sub) {
+          work[move.row][move.col] = '';
+          return [{ row: move.row, col: move.col }, { row: block.row, col: block.col }, ...sub];
+        }
+      }
+      work[move.row][move.col] = '';
+    }
+    return null;
+  }
+
+  return dfs(player, maxDepth);
+}
+
+function boardKey(board, side, depth) {
+  return `${depth}:${side}:` + board.map((row) => row.map((cell) => cell || '.').join('')).join('/');
+}
+
+function searchHard(board, player, opponent, depth, alpha, beta, maximizing, width, context) {
+  if (context.nodes >= context.maxNodes || performance.now() >= context.deadline) throw context.timeout;
+  context.nodes += 1;
   const side = maximizing ? player : opponent;
+  const key = boardKey(board, side, depth);
+  const cached = context.tt.get(key);
+  if (cached !== undefined) return cached;
+  if (depth === 0) return evaluateBoard(board, player, opponent);
+  const moves = rankedMoves(board, side, maximizing ? opponent : player).slice(0, width);
+  if (!moves.length) return 0;
   let best = maximizing ? -Infinity : Infinity;
   for (const move of moves) {
     board[move.row][move.col] = side;
     let value;
-    if (isWinningMove(board, move.row, move.col, side)) {
-      value = maximizing ? 100000 + depth * 1000 : -(100000 + depth * 1000);
-    } else {
-      value = search(board, player, opponent, depth - 1, alpha, beta, !maximizing, width);
+    try {
+      const won = isWinningMove(board, move.row, move.col, side);
+      value = won ? (maximizing ? 100000 + depth * 1000 : -(100000 + depth * 1000))
+        : searchHard(board, player, opponent, depth - 1, alpha, beta, !maximizing, width, context);
+    } finally {
+      board[move.row][move.col] = ''; // 超时抛回也必须逐层还原
     }
-    board[move.row][move.col] = '';
-    if (maximizing) {
-      if (value > best) best = value;
-      if (best > alpha) alpha = best;
-    } else {
-      if (value < best) best = value;
-      if (best < beta) beta = best;
-    }
+    if (maximizing) { best = Math.max(best, value); alpha = Math.max(alpha, best); }
+    else { best = Math.min(best, value); beta = Math.min(beta, best); }
     if (alpha >= beta) break;
   }
+  context.tt.set(key, best);
   return best;
 }
 
-/**
- * 为 player 选一步。level: 1 入门 / 2 进阶 / 3 大师。
- * 返回 { row, col }；棋盘已满时返回 null。
- */
 export function chooseMove(board, player, level = 2, rng = Math.random) {
   const opponent = player === 'sun' ? 'moon' : 'sun';
   const ranked = rankedMoves(board, player, opponent);
-  if (ranked.length === 0) return null;
-
-  // 1) 能连五就直接赢
+  if (!ranked.length) return null;
   const win = ranked.find((move) => move.attack >= 100000);
   if (win) return { row: win.row, col: win.col };
-  // 2) 对手下一步能连五就堵
   const block = ranked.find((move) => move.defense >= 100000);
   if (block) return { row: block.row, col: block.col };
-
   if (level <= 1) {
-    // 入门：前几名里随机挑一个，别那么准
     const top = ranked.slice(0, Math.min(3, ranked.length));
     const pick = top[Math.floor(rng() * top.length)];
     return { row: pick.row, col: pick.col };
   }
 
-  const depth = level === 2 ? 2 : 3;
-  const width = level === 2 ? 10 : 12;
-  const work = board.map((row) => [...row]);
-  let best = ranked[0];
-  let bestValue = -Infinity;
-  for (const move of ranked.slice(0, width)) {
-    work[move.row][move.col] = player;
-    const value = isWinningMove(work, move.row, move.col, player)
-      ? 100000
-      : search(work, player, opponent, depth - 1, -Infinity, Infinity, false, width);
-    work[move.row][move.col] = '';
-    if (value > bestValue) {
-      bestValue = value;
-      best = move;
+  const started = performance.now();
+  Object.assign(AI_DIAGNOSTICS, { nodes: 0, completedDepth: 0, elapsedMs: 0, timedOut: false, vcf: false });
+  if (level === 3) {
+    const ownVcf = findVCF(board, player, 8, 3500);
+    if (ownVcf?.length) {
+      AI_DIAGNOSTICS.vcf = true;
+      AI_DIAGNOSTICS.elapsedMs = performance.now() - started;
+      return ownVcf[0];
+    }
+    const enemyVcf = findVCF(board, opponent, 6, 1800);
+    if (enemyVcf?.length && board[enemyVcf[0].row][enemyVcf[0].col] === '') {
+      AI_DIAGNOSTICS.vcf = true;
+      AI_DIAGNOSTICS.elapsedMs = performance.now() - started;
+      return enemyVcf[0];
     }
   }
+
+  const work = board.map((row) => [...row]);
+  if (level === 2) {
+    let best = ranked[0];
+    let bestValue = -Infinity;
+    for (const move of ranked.slice(0, 10)) {
+      work[move.row][move.col] = player;
+      const value = isWinningMove(work, move.row, move.col, player) ? 100000
+        : searchHard(work, player, opponent, 1, -Infinity, Infinity, false, 10, {
+          nodes: 0, maxNodes: 100000, deadline: Infinity, tt: new Map(), timeout: {}
+        });
+      work[move.row][move.col] = '';
+      if (value > bestValue) { bestValue = value; best = move; }
+    }
+    AI_DIAGNOSTICS.elapsedMs = performance.now() - started;
+    return { row: best.row, col: best.col };
+  }
+
+  const context = { nodes: 0, maxNodes: 90000, deadline: started + 280, tt: new Map(), timeout: {} };
+  let best = ranked[0];
+  for (let depth = 3; depth <= 5; depth += 1) {
+    let iterationBest = best;
+    let iterationValue = -Infinity;
+    let complete = true;
+    try {
+      const ordered = [best, ...ranked.filter((move) => move !== best)];
+      for (const move of ordered.slice(0, 12)) {
+        work[move.row][move.col] = player;
+        let value;
+        try {
+          value = searchHard(work, player, opponent, depth - 1, -Infinity, Infinity, false, depth >= 5 ? 9 : 11, context);
+        } finally {
+          work[move.row][move.col] = '';
+        }
+        if (value > iterationValue) { iterationValue = value; iterationBest = move; }
+      }
+    } catch (error) {
+      if (error !== context.timeout) throw error;
+      complete = false;
+    }
+    // 清理超时分支可能留在工作盘上的棋子
+    for (const move of ranked) work[move.row][move.col] = board[move.row][move.col];
+    if (!complete) { AI_DIAGNOSTICS.timedOut = true; break; }
+    best = iterationBest;
+    AI_DIAGNOSTICS.completedDepth = depth;
+  }
+  AI_DIAGNOSTICS.nodes = context.nodes;
+  AI_DIAGNOSTICS.elapsedMs = performance.now() - started;
   return { row: best.row, col: best.col };
 }

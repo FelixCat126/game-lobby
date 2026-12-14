@@ -77,11 +77,79 @@ export function other(side) {
   return side === 'one' ? 'two' : 'one';
 }
 
+export const DOTS_DIAGNOSTICS = { nodes: 0, completedDepth: 0, exact: false };
+
+function boxDiff(state, owner) {
+  let mine = 0;
+  let theirs = 0;
+  for (const row of state.boxes) for (const side of row) {
+    if (side === owner) mine += 1;
+    else if (side) theirs += 1;
+  }
+  return mine - theirs;
+}
+
+function orderedDotEdges(state) {
+  return availableEdges(state).map((edge) => {
+    const test = cloneState(state);
+    const claimed = applyEdge(test, edge, state.current);
+    return { edge, order: claimed.length * 100 - (givesAwayBox(state, edge, state.current) ? 10 : 0) };
+  }).sort((a, b) => b.order - a.order).map((entry) => entry.edge);
+}
+
+function dotsSearch(state, rootOwner, depth, alpha, beta, context) {
+  context.nodes += 1;
+  if (context.nodes > context.maxNodes) throw context.timeout;
+  if (dotsFinished(state)) return boxDiff(state, rootOwner) * 1000;
+  if (depth <= 0) {
+    const diff = boxDiff(state, rootOwner);
+    const turnBonus = state.current === rootOwner ? 2 : -2;
+    return diff * 100 + turnBonus;
+  }
+  const key = `${depth}:${state.current}:${rootOwner}:` + state.hEdges.flat().map((v) => v?.[0] || '.').join('') + '/' + state.vEdges.flat().map((v) => v?.[0] || '.').join('') + '/' + state.boxes.flat().map((v) => v?.[0] || '.').join('');
+  const cached = context.tt.get(key);
+  if (cached !== undefined) return cached;
+  const maximizing = state.current === rootOwner;
+  let best = maximizing ? -Infinity : Infinity;
+  for (const edge of orderedDotEdges(state)) {
+    const next = cloneState(state);
+    applyEdge(next, edge, state.current);
+    const value = dotsSearch(next, rootOwner, depth - 1, alpha, beta, context);
+    if (maximizing) { best = Math.max(best, value); alpha = Math.max(alpha, best); }
+    else { best = Math.min(best, value); beta = Math.min(beta, best); }
+    if (alpha >= beta) break;
+  }
+  context.tt.set(key, best);
+  return best;
+}
+
+function chooseDotsMaster(state) {
+  const remaining = availableEdges(state);
+  const exact = remaining.length <= 10;
+  const depth = exact ? remaining.length * 2 + 2 : 3;
+  const context = { nodes: 0, maxNodes: exact ? 80000 : 18000, tt: new Map(), timeout: {} };
+  let best = remaining[0];
+  let bestValue = -Infinity;
+  let complete = true;
+  try {
+    for (const edge of orderedDotEdges(state)) {
+      const next = cloneState(state);
+      applyEdge(next, edge, state.current);
+      const value = dotsSearch(next, state.current === 'two' ? 'two' : 'one', depth - 1, -Infinity, Infinity, context);
+      if (value > bestValue) { bestValue = value; best = edge; }
+    }
+  } catch (error) {
+    if (error !== context.timeout) throw error;
+    complete = false;
+  }
+  Object.assign(DOTS_DIAGNOSTICS, { nodes: context.nodes, completedDepth: complete ? depth : 0, exact: exact && complete });
+  return best;
+}
+
 export function chooseAiEdge(state, level = 2, rng = Math.random) {
   const edges = availableEdges(state);
-  if (edges.length === 0) {
-    return null;
-  }
+  if (edges.length === 0) return null;
+  if (level === 3) return chooseDotsMaster(state);
 
   // 1) 能直接补格 → 必下
   const completing = edges.filter((edge) => completesBox(state, edge));
@@ -95,19 +163,6 @@ export function chooseAiEdge(state, level = 2, rng = Math.random) {
     const pool = safe.length ? safe : edges;
     return pool[Math.floor(rng() * pool.length)];
   }
-  if (level === 3) {
-    // 大师：逐边模拟，重点看对手下一手能吃几格，以及留下多少安全边
-    const scored = edges.map((edge) => {
-      const test = cloneState(state);
-      applyEdge(test, edge, 'two');
-      const opponentCompletes = availableEdges(test).filter((next) => completesBox(test, next)).length;
-      const remainingSafe = countSafeEdges(test);
-      const chain = opponentCompletes > 0 ? simulateGiveAwayChain(test, availableEdges(test)[0]) : 0;
-      return { edge, score: -opponentCompletes * 120 - chain * 35 + remainingSafe * 2 + rng() * 0.01 };
-    }).sort((a, b) => b.score - a.score);
-    return scored[0].edge;
-  }
-
   const safe2 = safe;
   if (safe2.length === 0) {
     // 全要送格：选后续链路最短的（少送一格算一格）

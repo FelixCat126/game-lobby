@@ -3,7 +3,7 @@
  * - 人机模式带三档 AI（入门贪心 / 进阶两层 / 大师三层 alpha-beta），AI 逻辑在 gomokuAi.js
  * - 落子后高亮最后一手；胜负按连成 5 子判定
  */
-import { SIZE, chooseMove, isWinningMove } from './gomokuAi.js?v=b76d30b5bb4f';
+import { SIZE, chooseMove, isWinningMove } from './gomokuAi.js?v=26f3f5636d7a';
 
 const PLAYERS = {
   sun: { symbol: '●', label: '黑子' },

@@ -152,13 +152,34 @@ function distanceToGoal(player, q, r) {
   return Math.min(...CAMPS[(player + 3) % 6].map(([tq, tr]) => hexDistance(q, r, tq, tr)));
 }
 
+function teamDistance(state, player) {
+  return state.pieces.filter((piece) => piece.player === player)
+    .reduce((sum, piece) => sum + distanceToGoal(player, piece.q, piece.r), 0);
+}
+
+function followUpImprovement(state, player) {
+  let best = 0;
+  const before = teamDistance(state, player);
+  for (const piece of state.pieces.filter((p) => p.player === player)) {
+    for (const move of getMoves(state, piece)) {
+      const from = [piece.q, piece.r];
+      applyMove(state, piece, move);
+      const gain = before - teamDistance(state, player);
+      applyMove(state, piece, { to: from });
+      best = Math.max(best, gain);
+    }
+  }
+  return best;
+}
+
 export function aiMove(state, level = 2, rng = Math.random) {
-  const candidates = state.pieces.filter((p) => p.player === state.current && !isTarget(state.current, p.q, p.r));
+  const candidates = state.pieces.filter((p) => p.player === state.current);
   const options = [];
   for (const piece of candidates) {
     for (const move of getMoves(state, piece)) {
       const [tq, tr] = move.to;
       const [sq, sr] = [piece.q, piece.r];
+      if (isTarget(state.current, sq, sr) && !isTarget(state.current, tq, tr)) continue;
       const goal = HEX_DIRS[(state.current + 3) % 6];
       const progress = (tq - sq) * goal[0] + (tr - sr) * goal[1];
       options.push({ piece, move, progress });
@@ -179,17 +200,40 @@ export function aiMove(state, level = 2, rng = Math.random) {
     const { piece, move } = option;
     let score;
     if (level === 3) {
-      // 大师：按六边形真实距离评估，优先长跳与入营，而不是只看一步方向
-      const before = distanceToGoal(state.current, piece.q, piece.r);
-      const after = distanceToGoal(state.current, move.to[0], move.to[1]);
-      score = (before - after) * 12 + (move.kind === 'jump' ? 4 : 0)
-        + (isTarget(state.current, move.to[0], move.to[1]) ? 60 : 0) + rng() * 0.05;
+      const before = teamDistance(state, state.current);
+      const from = [piece.q, piece.r];
+      applyMove(state, piece, move);
+      const after = teamDistance(state, state.current);
+      applyMove(state, piece, { to: from });
+      const ownBefore = distanceToGoal(state.current, piece.q, piece.r);
+      const ownAfter = distanceToGoal(state.current, move.to[0], move.to[1]);
+      score = (before - after) * 5 + (ownBefore - ownAfter) * 8 + (move.kind === 'jump' ? 4 : 0)
+        + (isTarget(state.current, move.to[0], move.to[1]) ? 45 : 0) + rng() * 0.05;
     } else {
       score = option.progress + (move.kind === 'jump' ? 0.5 : 0) + rng() * 0.1;
     }
     if (score > bestScore) {
       bestScore = score;
       best = option;
+    }
+  }
+  if (level === 3 && best) {
+    const ranked = options.map((option) => {
+      const before = teamDistance(state, state.current);
+      const from = [option.piece.q, option.piece.r];
+      applyMove(state, option.piece, option.move);
+      const gain = before - teamDistance(state, state.current);
+      applyMove(state, option.piece, { to: from });
+      return { option, gain };
+    }).sort((a, b) => b.gain - a.gain).slice(0, 6);
+    let bestRoute = -Infinity;
+    for (const { option, gain } of ranked) {
+      const from = [option.piece.q, option.piece.r];
+      applyMove(state, option.piece, option.move);
+      const follow = followUpImprovement(state, state.current);
+      applyMove(state, option.piece, { to: from });
+      const route = gain * 5 + follow * 1.2 + (option.move.kind === 'jump' ? 4 : 0);
+      if (route > bestRoute) { bestRoute = route; best = option; }
     }
   }
   return best;

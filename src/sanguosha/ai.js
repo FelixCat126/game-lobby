@@ -129,12 +129,18 @@ export function bestEnemy(ctx, player, candidates = null) {
   const lordSide = player.identity === 'lord' || player.identity === 'loyal';
   if (aiLevel(ctx) === 1 && list.length) return list[Math.floor(ctx.state.rng() * list.length)];
   if (aiLevel(ctx) === 3 && list.length) {
+    const lord = lordPlayer(ctx.state);
+    if (player.identity === 'rebel' && lord?.hp > 2 && ctx.state.rng() < 0.12) {
+      // 身份未明时仍保留少量试探，不把隐藏身份局变成开局全员明牌集火主公
+      const neutrals = othersFromSeat(ctx.state, player.seat).filter((p) => p.alive && predictedSide(ctx, player, p) === 'neutral' && list.some((candidate) => candidate.seat === p.seat));
+      if (neutrals.length) return neutrals[Math.floor(ctx.state.rng() * neutrals.length)];
+    }
     const focused = [...ctx.state.behavior].reverse().find((b) => b.type === 'damage' && list.some((p) => p.seat === b.dst));
     const score = (target) => {
       let value = (target.maxHp - target.hp) * 24 - target.hand.length * 3 - target.hp * 12;
       if (target.hp <= 1) value += 140;
       if (focused?.dst === target.seat) value += 28; // 集火黏滞，避免火力平均分散
-      if (player.identity === 'rebel' && target.identity === 'lord') value += 1200;
+      if (player.identity === 'rebel' && target.identity === 'lord') value += target.hp <= 2 ? 520 : 150;
       if (lordSide) value += -loyaltyScore(ctx, target) * 1.4;
       if (player.identity === 'spy') value += Math.abs(loyaltyScore(ctx, target)) * 0.2;
       return value;
@@ -223,7 +229,9 @@ function aiRespond(ctx, player, q) {
     if (!dying) return null;
     if (dying.seat === player.seat) return options[0];
     const side = predictedSide(ctx, player, dying);
-    const rebelsAlive = ctx.state.players.filter((p) => p.alive && p.identity === 'rebel').length;
+    const rebelsAlive = aiLevel(ctx) === 3
+      ? ctx.state.players.filter((p) => p.alive && (p.identityRevealed ? p.identity === 'rebel' : p.apparentIdentity === 'rebel')).length
+      : ctx.state.players.filter((p) => p.alive && p.identity === 'rebel').length;
     if (side === 'friend') return options[0];
     if (player.identity === 'spy' && dying.identity === 'lord' && rebelsAlive >= 2) return options[0];
     return null;
@@ -504,12 +512,16 @@ function useOk(ctx, player, card, targets = [], as = null) {
 function aiPlay(ctx, player) {
   const { state } = ctx;
   const newSkills = officialActive(ctx,player);
-  if (newSkills.length && (aiLevel(ctx) === 3 || state.rng()<0.35)) return {type:'skill',skill:newSkills[0].skill,cardIds:[],targets:[]};
+  if (newSkills.length && state.rng()<0.35) return {type:'skill',skill:newSkills[0].skill,cardIds:[],targets:[]};
   const hand = player.hand;
   const enemies = enemiesOf(ctx, player);
   const friends = friendsOf(ctx, player);
 
-  // 1. 濒危自保
+  // 1. 濒危自保；大师主公更重视保持血线，避免被反贼一轮压进斩杀线
+  if (aiLevel(ctx) === 3 && (player.identity === 'lord' || (player.identity === 'loyal' && player.hp <= 3)) && player.hp < player.maxHp) {
+    const tao = hand.find((c) => c.sub === 'tao');
+    if (tao) return cardAns(tao);
+  }
   if (player.hp <= 2 && player.hp < player.maxHp) {
     const tao = hand.find((c) => c.sub === 'tao');
     if (tao) return cardAns(tao);

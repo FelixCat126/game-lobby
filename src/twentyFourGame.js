@@ -7,6 +7,10 @@
 
 import { solve24, isSolvable24 } from './twentyFourSolver.js?v=73aa3bc4c8c1';
 
+function generateDeal() {
+  return Array.from({ length: 4 }, () => 1 + Math.floor(Math.random() * 13));
+}
+
 export function createTwentyFourGame(root) {
   root.innerHTML = `
     <section class="panel twentyfour-game">

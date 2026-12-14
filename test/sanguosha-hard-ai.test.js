@@ -12,7 +12,7 @@ function state(players) {
 
 test('三国杀大师反贼优先集火可直接获胜的主公', () => {
   const lord = player(0, 'lord'); const rebel = player(1, 'rebel'); const loyal = player(2, 'loyal');
-  loyal.hp = 1;
+  lord.hp = 2; loyal.hp = 1;
   const ctx = { state: state([lord, rebel, loyal]) };
   assert.equal(bestEnemy(ctx, rebel, [loyal, lord]).seat, 0);
 });

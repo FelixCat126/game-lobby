@@ -10,7 +10,7 @@
  */
 import { createMatch, deal, settleRound, applyTribute, applyReturn } from './guandan/match.js?v=1e0439a58c6c';
 import { playCards, passTurn, legalPlays, mustPlay, SEAT_NAMES, TEAM_NAMES, teamOf, isTeammate, tableResult } from './guandan/table.js?v=a6eaadec5dfb';
-import { decide } from './guandan/ai.js?v=7dc946dfb12b';
+import { decide } from './guandan/ai.js?v=0be02e336de9';
 import { sortHand } from './guandan/moves.js?v=f6aefeb2c85f';
 import { identify, typeOrder } from './guandan/combos.js?v=49591a221ca5';
 import { canBeat } from './guandan/beats.js?v=c71c1eece229';

@@ -55,7 +55,7 @@ import {
   evaluateTrade,
   executeAiToAiTrade,
   shouldBuy
-} from './monopoly/ai.js?v=67c3f4470c98';
+} from './monopoly/ai.js?v=c0f064c4c641';
 import { CHARACTERS, GROUPS, ITEMS, STOCKS } from './monopoly/data.js?v=587fe2107c58';
 import { MAPS, getMap, hydrateMap } from './monopoly/maps.js?v=715ba55b1574';
 import {
@@ -75,6 +75,12 @@ const PHASE_LABELS = {
   end: '回合操作',
   debt: '资金危机',
   gameover: '本局结束'
+};
+
+const AI_LEVEL_LABELS = {
+  easy: '入门',
+  normal: '进阶',
+  hard: '大师'
 };
 
 function money(value) {
@@ -187,6 +193,8 @@ const SOUNDS = {
 
 export function createMonopolyGame(root) {
   let muted = window.localStorage.getItem('mnp-muted') === '1';
+  const savedAiLevel = window.localStorage.getItem('lobby:monopoly-ai');
+  let aiLevel = Object.hasOwn(AI_LEVEL_LABELS, savedAiLevel) ? savedAiLevel : 'normal';
   root.innerHTML = `
     <section class="panel monopoly-game">
       <header class="mnp-header">
@@ -195,6 +203,7 @@ export function createMonopolyGame(root) {
           <div>
             <strong>地产大亨 · 风云</strong>
             <small data-role="round">第 1 轮</small>
+            <small data-role="ai-level">AI 难度：${AI_LEVEL_LABELS[aiLevel]}</small>
           </div>
         </div>
         <div class="mnp-header-actions">
@@ -263,6 +272,7 @@ export function createMonopolyGame(root) {
   const itemsEl = root.querySelector('[data-role="items"]');
   const logEl = root.querySelector('[data-role="log"]');
   const roundEl = root.querySelector('[data-role="round"]');
+  const aiLevelEl = root.querySelector('[data-role="ai-level"]');
   const eventBannerEl = root.querySelector('[data-role="event-banner"]');
   const diceEl = root.querySelector('[data-role="dice"]');
   const pawnsEl = root.querySelector('[data-role="pawns"]');
@@ -1503,6 +1513,7 @@ export function createMonopolyGame(root) {
     }
     prevCurrent = state.current;
     roundEl.textContent = state.phase === 'gameover' ? '本局已结算' : `第 ${state.round} / ${state.maxRounds} 轮 · ${phaseText()}`;
+    aiLevelEl.textContent = `AI 难度：${AI_LEVEL_LABELS[aiLevel]}`;
     noticeEl.textContent = notice;
     renderPlayers();
     renderEventBanner();
@@ -1578,6 +1589,7 @@ export function createMonopolyGame(root) {
       const picked = modal.character ?? state.players[0]?.character ?? 'banker';
       const pickedMap = modal.mapId ?? state.mapId ?? 'world';
       const pickedSize = modal.boardSize ?? state.board.length ?? 100;
+      const pickedLevel = Object.hasOwn(AI_LEVEL_LABELS, modal.aiLevel) ? modal.aiLevel : aiLevel;
       content = `
         <header><div><small>NEW GAME</small><h2>新开一局</h2></div><button type="button" data-action="close-modal">×</button></header>
         <div class="mnp-setup">
@@ -1605,6 +1617,11 @@ export function createMonopolyGame(root) {
             <option value="2">2 人 · 你对 1 个 AI</option>
             <option value="3">3 人 · 你对 2 个 AI</option>
             <option value="4">4 人 · 你对 3 个 AI</option>
+          </select></label>
+          <label><span>AI 难度</span><select data-role="setup-ai">
+            <option value="easy" ${pickedLevel === 'easy' ? 'selected' : ''}>入门 · 更保守，偶有合理失误</option>
+            <option value="normal" ${pickedLevel === 'normal' ? 'selected' : ''}>进阶 · 经典启发式</option>
+            <option value="hard" ${pickedLevel === 'hard' ? 'selected' : ''}>大师 · 概率风险与组合估值</option>
           </select></label>
           <label><span>局长</span><select data-role="setup-rounds">
             <option value="20">20 轮 · 快速局</option>
@@ -1929,7 +1946,7 @@ export function createMonopolyGame(root) {
   function maybeOfferTrade(playerId) {
     const lastRound = aiOfferRound.get(playerId) ?? -99;
     if (state.round - lastRound < 3) return false;
-    const offer = createAiTradeProposal(state, playerId);
+    const offer = createAiTradeProposal(state, playerId, aiLevel);
     if (!offer) return false;
     aiOfferRound.set(playerId, state.round);
     openModal({ type: 'ai-trade', offer });
@@ -1939,9 +1956,9 @@ export function createMonopolyGame(root) {
   function maybeAiToAiTrade(playerId) {
     const lastRound = aiOfferRound.get(-playerId - 1) ?? -99;
     if (state.round - lastRound < 2) return false;
-    const offer = createAiToAiTrade(state, playerId);
+    const offer = createAiToAiTrade(state, playerId, aiLevel);
     if (!offer) return false;
-    const result = executeAiToAiTrade(state, offer);
+    const result = executeAiToAiTrade(state, offer, aiLevel);
     if (result.ok) {
       aiOfferRound.set(-playerId - 1, state.round);
       play('trade');
@@ -1970,7 +1987,7 @@ export function createMonopolyGame(root) {
         return;
       }
       busy = true;
-      const decision = aiBid(state, bidderId);
+      const decision = aiBid(state, bidderId, aiLevel);
       if (decision.pass) passBid(state, bidderId);
       else {
         placeBid(state, bidderId, decision.bid);
@@ -1988,17 +2005,17 @@ export function createMonopolyGame(root) {
     busy = true;
 
     if (state.phase === 'debt') {
-      aiResolveDebt(state, player.id);
+      aiResolveDebt(state, player.id, aiLevel);
       afterAiStep(350);
       return;
     }
     if (state.phase === 'choice') {
-      chooseCardOption(state, aiChooseCardOption(state, player.id));
+      chooseCardOption(state, aiChooseCardOption(state, player.id, aiLevel));
       afterAiStep(400);
       return;
     }
     if (state.phase === 'roll') {
-      aiManage(state, player.id);
+      aiManage(state, player.id, aiLevel);
       if (player.hospitalTurns > 0) {
         if (player.items.includes('heal')) useItem(state, player.id, 'heal');
         else if (player.cash > 600 && state.round <= state.maxRounds - 3) payDischarge(state);
@@ -2022,7 +2039,7 @@ export function createMonopolyGame(root) {
         afterAiStep(500);
         return;
       }
-      const fixedSteps = aiUseItems(state, player.id);
+      const fixedSteps = aiUseItems(state, player.id, aiLevel);
       const result = roll(state, fixedSteps ? { fixedSteps } : undefined);
       if (!result.ok) {
         afterAiStep(200);
@@ -2034,7 +2051,7 @@ export function createMonopolyGame(root) {
     }
     if (state.phase === 'purchase') {
       const tileIndex = state.pendingPurchase;
-      if (shouldBuy(state, player.id, tileIndex)) {
+      if (shouldBuy(state, player.id, tileIndex, aiLevel)) {
         buyCurrent(state);
         play('cash');
       } else {
@@ -2044,7 +2061,7 @@ export function createMonopolyGame(root) {
       return;
     }
     if (state.phase === 'end') {
-      aiManage(state, player.id);
+      aiManage(state, player.id, aiLevel);
       endTurn(state);
       afterAiStep(350);
     }
@@ -2058,9 +2075,11 @@ export function createMonopolyGame(root) {
     schedule(aiStep, delay);
   }
 
-  function startNewGame(playerCount, maxRounds, character, mapId, boardSize = state.board.length ?? 100) {
+  function startNewGame(playerCount, maxRounds, character, mapId, boardSize = state.board.length ?? 100, level = aiLevel) {
     for (const timer of timers) window.clearTimeout(timer);
     timers.clear();
+    aiLevel = Object.hasOwn(AI_LEVEL_LABELS, level) ? level : 'normal';
+    window.localStorage.setItem('lobby:monopoly-ai', aiLevel);
     state = createGame({ playerCount, maxRounds, characters: [character], mapId, boardSize });
     selectedTile = 1;
     notice = '新一局开始。先扩张地皮，再用成套建设放大租金。';
@@ -2117,7 +2136,7 @@ export function createMonopolyGame(root) {
       modal.counter = null;
       return renderModal();
     }
-    const evaluation = evaluateTrade(state, offer, offer.to);
+    const evaluation = evaluateTrade(state, offer, offer.to, aiLevel);
     if (!evaluation.accept) {
       modal.message = evaluation.reason;
       modal.counter = evaluation.counter ?? null;
@@ -2237,7 +2256,7 @@ export function createMonopolyGame(root) {
     if (action === 'zoom') return toggleZoom();
     if (action === 'toggle-inspector') return toggleInspector();
     if (action === 'rules') return openModal({ type: 'rules' });
-    if (action === 'new-game') return openModal({ type: 'new-game', character: state.players[0]?.character ?? 'banker', mapId: state.mapId ?? 'world', boardSize: state.board.length ?? 100 });
+    if (action === 'new-game') return openModal({ type: 'new-game', character: state.players[0]?.character ?? 'banker', mapId: state.mapId ?? 'world', boardSize: state.board.length ?? 100, aiLevel });
     if (action === 'show-gameover') return openModal({ type: 'gameover' });
     if (action === 'close-modal') {
       const wasAiOffer = modal?.type === 'ai-trade';
@@ -2249,7 +2268,8 @@ export function createMonopolyGame(root) {
       const playerCount = Number(modalEl.querySelector('[data-role="setup-players"]').value);
       const maxRounds = Number(modalEl.querySelector('[data-role="setup-rounds"]').value);
       const boardSize = Number(modalEl.querySelector('[data-role="setup-size"]').value);
-      return startNewGame(playerCount, maxRounds, modal.character ?? 'banker', modal.mapId ?? state.mapId ?? 'world', boardSize);
+      const level = modalEl.querySelector('[data-role="setup-ai"]').value;
+      return startNewGame(playerCount, maxRounds, modal.character ?? 'banker', modal.mapId ?? state.mapId ?? 'world', boardSize, level);
     }
     if (action === 'trade') {
       const partner = state.players.find((player) => player.id !== 0 && !player.bankrupt)?.id;
@@ -2433,6 +2453,10 @@ export function createMonopolyGame(root) {
   }
 
   function onChange(event) {
+    if (event.target.matches('[data-role="setup-ai"]') && modal?.type === 'new-game') {
+      modal.aiLevel = event.target.value;
+      return;
+    }
     if (event.target.matches('[data-role="trade-partner"]') && modal?.type === 'trade') {
       modal = {
         type: 'trade',
@@ -2719,7 +2743,7 @@ export function createMonopolyGame(root) {
   modalEl.addEventListener('change', onChange);
   document.addEventListener('keydown', onKeydown);
   render();
-  openModal({ type: 'new-game', character: state.players[0]?.character ?? 'banker' });
+  openModal({ type: 'new-game', character: state.players[0]?.character ?? 'banker', aiLevel });
 
   return {
     destroy() {

@@ -65,7 +65,7 @@ export function exactMinTurns(hand, levelRank, memo = new Map()) {
 
 function evaluateHand(hand, levelRank, hard, memo) {
   if (!hand.length) return -1000;
-  const turns = hard && hand.length <= 12 ? exactMinTurns(hand, levelRank, memo) : estimateTurns(hand, levelRank);
+  const turns = hard && hand.length <= 7 ? exactMinTurns(hand, levelRank, memo) : estimateTurns(hand, levelRank);
   const singles = enumerateMoves(hand, levelRank).filter((combo) => combo.type === 'single').length;
   return turns * 100 + singles * 0.05;
 }
@@ -83,16 +83,16 @@ export function publicPassedTypes(table, seats) {
 
 function solveOwnEndgame(hand, levelRank, current, hard, memo = new Map(), depth = 0) {
   if (!hand.length) return { turns: 0, sequence: [] };
-  if (depth > (hard ? 10 : 8)) return null;
+  if (depth > (hard ? 9 : 8)) return null;
   const all = current ? enumerateBeats(hand, current, levelRank) : enumerateMoves(hand, levelRank);
   const full = all.find((combo) => combo.count === hand.length);
   if (full) return { turns: 1, sequence: [full] };
-  const candidates = all.filter((combo) => hard || !isBomb(combo) || hand.length <= 4).map((combo) => {
+  const candidates = all.filter((combo) => !isBomb(combo) || hand.length <= 4).map((combo) => {
     const remaining = remainingAfter(hand, combo);
     return { combo, remaining, rest: evaluateHand(remaining, levelRank, hard, new Map()) };
   }).sort((a, b) => a.rest - b.rest || keyOf(a.combo) - keyOf(b.combo));
   let best = null;
-  for (const { combo, remaining } of candidates.slice(0, hard ? 12 : 6)) {
+  for (const { combo, remaining } of candidates.slice(0, hard ? 8 : 6)) {
     const sub = solveOwnEndgame(remaining, levelRank, null, hard, memo, depth + 1);
     if (!sub) continue;
     const total = 1 + sub.turns;
@@ -145,7 +145,7 @@ export function decide(table, seat, opponentsRemaining = [27, 27, 27], level = 2
     return 'pass';
   }
 
-  if (hand.length <= (hard ? 12 : 8)) {
+  if (hand.length <= (hard ? 9 : 8)) {
     const solution = solveOwnEndgame(hand, levelRank, current?.combo ?? null, hard);
     if (solution?.sequence.length) return { cards: solution.sequence[0].cards };
   }
@@ -153,11 +153,20 @@ export function decide(table, seat, opponentsRemaining = [27, 27, 27], level = 2
   // 首出：大师以出后剩余手数为主，利用对手公开过牌选择更安全的牌型
   if (!current) {
     const all = enumerateMoves(hand, levelRank);
-    const passed = hard ? publicPassedTypes(table, opponents) : new Set();
+    if (!hard) {
+      // 进阶保留原版易理解的长牌型首出，大师才做全局拆分
+      const longs = all.filter(isLong).sort((a, b) => b.count - a.count || keyOf(b) - keyOf(a));
+      if (longs.length) return { cards: longs[0].cards };
+      const smallest = smallestNonBomb(all);
+      if (smallest) return { cards: smallest.cards };
+      const bomb = smallestBomb(all);
+      return bomb ? { cards: bomb.cards } : 'pass';
+    }
+    const passed = publicPassedTypes(table, opponents);
     const memo = new Map();
     const candidates = all.filter((combo) => !isBomb(combo) || combo.count === hand.length).map((combo) => {
       const remaining = remainingAfter(hand, combo);
-      const score = evaluateHand(remaining, levelRank, hard, memo) + keyOf(combo) * 0.2 - (passed.has(combo.type) ? 18 : 0);
+      const score = evaluateHand(remaining, levelRank, hard, memo) + keyOf(combo) * 0.2 - (passed.has(combo.type) ? 6 : 0);
       return { combo, score };
     }).sort((a, b) => a.score - b.score);
     if (candidates.length) return { cards: candidates[0].combo.cards };

@@ -1,5 +1,5 @@
 // 此文件由 scripts/build-manifest.mjs 生成，请勿手工编辑。
-export const ASSET_VERSION = 'a913ca3f547a';
+export const ASSET_VERSION = '5ffbd706eb8d';
 export const ASSET_HASHES = {
   "achievements.js": "6f0eccbf008f",
   "achievementsUi.js": "3769d02940c6",
@@ -33,7 +33,7 @@ export const ASSET_HASHES = {
   "killerSudokuGame.js": "0b4c28e992d0",
   "klotskiGame.js": "b1b5a4de40fd",
   "ludoGame.js": "ee29ce0fde20",
-  "main.js": "6fd46800c6e6",
+  "main.js": "bbccd400eb3e",
   "mazeGame.js": "c565e796dc48",
   "minesweeperGame.js": "bb03fe6a987e",
   "monopoly/ai-strategy.js": "1b0e9f9fc508",

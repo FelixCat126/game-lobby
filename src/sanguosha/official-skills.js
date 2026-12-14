@@ -12,9 +12,17 @@ export async function choice(ctx,p,tag,options,prompt) {
   return options.some(o=>o.value===ans)?ans:null;
 }
 export async function want(ctx,p,k) {return await choice(ctx,p,k,[{value:'yes',label:'发动'},{value:'no',label:'不发动'}])==='yes';}
+const BENEFIT_TARGET_SKILLS = new Set(['zhiyan', 'huituo', 'yanyu', 'bingyi', 'xingxue', 'yaoming']);
+const HARM_TARGET_SKILLS = new Set(['juece', 'pingkou', 'shenduan', 'qiaoshuo', 'qiangshi', 'xiansi', 'xiansiSha', 'huomoSha', 'qinwangSha']);
+function targetIntent(k) {
+  if (BENEFIT_TARGET_SKILLS.has(k)) return 'benefit';
+  if (HARM_TARGET_SKILLS.has(k)) return 'harm';
+  return null;
+}
+
 export async function selectTargets(ctx,p,k,candidates,min=1,max=1) {
   if(!candidates.length)return [];
-  const ans=await ctx.ask(p,{kind:'targets',tag:`official:${k}`,candidates:candidates.map(t=>t.seat),min,max,quick:!p.isHuman,prompt:`【${SKILL_INFO[k]?.name||k}】选择角色`});
+  const ans=await ctx.ask(p,{kind:'targets',tag:`official:${k}`,intent:targetIntent(k),candidates:candidates.map(t=>t.seat),min,max,quick:!p.isHuman,prompt:`【${SKILL_INFO[k]?.name||k}】选择角色`});
   const ids=[...new Set(Array.isArray(ans)?ans:ans?.targets||[])];
   return ids.map(i=>candidates.find(t=>t.seat===Number(i))).filter(Boolean).slice(0,max);
 }

@@ -3,7 +3,8 @@
  * - 人机模式带三档 AI（入门贪心 / 进阶两层 / 大师三层 alpha-beta），AI 逻辑在 gomokuAi.js
  * - 落子后高亮最后一手；胜负按连成 5 子判定
  */
-import { SIZE, chooseMove, isWinningMove } from './gomokuAi.js?v=26f3f5636d7a';
+import { SIZE, chooseMove, isWinningMove } from './gomokuAi.js?v=2dfc7852ac85';
+import { createSearchClient, SEARCH_CANCELLED } from './shared/searchClient.js?v=06122d5ea79a';
 
 const PLAYERS = {
   sun: { symbol: '●', label: '黑子' },
@@ -38,6 +39,28 @@ function winnerOf(board) {
     }
   }
   return null;
+}
+
+/** 找到一条实际获胜连线（优先返回较长的一条），供 UI 高亮，不改变判定逻辑 */
+function winningLine(board) {
+  const dirs = [[1, 0], [0, 1], [1, 1], [1, -1]];
+  for (let row = 0; row < SIZE; row += 1) {
+    for (let col = 0; col < SIZE; col += 1) {
+      const player = board[row][col];
+      if (!player) continue;
+      for (const [dr, dc] of dirs) {
+        const beforeRow = row - dr;
+        const beforeCol = col - dc;
+        if (beforeRow >= 0 && beforeRow < SIZE && beforeCol >= 0 && beforeCol < SIZE && board[beforeRow][beforeCol] === player) continue;
+        const cells = [];
+        for (let r = row, c = col; r >= 0 && r < SIZE && c >= 0 && c < SIZE && board[r][c] === player; r += dr, c += dc) {
+          cells.push([r, c]);
+        }
+        if (cells.length >= 5) return cells;
+      }
+    }
+  }
+  return [];
 }
 
 function loadKey(key, fallback, valid) {
@@ -83,12 +106,17 @@ export function createTicTacToeGame(root) {
       <div class="actions">
         <div class="difficulty-chips" data-role="modes" role="radiogroup" aria-label="模式"></div>
         <div class="difficulty-chips" data-role="levels" role="radiogroup" aria-label="AI 强度"></div>
+        <button data-action="undo" type="button">悔棋</button>
         <button data-action="reset" type="button">再来一局</button>
       </div>
 
       <div class="gomoku-wrap">
         <div class="ttt-board ttt-board-gomoku" data-role="board"></div>
       </div>
+      <details class="gomoku-moves">
+        <summary data-role="moves-summary">棋谱</summary>
+        <div class="gomoku-moves-list" data-role="moves-list"></div>
+      </details>
       <p class="help" data-role="help"></p>
     </section>
   `;
@@ -102,6 +130,9 @@ export function createTicTacToeGame(root) {
   const levelsEl = root.querySelector('[data-role="levels"]');
   const helpEl = root.querySelector('[data-role="help"]');
   const resetButton = root.querySelector('[data-action="reset"]');
+  const undoButton = root.querySelector('[data-action="undo"]');
+  const movesSummaryEl = root.querySelector('[data-role="moves-summary"]');
+  const movesListEl = root.querySelector('[data-role="moves-list"]');
 
   let board = emptyBoard();
   let lastWinner = '';
@@ -114,6 +145,21 @@ export function createTicTacToeGame(root) {
   let busy = false;
   let aiTimerId = 0;
   let destroyed = false;
+  let history = []; // { row, col, player }，悔棋与棋谱共用
+
+  // 大师/进阶搜索走 Worker：思考不阻塞主线程；失败或被取消时回退同步搜索
+  const searchClient = createSearchClient('../workers/gomokuWorker.js');
+
+  function computeAiMoveSync() {
+    return chooseMove(board, aiColor(), level);
+  }
+
+  async function computeAiMove() {
+    const workerResult = await searchClient.request({ board: board.map((row) => [...row]), player: aiColor(), level });
+    if (workerResult === SEARCH_CANCELLED || destroyed || winnerOf(board)) return null;
+    if (workerResult) return { row: workerResult.row, col: workerResult.col };
+    return computeAiMoveSync();
+  }
 
   const humanColor = () => (mode === 'ai-white' ? 'moon' : 'sun');
   const aiColor = () => (mode === 'ai-white' ? 'sun' : 'moon');
@@ -144,6 +190,8 @@ export function createTicTacToeGame(root) {
     boardEl.innerHTML = '';
     const fragment = document.createDocumentFragment();
     const winner = winnerOf(board);
+    const line = winner ? winningLine(board) : [];
+    const winKeys = new Set(line.map(([r, c]) => `${r}:${c}`));
 
     for (let row = 0; row < SIZE; row += 1) {
       for (let col = 0; col < SIZE; col += 1) {
@@ -155,6 +203,7 @@ export function createTicTacToeGame(root) {
         if ((row === 3 || row === 7 || row === 11) && (col === 3 || col === 7 || col === 11)) {
           cell.classList.add('star-point');
         }
+        if (winKeys.has(`${row}:${col}`)) cell.classList.add('win-line');
         if (board[row][col]) {
           cell.textContent = PLAYERS[board[row][col]].symbol;
           cell.dataset.player = board[row][col];
@@ -170,6 +219,12 @@ export function createTicTacToeGame(root) {
     movesEl.textContent = String(moves);
     recordEl.textContent = `${record.wins}-${record.losses}`;
     turnEl.textContent = PLAYERS[turn].label;
+    undoButton.disabled = history.length === 0;
+    movesSummaryEl.textContent = `棋谱 · ${history.length} 手`;
+    movesListEl.innerHTML = history.slice(-16).map((entry, index, list) => {
+      const number = history.length - list.length + index + 1;
+      return `<span>${number}. ${PLAYERS[entry.player].label}（${entry.row + 1}, ${entry.col + 1}）</span>`;
+    }).join('');
 
     if (winner) {
       lastWinner = winner;
@@ -200,6 +255,7 @@ export function createTicTacToeGame(root) {
     }
 
     board[row][col] = turn;
+    history.push({ row, col, player: turn });
     lastMove = { row, col };
     moves += 1;
     const winner = finishIfOver();
@@ -216,11 +272,18 @@ export function createTicTacToeGame(root) {
     busy = true;
     render();
     window.clearTimeout(aiTimerId);
-    aiTimerId = window.setTimeout(() => {
+    aiTimerId = window.setTimeout(async () => {
       aiTimerId = 0;
+      if (destroyed || winnerOf(board)) {
+        busy = false;
+        return;
+      }
+      const move = await computeAiMove();
       busy = false;
-      if (destroyed || winnerOf(board)) return;
-      const move = chooseMove(board, aiColor(), level);
+      if (destroyed || winnerOf(board) || turn !== aiColor()) {
+        render();
+        return;
+      }
       if (move) play(move.row, move.col);
       else render();
     }, AI_DELAY_MS);
@@ -242,7 +305,9 @@ export function createTicTacToeGame(root) {
   function resetGame() {
     window.clearTimeout(aiTimerId);
     aiTimerId = 0;
+    searchClient.cancel();
     busy = false;
+    history = [];
     board = emptyBoard();
     turn = 'sun';
     moves = 0;
@@ -287,7 +352,34 @@ export function createTicTacToeGame(root) {
   }
 
   boardEl?.addEventListener('click', onBoardClick);
+  function undoGame() {
+    if (!history.length) return;
+    window.clearTimeout(aiTimerId);
+    aiTimerId = 0;
+    searchClient.cancel();
+    busy = false;
+    if (lastWinner && isAiMode()) {
+      if (lastWinner === humanColor()) record.wins = Math.max(0, record.wins - 1);
+      else record.losses = Math.max(0, record.losses - 1);
+      saveRecord();
+    }
+    lastWinner = '';
+    const steps = isAiMode() ? Math.min(2, history.length) : 1;
+    for (let i = 0; i < steps && history.length; i += 1) {
+      const entry = history.pop();
+      board[entry.row][entry.col] = '';
+    }
+    moves = history.length;
+    const previous = history.at(-1);
+    lastMove = previous ? { row: previous.row, col: previous.col } : null;
+    turn = previous ? (previous.player === 'sun' ? 'moon' : 'sun') : 'sun';
+    document.body.dataset.status = 'running';
+    render();
+    if (isAiMode() && turn === aiColor()) scheduleAi();
+  }
+
   resetButton?.addEventListener('click', resetGame);
+  undoButton?.addEventListener('click', undoGame);
   modesEl?.addEventListener('click', onChipsClick);
   levelsEl?.addEventListener('click', onChipsClick);
   resetGame();
@@ -296,8 +388,10 @@ export function createTicTacToeGame(root) {
     destroy() {
       destroyed = true;
       window.clearTimeout(aiTimerId);
+      searchClient.destroy();
       boardEl?.removeEventListener('click', onBoardClick);
       resetButton?.removeEventListener('click', resetGame);
+      undoButton?.removeEventListener('click', undoGame);
       modesEl?.removeEventListener('click', onChipsClick);
       levelsEl?.removeEventListener('click', onChipsClick);
       root.innerHTML = '';

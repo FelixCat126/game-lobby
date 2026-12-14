@@ -109,9 +109,9 @@ test('内奸 AI：反贼≥2 时主公是 friend，表象反贼是 enemy，表�
   assert.equal(predictedSide(ctx, spy, lord), 'friend', '反贼≥2：内奸不直接动主公');
   assert.equal(predictedSide(ctx, spy, apparentRebel), 'enemy', '内奸打表象反贼装忠臣');
   assert.equal(predictedSide(ctx, spy, apparentLoyal), 'neutral', '反贼≥2：内奸不碰表象忠臣');
-  // 反贼清到只剩 1：表象忠臣变成可打击对象
-  s.players.forEach((p) => { if (p.identity === 'rebel' && p !== apparentRebel) p.alive = false; });
-  assert.equal(predictedSide(ctx, spy, apparentLoyal), 'enemy', '反贼≤1：内奸转头削弱主公方');
+  // 反贼清到只剩 1（阵亡公开亮身份后）：表象忠臣变成可打击对象
+  s.players.forEach((p) => { if (p.identity === 'rebel' && p !== apparentRebel) { p.alive = false; p.identityRevealed = true; } });
+  assert.equal(predictedSide(ctx, spy, apparentLoyal), 'enemy', '公开反贼≤1：内奸转头削弱主公方');
 });
 
 // 6. 内奸阵亡翻真身：表象作废，AI 按真身份（中立 0 分）

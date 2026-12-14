@@ -3,7 +3,9 @@
  *
  * - 4 人 2v2（0/2 一队，1/3 一队），逆时针出牌。
  * - 能压必须压（对非队友），队友的牌可自由过。
- * - 其余在场玩家全部过 → 本轮结束，最后出牌者获首出权；出完即头游/二游/三游/末游。
+ * - 每手牌打出后，其余所有在场玩家都必须获得响应机会；全部过牌才收轮。
+ * - 收轮后最后出牌者获首出权；若其已出完，则由其对家「接风」首出。
+ * - 头游+二游同队（双下）立即终局；出完即头游/二游/三游/末游。
  * - 剩 ≤10 张自动报牌。
  */
 
@@ -24,7 +26,8 @@ export function createTable(hands, levelRank, startSeat = 0) {
     levelRank,
     turn: startSeat,
     current: null,       // 本轮桌面最高出牌 { seat, combo }
-    passes: 0,           // 连续过牌数
+    passes: 0,           // 连续过牌数（展示用；收轮判定以 pending 为准）
+    pending: [],         // 本手牌尚待响应的在场座位
     lastPlay: null,      // { seat, combo } 本轮最后一次有效出牌
     finishedSeats: [],   // 已出完的座位（按顺序）
     round: 1,
@@ -54,10 +57,33 @@ export function legalPlays(table, seat = table.turn) {
   return enumerateMoves(hand, levelRank);
 }
 
+/** 本手牌打出后，其余所有有牌玩家都需获得响应机会（按出牌顺序排列） */
+function respondersNeeded(table, fromSeat) {
+  const pending = [];
+  for (let step = 1; step <= 3; step += 1) {
+    const seat = (fromSeat + step) % 4;
+    if (table.hands[seat].length > 0) pending.push(seat);
+  }
+  return pending;
+}
+
 /** 出牌。cards 为玩家选中的牌数组（已从手牌移除前校验合法性）。 */
 export function playCards(table, seat, cards) {
   const levelRank = table.levelRank;
   const hand = table.hands[seat];
+
+  // 牌必须属于本人且不重复：合法性由「识别 + 压牌」判定，不依赖枚举器恰好生成同一组牌
+  if (!Array.isArray(cards) || cards.length === 0) {
+    return { ok: false, reason: '请选择要出的牌' };
+  }
+  const idSet = new Set(cards.map((card) => card.id));
+  if (idSet.size !== cards.length) {
+    return { ok: false, reason: '选牌重复' };
+  }
+  const ownedIds = new Set(hand.map((card) => card.id));
+  if (!cards.every((card) => ownedIds.has(card.id))) {
+    return { ok: false, reason: '不是你的手牌' };
+  }
 
   const combo = identify(cards, levelRank);
   if (!combo) {
@@ -65,27 +91,18 @@ export function playCards(table, seat, cards) {
   }
 
   if (table.current && table.lastPlay) {
-    const beats = enumerateBeats(hand, table.lastPlay.combo, levelRank);
-    const legal = beats.some((beat) => sameCards(beat.cards, cards));
-    if (!legal) {
+    if (!canBeat(combo, table.lastPlay.combo, levelRank)) {
       return { ok: false, reason: '压不住当前牌' };
-    }
-  } else {
-    // 首出：任意合法牌型
-    const all = enumerateMoves(hand, levelRank);
-    const legal = all.some((move) => sameCards(move.cards, cards));
-    if (!legal) {
-      return { ok: false, reason: '无效出牌' };
     }
   }
 
   // 从手牌移除
-  const cardIds = new Set(cards.map((card) => card.id));
-  table.hands[seat] = hand.filter((card) => !cardIds.has(card.id));
+  table.hands[seat] = hand.filter((card) => !idSet.has(card.id));
 
   table.current = { seat, combo };
   table.lastPlay = { seat, combo };
   table.passes = 0;
+  table.pending = respondersNeeded(table, seat);
   table.log.push({ seat, type: 'play', combo });
 
   // 报牌
@@ -105,18 +122,10 @@ export function playCards(table, seat, cards) {
       return { ok: true, finished: true, place: table.finishedSeats.length, immediate: true };
     }
 
-    // 头游后其队友继续；最后一手保留在场，其余玩家仍可炸/压（G11）
-    if (table.finishedSeats.length === 1) {
-      table.turn = nextSeat(seat);
-      table.current = { seat, combo };
-      table.passes = 0;
-      return { ok: true, finished: true, place: 1, nextTurn: table.turn };
-    }
-
-    // 二游/三游后照常轮转
+    // 最后一手保留在场：其余玩家（pending）仍可炸/压，全过后由出完者一方接风
     table.turn = nextSeat(seat);
     skipFinished(table);
-    return { ok: true, finished: true, place: table.finishedSeats.length };
+    return { ok: true, finished: true, place: table.finishedSeats.length, nextTurn: table.turn };
   }
 
   table.turn = nextSeat(seat);
@@ -132,15 +141,19 @@ export function passTurn(table, seat) {
   table.passes += 1;
   table.log.push({ seat, type: 'pass' });
 
-  // 其余在场玩家全部过 → 本轮结束（4 人时是 3 家过，有人出完后按在场人数递减）
-  const active = countActive(table);
-  if (active <= 1 || table.passes >= active - 1) {
+  if (table.pending?.length) {
+    table.pending = table.pending.filter((pendingSeat) => pendingSeat !== seat);
+  }
+
+  // 本手牌的所有待响应玩家都过了 → 收轮
+  if (!table.pending || table.pending.length === 0 || countActive(table) <= 1) {
     const winner = table.lastPlay?.seat;
     table.current = null;
     table.lastPlay = null;
     table.passes = 0;
+    table.pending = [];
     table.round += 1;
-    table.turn = winner !== undefined ? winner : nextSeat(seat);
+    table.turn = leadAfterRound(table, winner, seat);
     skipFinished(table);
     return { ok: true, roundEnd: true, nextTurn: table.turn };
   }
@@ -150,11 +163,17 @@ export function passTurn(table, seat) {
   return { ok: true };
 }
 
-function sameCards(a, b) {
-  if (a.length !== b.length) return false;
-  const idsA = a.map((card) => card.id).sort((x, y) => x - y);
-  const idsB = b.map((card) => card.id).sort((x, y) => x - y);
-  return idsA.every((id, index) => id === idsB[index]);
+/** 收轮后确定首出权：出牌者仍在场则续出；已出完则由其对家接风，对家也出完才顺延 */
+function leadAfterRound(table, winner, fallback) {
+  if (winner === undefined) return nextSeat(fallback);
+  if (table.hands[winner].length > 0) return winner;
+  const teammate = (winner + 2) % 4;
+  if (table.hands[teammate].length > 0) return teammate;
+  for (let step = 1; step <= 4; step += 1) {
+    const seat = (winner + step) % 4;
+    if (table.hands[seat].length > 0) return seat;
+  }
+  return winner;
 }
 
 function countActive(table) {
@@ -180,7 +199,13 @@ function finishRemaining(table) {
 }
 
 export function isTableOver(table) {
-  return table.finishedSeats.length >= 3 || countActive(table) <= 1;
+  const done = table.finishedSeats.length;
+  if (done >= 2) {
+    // 头游与二游同队（双下）立即终局；否则打满三游
+    if (teamOf(table.finishedSeats[0]) === teamOf(table.finishedSeats[1])) return true;
+    if (done >= 3) return true;
+  }
+  return countActive(table) <= 1;
 }
 
 /** 对局结果：{ places: [头游, 二游, 三游, 末游], winnerTeam, levelUp } */

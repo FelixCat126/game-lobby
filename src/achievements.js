@@ -79,7 +79,7 @@ function recordPlay(gameId, stats = {}) {
   }
 
   // 探索：尝试不同款游戏
-  const triedLevels = [3, 5, 10, 20, 30, 32]; // 35 = 当前全馆游戏数
+  const triedLevels = [3, 5, 10, 20, 30]; // 30 = 当前全馆游戏数
   for (const level of triedLevels) {
     const id = `tried-${level}`;
     if (distinctCount >= level && !state[id]) unlock(id);
@@ -107,7 +107,7 @@ function recordPlay(gameId, stats = {}) {
     unlock('card-collector');
   }
 
-  const PUZZLE_GAMES = ['sudoku', 'killer-sudoku', 'nonogram', 'klotski', '2048', 'water-sort', 'idiom', 'peg', 'puzzle15', 'twenty-four'];
+  const PUZZLE_GAMES = ['sudoku', 'killer-sudoku', 'nonogram', 'klotski', '2048', 'idiom', 'peg', 'puzzle15', 'twenty-four'];
   if (PUZZLE_GAMES.every((g) => counts[g]) && !state['puzzle-master']) {
     unlock('puzzle-master');
   }
@@ -248,8 +248,7 @@ const ACHIEVEMENT_DEFS = {
   'tried-5': { icon: '🌟', name: '尝百草', desc: '尝试 5 款不同的游戏' },
   'tried-10': { icon: '🌍', name: '游戏探索家', desc: '尝试 10 款不同的游戏' },
   'tried-20': { icon: '🗺️', name: '见多识广', desc: '尝试 20 款不同的游戏' },
-  'tried-30': { icon: '🛰️', name: '游遍大厅', desc: '尝试 30 款不同的游戏' },
-  'tried-32': { icon: '👑', name: '大厅之皇', desc: '尝试 32 款游戏（已覆盖全馆）' },
+  'tried-30': { icon: '🛰️', name: '游遍大厅', desc: '尝试 30 款不同的游戏（已覆盖全馆）' },
 
   // 累计局数
   'total-50': { icon: '🥉', name: '小试牛刀', desc: '累计完成 50 局' },

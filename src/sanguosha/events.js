@@ -716,6 +716,8 @@ export async function dyingProcess(ctx, player, killer) {
       if (wansha && p !== player && p.seat !== turnP.seat) continue;
       const options = taoOptions(ctx, p, player);
       if (!options.length) continue;
+      // 本次问题的合法选项：答案必须从中来，防止陈旧/伪造答案改变结算
+      const allowedIds = new Set(options.flatMap((option) => option.cardIds || []));
       const ans = await ctx.ask(p, {
         kind: 'respond',
         quick: true,
@@ -733,8 +735,11 @@ export async function dyingProcess(ctx, player, killer) {
         if (player.hp > 0) break;
         continue;
       }
-      if (!ans.cardIds) continue;
+      if (!ans.cardIds?.length) continue;
+      if (new Set(ans.cardIds).size !== ans.cardIds.length) continue; // 重复牌
+      if (!ans.cardIds.every((id) => allowedIds.has(id))) continue;   // 不在本次合法选项内
       const spent = await spendResponseCards(ctx, p, ans);
+      if (!spent.length) continue; // 实际没扣到牌不得回血
       const lord = lordPlayer(state);
       const amount = lord && player.identity === 'lord' && player.general === 'sunquan' && p !== player ? 2 : 1;
       player.hp += amount;
@@ -756,6 +761,7 @@ export async function deathProcess(ctx, player, killer) {
   const { state } = ctx;
   player.alive = false;
   if (killer?.alive && state.activePhase==='play') killer.turnFlags.playKills=(killer.turnFlags.playKills||0)+1;
+  const wasIdentityRevealed = Boolean(player.identityRevealed);
   player.identityRevealed = true; // 阵亡翻真身：表象身份（若有）即刻作废，内奸装忠臣至此揭晓
   ctx.log(`${playerName(player)} 阵亡，身份是【${identityName(player)}】`, 'death');
   ctx.emitAction({ type: 'death', targetSeat: player.seat, cardName: identityName(player) });
@@ -791,9 +797,9 @@ export async function deathProcess(ctx, player, killer) {
     toDiscard(state, left);
   }
 
-  // 表象明置③：击杀已跳反的反贼（真明置或表象反贼）→ 行为如同忠臣（延后亮出）
+  // 表象明置③：击杀已跳反的反贼（生前真明置或表象反贼）→ 行为如同忠臣（延后亮出）
   // 内奸借此装忠臣：亮的是表象而非真身，保留迷惑性
-  const victimJumpedRebel = (player.identity === 'rebel' && player.identityRevealed)
+  const victimJumpedRebel = (player.identity === 'rebel' && wasIdentityRevealed)
     || player.apparentIdentity === 'rebel';
   if (killer && killer.alive && victimJumpedRebel && !killer.identityRevealed
     && killer.identity !== 'lord' && !killer.apparentIdentity && !killer.apparentDelayed) {
@@ -1044,6 +1050,12 @@ export async function requireResponse(ctx, player, need, opts = {}) {
     optional: true
   });
   if (!ans) return null;
+  // 答案必须绑定本次问题的合法选项：拒绝其他玩家/其他区域的伪造或陈旧答案
+  if (ans.cardIds?.length) {
+    const allowedIds = new Set(options.flatMap((option) => option.cardIds || []));
+    if (new Set(ans.cardIds).size !== ans.cardIds.length) return null;
+    if (!ans.cardIds.every((id) => allowedIds.has(id))) return null;
+  }
   const res=await finalizeResponse(ctx,player,ans,need);
   if(res&&need==='sha'&&state.activePhase==='play'&&state.turnSeat===player.seat)player.turnFlags.playShaUsedOrResponded=true;
   // 雷击（张角）：使用或打出闪后，可令一名角色判定，黑桃则受2点雷电伤害
@@ -1196,9 +1208,12 @@ export async function askWuxie(ctx, trickCard, targetPlayer, user) {
   let nullified = false;
   let pendingUser = user;
   let pendingTarget = targetPlayer;
-  for (let depth = 0; depth < 12; depth++) {
+  let depth = 0;
+  for (; depth < 64; depth++) {
     let played = false;
-    for (const p of aliveFromSeat(state, state.turnSeat ?? 0)) {
+    // 锚点：当前这张无懈的使用者下家（无使用者时从回合玩家下家起），不依赖全局当前回合玩家
+    const anchorSeat = (pendingUser?.seat ?? state.turnSeat ?? 0);
+    for (const p of aliveFromSeat(state, (anchorSeat + 1) % state.players.length)) {
       if (!p.alive) continue;
       let wuxieCards = p.hand.filter((c) => c.sub === 'wuxie');
       // 看破：卧龙诸葛可将黑色手牌当无懈可击使用
@@ -1219,6 +1234,10 @@ export async function askWuxie(ctx, trickCard, targetPlayer, user) {
         prompt: `是否用无懈可击${intent}【${trickCard.name}】${pendingTarget ? `（目标 ${playerName(pendingTarget)}）` : ''}？`
       });
       if (ans && ans.cardIds?.length) {
+        // 答案必须与本次选项完全一致，防止伪造答案翻转抵消状态
+        const legal = options.some((option) => option.cardIds.length === ans.cardIds.length
+          && option.cardIds.every((id) => ans.cardIds.includes(id)));
+        if (!legal) continue;
         const spent=await spendResponseCards(ctx,p,ans);
         if(!spent.length) continue;
         await fireSkillHooks(ctx,'afterTrick',{user:p,card:{...spent[0],type:'trick',sub:'wuxie'}});
@@ -1231,6 +1250,10 @@ export async function askWuxie(ctx, trickCard, targetPlayer, user) {
       }
     }
     if (!played) break;
+  }
+  if (depth >= 64) {
+    // 真实对局不会出现 64 层无懈链；到顶说明结算异常，显式暴露而不是静默截断
+    ctx.log('【无懈可击】响应链异常过长，强制结束本层结算', 'system');
   }
   return nullified;
 }

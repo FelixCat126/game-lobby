@@ -148,8 +148,8 @@ function immediateWins(board, player, limit = 4) {
   return wins;
 }
 
-/** 连续冲四/双威胁搜索；返回先手序列，找不到返回 null */
-export function findVCF(board, player, maxDepth = 8, nodeBudget = 5000) {
+/** 连续冲四/双威胁搜索；返回先手序列，找不到返回 null。deadlineMs 可选统一时限 */
+export function findVCF(board, player, maxDepth = 8, nodeBudget = 5000, deadlineMs = Infinity) {
   const work = board.map((row) => [...row]);
   const opponent = player === 'sun' ? 'moon' : 'sun';
   let nodes = 0;
@@ -157,6 +157,7 @@ export function findVCF(board, player, maxDepth = 8, nodeBudget = 5000) {
   function dfs(side, depth) {
     nodes += 1;
     if (nodes > nodeBudget || depth <= 0) return null;
+    if (performance.now() >= deadlineMs) return null;
     const wins = immediateWins(work, side, 1);
     if (wins.length) return [wins[0]];
     const otherSide = side === 'sun' ? 'moon' : 'sun';
@@ -212,16 +213,27 @@ function boardKey(board, side, depth) {
   return `${depth}:${side}:` + board.map((row) => row.map((cell) => cell || '.').join('')).join('/');
 }
 
+// 置换表三态：alpha-beta 截断产生的只是上下界，不能当精确值复用（与象棋搜索同一方案）
+const TT_EXACT = 0;
+const TT_LOWER = 1;
+const TT_UPPER = 2;
+
 function searchHard(board, player, opponent, depth, alpha, beta, maximizing, width, context) {
   if (context.nodes >= context.maxNodes || performance.now() >= context.deadline) throw context.timeout;
   context.nodes += 1;
   const side = maximizing ? player : opponent;
   const key = boardKey(board, side, depth);
   const cached = context.tt.get(key);
-  if (cached !== undefined) return cached;
+  if (cached) {
+    if (cached.flag === TT_EXACT) return cached.score;
+    if (cached.flag === TT_LOWER && cached.score > alpha) alpha = cached.score;
+    else if (cached.flag === TT_UPPER && cached.score < beta) beta = cached.score;
+    if (alpha >= beta) return cached.score;
+  }
   if (depth === 0) return evaluateBoard(board, player, opponent);
   const moves = rankedMoves(board, side, maximizing ? opponent : player).slice(0, width);
   if (!moves.length) return 0;
+  const originalAlpha = alpha;
   let best = maximizing ? -Infinity : Infinity;
   for (const move of moves) {
     board[move.row][move.col] = side;
@@ -237,7 +249,8 @@ function searchHard(board, player, opponent, depth, alpha, beta, maximizing, wid
     else { best = Math.min(best, value); beta = Math.min(beta, best); }
     if (alpha >= beta) break;
   }
-  context.tt.set(key, best);
+  const flag = best <= originalAlpha ? TT_UPPER : best >= beta ? TT_LOWER : TT_EXACT;
+  context.tt.set(key, { score: best, flag });
   return best;
 }
 
@@ -258,13 +271,15 @@ export function chooseMove(board, player, level = 2, rng = Math.random) {
   const started = performance.now();
   Object.assign(AI_DIAGNOSTICS, { nodes: 0, completedDepth: 0, elapsedMs: 0, timedOut: false, vcf: false });
   if (level === 3) {
-    const ownVcf = findVCF(board, player, 8, 3500);
+    // VCF 与主搜索共用统一时限：先手留 2/3 预算，防守只留 1/3
+    const totalDeadline = started + 280;
+    const ownVcf = findVCF(board, player, 8, 3500, started + 190);
     if (ownVcf?.length) {
       AI_DIAGNOSTICS.vcf = true;
       AI_DIAGNOSTICS.elapsedMs = performance.now() - started;
       return ownVcf[0];
     }
-    const enemyVcf = findVCF(board, opponent, 6, 1800);
+    const enemyVcf = findVCF(board, opponent, 6, 1800, totalDeadline);
     if (enemyVcf?.length && board[enemyVcf[0].row][enemyVcf[0].col] === '') {
       AI_DIAGNOSTICS.vcf = true;
       AI_DIAGNOSTICS.elapsedMs = performance.now() - started;

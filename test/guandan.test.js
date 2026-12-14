@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { identify } from '../src/guandan/combos.js';
 import { canBeat } from '../src/guandan/beats.js';
+import { enumerateMoves } from '../src/guandan/moves.js';
 
 // 便捷造牌：S3 表示黑桃 3；JH 表示红桃 J；SJOKER/BOKER 大小王
 function makeCard(spec, id) {
@@ -97,6 +98,37 @@ test('逢人配不可充当炸弹成员（江苏规则）', () => {
 test('天王炸', () => {
   assert.equal(id(['SJOKER', 'BJOKER', 'SJOKER', 'BJOKER']).type, 'superBomb');
   assert.equal(id(['SJOKER', 'SJOKER', 'BJOKER', '9S']), null); // 4 王必须全是王
+});
+
+test('逢人配不可充当王', () => {
+  assert.equal(id(['SJOKER', '5H']), null); // 王 + 万能不是对王
+  assert.equal(id(['SJOKER', 'SJOKER', '5H']), null); // 万能参与的三张里不能有王
+  assert.equal(id(['9S', '9D', '9H', 'SJOKER', '5H']), null); // 王 + 万能不成对（三王带对不行）
+  assert.equal(id(['BJOKER', 'BJOKER', '9S', '9D', '5H']).key, 9); // 万能补小点三张，王对自然成对
+});
+
+test('三带二：两张万能的形态', () => {
+  assert.equal(id(['9S', '9D', '9H', '5H', '5H']).type, 'triplePair'); // 三张自然 + 两万能充当对子
+  assert.equal(id(['9S', 'SJOKER', 'SJOKER', '5H', '5H']).key, 9); // 两万能当三张 9，王对自然成对
+});
+
+test('枚举：万能补连对/钢板部分缺口与三带二双万能', () => {
+  // 678 连对，7 只有单张 → 一张万能补缺口
+  const hand = ['6S', '6D', '7S', '8S', '8D', '5H'].map((spec, i) => makeCard(spec, i + 1));
+  assert.ok(enumerateMoves(hand, LEVEL).some((m) => m.type === 'pairRun' && m.key === 8));
+
+  // 910J 钢板，10 只有单张 → 两张万能补缺口需要 2 张万能，这里只有 1 张 → 应无钢板，但有 910 连对?
+  // （钢板每组 3 张，单张 10 缺 2 → 1 张万能不够 → 不应枚举出钢板）
+  const hand2 = ['9S', '9D', '10S', 'JD', 'JH', '5H'].map((spec, i) => makeCard(spec, i + 31));
+  assert.ok(!enumerateMoves(hand2, LEVEL).some((m) => m.type === 'tripleRun'));
+
+  // 三张自然 + 两万能当对子
+  const hand3 = ['9S', '9D', '9H', '5H', '5H'].map((spec, i) => makeCard(spec, i + 61));
+  assert.ok(enumerateMoves(hand3, LEVEL).some((m) => m.type === 'triplePair' && m.key === 9));
+
+  // 一张自然 + 两万能当三张，另一对自然王成对
+  const hand4 = ['9S', 'SJOKER', 'SJOKER', '5H', '5H'].map((spec, i) => makeCard(spec, i + 91));
+  assert.ok(enumerateMoves(hand4, LEVEL).some((m) => m.type === 'triplePair' && m.key === 9));
 });
 
 // ---------- 压牌比较 ----------

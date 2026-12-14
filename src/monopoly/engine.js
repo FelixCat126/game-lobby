@@ -1,4 +1,4 @@
-import { CHANCE_CARDS, COMMUNITY_CARDS, CHARACTERS, EVENTS, GROUPS, ITEMS, ITEM_CAP, LOAN_AMOUNT, LOAN_INSTALLMENT, LOAN_INSTALLMENTS, STOCKS, createBoard } from './data.js?v=587fe2107c58';
+import { CHANCE_CARDS, COMMUNITY_CARDS, CHARACTERS, EVENTS, GROUPS, ITEMS, ITEM_CAP, LOAN_AMOUNT, LOAN_INSTALLMENT, LOAN_INSTALLMENTS, STOCKS, createBoard } from './data.js?v=1051a77dd1e0';
 import { getMap } from './maps.js?v=715ba55b1574';
 
 export const START_CASH = 1500;
@@ -169,13 +169,19 @@ function finishGame(state, winner, reason) {
   log(state, `${state.players[winner].name} 获胜！${reason}`, 'success');
 }
 
-function finishByNetWorth(state) {
-  const ranking = activePlayers(state).sort((a, b) => {
+// 单一排名比较器：破产垫底 → 总资产 → 现金 → 物业数 → 座位。终局冠军与展示排名共用
+function rankCompare(state) {
+  return (a, b) => {
+    if (a.bankrupt !== b.bankrupt) return a.bankrupt ? 1 : -1;
     return netWorth(state, b.id) - netWorth(state, a.id)
       || b.cash - a.cash
       || getPlayerProperties(state, b.id).length - getPlayerProperties(state, a.id).length
       || a.id - b.id;
-  });
+  };
+}
+
+function finishByNetWorth(state) {
+  const ranking = activePlayers(state).sort(rankCompare(state));
   const winner = ranking[0];
   finishGame(state, winner.id, `${state.maxRounds} 轮结算，总资产 $${netWorth(state, winner.id)}`);
 }
@@ -336,8 +342,9 @@ function tickStocks(state) {
 export function buyStock(state, playerId, stockId, count = 1) {
   if (!canManage(state, playerId)) return { ok: false, error: '当前不能买入股票' };
   const stock = state.stocks.find((item) => item.id === stockId);
-  const amount = Math.floor(count);
-  if (!stock || amount < 1 || amount > 10) return { ok: false, error: '股票或数量无效' };
+  // 非有限数值（NaN/Infinity）在取整前就拦截，避免污染现金与持股
+  const amount = Number.isFinite(count) ? Math.floor(count) : NaN;
+  if (!stock || !Number.isFinite(amount) || amount < 1 || amount > 10) return { ok: false, error: '股票或数量无效' };
   const cost = stock.price * amount;
   const player = state.players[playerId];
   if (player.cash < cost) return { ok: false, error: `买入 ${amount} 股需要 $${cost}` };
@@ -356,8 +363,8 @@ export function sellStock(state, playerId, stockId, count = 1) {
   const stock = state.stocks.find((item) => item.id === stockId);
   const player = state.players[playerId];
   const holding = player.holdings[stockId];
-  const amount = Math.floor(count);
-  if (!stock || !holding || amount < 1 || holding.shares < amount) return { ok: false, error: '持股不足' };
+  const amount = Number.isFinite(count) ? Math.floor(count) : NaN;
+  if (!stock || !holding || !Number.isFinite(amount) || amount < 1 || holding.shares < amount) return { ok: false, error: '持股不足' };
   const proceeds = stock.price * amount;
   holding.cost = Math.round(holding.cost * (1 - amount / holding.shares));
   holding.shares -= amount;
@@ -440,6 +447,10 @@ export function useItem(state, playerId, itemId, target = {}) {
     if (!group || !ownsFullGroup(state, playerId, group)) return { ok: false, error: '请选择自己成套的街区' };
     const tiles = getGroupProperties(state, group);
     if (tiles.some((tile) => tile.type !== 'street')) return { ok: false, error: '该组不能建设' };
+    // 与普通建房同一资格：同组无抵押；均衡建设规则同样约束天使卡（恶魔拆房后需先人工重建）
+    if (tiles.some((tile) => tile.mortgaged)) return { ok: false, error: '同组有物业抵押中，不能使用天使卡' };
+    const houses = tiles.map((tile) => tile.houses);
+    if (Math.min(...houses) !== Math.max(...houses)) return { ok: false, error: '同组房数不均衡，天使卡要求先恢复均衡建设' };
     if (!tiles.some((tile) => tile.houses < 5)) return { ok: false, error: '该街区已全部建成酒店' };
     for (const tile of tiles) if (tile.houses < 5) tile.houses += 1;
     log(state, `天使降临「${GROUPS[group].name}」：每条街道升一级`, 'success');
@@ -689,7 +700,7 @@ function applyCard(state, kind, card) {
   if (card.effect === 'advanceTo') {
     const distance = (card.index - player.position + state.board.length) % state.board.length;
     movePlayer(state, player.id, distance);
-    resolveCurrentTile(state, { fromCard: true });
+    resolveAfterCardMove(state);
     return;
   }
   if (card.effect === 'advanceNearest') {
@@ -702,12 +713,22 @@ function applyCard(state, kind, card) {
       }
     }
     movePlayer(state, player.id, (target - player.position + state.board.length) % state.board.length);
-    resolveCurrentTile(state, { fromCard: true });
+    resolveAfterCardMove(state);
     return;
   }
   if (card.effect === 'back') {
     movePlayer(state, player.id, -card.steps);
-    resolveCurrentTile(state, { fromCard: true });
+    resolveAfterCardMove(state);
+  }
+}
+
+// 卡牌/机构移动后统一进入正常落点结算：用结算深度只防无限连锁（深度 ≥2 不再抽新卡/办机构）
+function resolveAfterCardMove(state) {
+  state.landingDepth = (state.landingDepth ?? 0) + 1;
+  try {
+    resolveCurrentTile(state);
+  } finally {
+    state.landingDepth = Math.max(0, (state.landingDepth ?? 1) - 1);
   }
 }
 
@@ -994,6 +1015,13 @@ export function chooseCardOption(state, optionIndex) {
   if (option.effect === 'institutionBuild') {
     const tile = state.board[option.tile];
     if (!tile || tile.owner !== player.id || tile.houses >= 5) return { ok: false, error: '该物业当前不能升级' };
+    // 建设局快速审批与普通建房同一资格：同组无抵押、均衡建设
+    const blocked = assertGroupBuildable(state, tile.group);
+    if (blocked) return blocked;
+    const group = getGroupProperties(state, tile.group);
+    if (tile.houses > Math.min(...group.map((item) => item.houses))) {
+      return { ok: false, error: '必须均衡建设：先给同组房屋较少的街道建房' };
+    }
     player.cash -= option.cost;
     tile.houses += 1;
     log(state, `${player.name} 通过建设局快速审批，在 ${tile.name} ${tile.houses === 5 ? '建成酒店' : '升一级'}（$${option.cost}）`, 'success');
@@ -1014,18 +1042,18 @@ export function chooseCardOption(state, optionIndex) {
       }
     }
     movePlayer(state, player.id, (target - player.position + state.board.length) % state.board.length);
-    resolveCurrentTile(state, { fromCard: true });
+    resolveAfterCardMove(state);
     return { ok: true };
   }
   if (option.effect === 'move') {
     movePlayer(state, player.id, option.steps);
-    resolveCurrentTile(state, { fromCard: true });
+    resolveAfterCardMove(state);
     return { ok: true };
   }
   if (option.effect === 'moveMoney') {
     player.cash += option.amount;
     movePlayer(state, player.id, option.steps);
-    resolveCurrentTile(state, { fromCard: true });
+    resolveAfterCardMove(state);
     return { ok: true };
   }
   completeLanding(state);
@@ -1036,6 +1064,7 @@ export function resolveCurrentTile(state, options = {}) {
   const player = currentPlayer(state);
   const tileIndex = player.position;
   const tile = state.board[tileIndex];
+  const depth = Math.max(0, Number(options.depth) || state.landingDepth || 0);
 
   if (tile.mine !== undefined && tile.mine !== player.id) {
     const mineOwner = tile.mine;
@@ -1072,7 +1101,7 @@ export function resolveCurrentTile(state, options = {}) {
     return;
   }
 
-  if (tile.type === 'institution' && !options.fromCard) {
+  if (tile.type === 'institution' && depth < 2) {
     const card = institutionCard(state, tile);
     state.pendingChoice = { type: 'institution', kind: 'institution', tileIndex, card };
     state.phase = 'choice';
@@ -1080,7 +1109,7 @@ export function resolveCurrentTile(state, options = {}) {
     return;
   }
 
-  if ((tile.type === 'chance' || tile.type === 'community') && !options.fromCard) {
+  if ((tile.type === 'chance' || tile.type === 'community') && depth < 2) {
     const card = drawCard(state, tile.type);
     if (player.rerolls > 0 && cardIsHarmful(state, player.id, card)) {
       state.lastCard = { ...card, kind: tile.type };
@@ -1091,6 +1120,10 @@ export function resolveCurrentTile(state, options = {}) {
     }
     applyCard(state, tile.type, card);
     return;
+  }
+  if (tile.type === 'institution' || tile.type === 'chance' || tile.type === 'community') {
+    // depth ≥ 2 才会走到这里：连锁移动到此为止，明确提示而不是静默跳过
+    log(state, `${player.name} 连锁移动到 ${tile.name}：本条结算链不再触发新效果`, 'info');
   }
   if (tile.type === 'tax') {
     const amount = getTaxAmount(state, player.id, tile);
@@ -1112,6 +1145,7 @@ export function resolveCurrentTile(state, options = {}) {
 function moveAndResolve(state, steps) {
   const player = currentPlayer(state);
   const path = movePlayer(state, player.id, steps);
+  state.landingDepth = 0; // 骰子移动开启新的结算链
   resolveCurrentTile(state);
   return {
     ok: true,
@@ -1347,13 +1381,22 @@ export function takeLoan(state, playerId) {
   return { ok: true };
 }
 
+/** 同组建设资格：全部为街道且无抵押。普通建房/建设局快速审批/天使卡共用。 */
+function assertGroupBuildable(state, group) {
+  const tiles = getGroupProperties(state, group);
+  if (tiles.some((tile) => tile.type !== 'street')) return { ok: false, error: '该组不能建设' };
+  if (tiles.some((tile) => tile.mortgaged)) return { ok: false, error: '同组有物业抵押中，不能建房' };
+  return null;
+}
+
 export function buildHouse(state, playerId, tileIndex) {
   if (!canManage(state, playerId)) return { ok: false, error: '当前不能建房' };
   const tile = state.board[tileIndex];
   if (!tile || tile.type !== 'street' || tile.owner !== playerId) return { ok: false, error: '请选择自己的街道' };
   if (!ownsFullGroup(state, playerId, tile.group)) return { ok: false, error: `需要集齐「${GROUPS[tile.group].name}」全部街道` };
+  const blocked = assertGroupBuildable(state, tile.group);
+  if (blocked) return blocked;
   const group = getGroupProperties(state, tile.group);
-  if (group.some((item) => item.mortgaged)) return { ok: false, error: '同组有物业抵押中，不能建房' };
   if (tile.houses >= 5) return { ok: false, error: '这里已经是酒店' };
   if (tile.houses > Math.min(...group.map((item) => item.houses))) {
     return { ok: false, error: '必须均衡建设：先给同组房屋较少的街道建房' };
@@ -1446,6 +1489,13 @@ export function executeTrade(state, offer) {
   }
   if (state.current !== from && state.current !== to) return { ok: false, error: '只能在任一方回合内交易' };
   if (state.debt || !['roll', 'end'].includes(state.phase)) return { ok: false, error: '当前状态不能交易' };
+  // 非有限数值（NaN/Infinity）在取整前拦截，任何校验不过都不修改状态
+  const finiteNonNegative = (value) => Number.isFinite(value) && value >= 0;
+  if (!finiteNonNegative(give.cash) || !finiteNonNegative(receive.cash)
+    || !finiteNonNegative(give.jailCards) || !finiteNonNegative(receive.jailCards)
+    || !Array.isArray(give.tiles) || !Array.isArray(receive.tiles)) {
+    return { ok: false, error: '交易数量无效' };
+  }
   give.cash = Math.floor(give.cash);
   receive.cash = Math.floor(receive.cash);
   give.jailCards = Math.floor(give.jailCards);
@@ -1500,8 +1550,5 @@ export function forceDebtLiquidation(state, playerId) {
 }
 
 export function getRanking(state) {
-  return [...state.players].sort((a, b) => {
-    if (a.bankrupt !== b.bankrupt) return a.bankrupt ? 1 : -1;
-    return netWorth(state, b.id) - netWorth(state, a.id);
-  });
+  return [...state.players].sort(rankCompare(state));
 }

@@ -43,7 +43,7 @@ import {
   unmortgageProperty,
   useItem,
   useJailCard
-} from './monopoly/engine.js?v=f10fbc8cd39d';
+} from './monopoly/engine.js?v=24d63eae504c';
 import {
   aiBid,
   aiChooseCardOption,
@@ -55,8 +55,9 @@ import {
   evaluateTrade,
   executeAiToAiTrade,
   shouldBuy
-} from './monopoly/ai.js?v=c0f064c4c641';
-import { CHARACTERS, GROUPS, ITEMS, STOCKS } from './monopoly/data.js?v=587fe2107c58';
+} from './monopoly/ai.js?v=2b7f5bdf2f58';
+import { hardPropertyAssessment } from './monopoly/ai-strategy.js?v=3a0ac6161852';
+import { CHARACTERS, GROUPS, ITEMS, STOCKS } from './monopoly/data.js?v=1051a77dd1e0';
 import { MAPS, getMap, hydrateMap } from './monopoly/maps.js?v=715ba55b1574';
 import {
   getDioramaTheme,
@@ -226,6 +227,7 @@ export function createMonopolyGame(root) {
               <button type="button" data-action="cam-zoom-in" title="拉近镜头" aria-label="拉近镜头">＋</button>
               <button type="button" data-action="cam-zoom-out" title="拉远镜头" aria-label="拉远镜头">－</button>
               <button type="button" data-action="cam-fit" title="全景：整块棋盘入镜" aria-label="全景">▣</button>
+              <button type="button" data-action="cam-focus" title="回到当前行动玩家" aria-label="回到当前行动玩家">◎</button>
             </div>
             <div class="mnp-board-viewport" data-role="board-viewport" tabindex="0" aria-label="棋盘：拖动平移，滚轮缩放，方向键移动">
               <svg class="mnp-board-under" data-role="board-under" aria-hidden="true"></svg>
@@ -1254,16 +1256,21 @@ export function createMonopolyGame(root) {
     const minBid = Math.max(10, auction.currentBid + AUCTION_MIN_INCREMENT);
     const leader = auction.leader !== null ? state.players[auction.leader] : null;
     if (bidder.id === 0) {
+      const assessment = hardPropertyAssessment(state, 0, auction.tile);
+      const cap = assessment.cap;
+      const capAfterCash = state.players[0].cash - cap;
+      const capDisabled = cap < minBid || capAfterCash < 0;
       return `
         <div class="mnp-auction">
           <div class="mnp-auction-info">
             <strong>🔨 拍卖：${tile.name}</strong>
             <span>${leader ? `${leader.name} 出价 ${money(auction.currentBid)}` : `起拍价 ${money(minBid)}`} · 市值 ${money(tile.price)}</span>
+            <small class="mnp-auction-risk">安全上限 ${money(cap)} · 拍后现金 ${money(capAfterCash)} · 建议准备金 ${money(assessment.reserve)}</small>
           </div>
           <div class="mnp-auction-actions">
             ${actionButton('bid', `出价 ${money(minBid)}`, { primary: true, disabled: state.players[0].cash < minBid })}
             ${actionButton('bid-50', `+50 (${money(auction.currentBid + 50 || 50)})`, { disabled: state.players[0].cash < (auction.currentBid ? auction.currentBid + 50 : 50) })}
-            ${actionButton('bid-cap', `封顶 ${money(Math.min(tile.price, state.players[0].cash))}`, { disabled: state.players[0].cash < minBid })}
+            ${actionButton('bid-cap', `封顶 ${money(cap)}`, { disabled: capDisabled })}
             ${actionButton('bid-pass', '放弃', { danger: true })}
           </div>
         </div>
@@ -1548,13 +1555,13 @@ export function createMonopolyGame(root) {
     return { outgoing: describe(outgoing), incoming: describe(incoming) };
   }
 
-  function propertyCheckboxes(playerId, side) {
+  function propertyCheckboxes(playerId, side, checkedIds = new Set()) {
     const properties = getPlayerProperties(state, playerId);
     if (!properties.length) return '<p class="mnp-empty">暂无可交易物业</p>';
     return properties.map((tile) => {
       const index = state.board.indexOf(tile);
       return `<label class="mnp-trade-property" style="--group-color:${GROUPS[tile.group].color}">
-        <input type="checkbox" data-trade-${side}="${index}">
+        <input type="checkbox" data-trade-${side}="${index}" ${checkedIds.has(index) ? 'checked' : ''}>
         <i></i><span>${tile.name}${tile.mortgaged ? '（抵押）' : ''}</span><small>${money(tile.price)}</small>
       </label>`;
     }).join('');
@@ -1639,17 +1646,19 @@ export function createMonopolyGame(root) {
       `;
     } else if (modal.type === 'trade') {
       const partner = state.players[modal.partner];
+      // modal.draft 是报价唯一数据源：现金/免狱卡/物业勾选在重绘后全部恢复
+      const draft = tradeDraft();
       content = `
         <header><div><small>PROPERTY TRADE</small><h2>与 ${partner.name} 交易</h2></div><button type="button" data-action="close-modal">×</button></header>
         <div class="mnp-trade-partner"><span>选择交易对象</span><select data-role="trade-partner">${state.players.filter((player) => player.id !== 0 && !player.bankrupt).map((player) => `<option value="${player.id}" ${player.id === modal.partner ? 'selected' : ''}>${player.name}</option>`).join('')}</select></div>
         <div class="mnp-trade-grid">
-          <section><header><strong>你付出</strong><span>现金 + 物业 + 免狱卡</span></header><label class="mnp-trade-cash">现金 <input type="number" min="0" step="10" value="${modal.giveCash || 0}" data-role="trade-give-cash"></label><label class="mnp-trade-cash">免狱卡 <input type="number" min="0" max="${state.players[0].jailCards}" step="1" value="${modal.giveJailCards || 0}" data-role="trade-give-cards"></label><div class="mnp-trade-list">${propertyCheckboxes(0, 'give')}</div></section>
-          <section><header><strong>你获得</strong><span>现金 + 物业 + 免狱卡</span></header><label class="mnp-trade-cash">现金 <input type="number" min="0" step="10" value="${modal.receiveCash || 0}" data-role="trade-receive-cash"></label><label class="mnp-trade-cash">免狱卡 <input type="number" min="0" max="${partner.jailCards}" step="1" value="${modal.receiveJailCards || 0}" data-role="trade-receive-cards"></label><div class="mnp-trade-list">${propertyCheckboxes(modal.partner, 'receive')}</div></section>
+          <section><header><strong>你付出</strong><span>现金 + 物业 + 免狱卡</span></header><label class="mnp-trade-cash">现金 <input type="number" min="0" step="10" value="${draft.give.cash}" data-role="trade-give-cash"></label><label class="mnp-trade-cash">免狱卡 <input type="number" min="0" max="${state.players[0].jailCards}" step="1" value="${draft.give.jailCards}" data-role="trade-give-cards"></label><div class="mnp-trade-list">${propertyCheckboxes(0, 'give', new Set(draft.give.tiles))}</div></section>
+          <section><header><strong>你获得</strong><span>现金 + 物业 + 免狱卡</span></header><label class="mnp-trade-cash">现金 <input type="number" min="0" step="10" value="${draft.receive.cash}" data-role="trade-receive-cash"></label><label class="mnp-trade-cash">免狱卡 <input type="number" min="0" max="${partner.jailCards}" step="1" value="${draft.receive.jailCards}" data-role="trade-receive-cards"></label><div class="mnp-trade-list">${propertyCheckboxes(modal.partner, 'receive', new Set(draft.receive.tiles))}</div></section>
         </div>
         ${modal.counter ? `
           <div class="mnp-counter-offer">
             <p>💬 ${partner.name} 还价：你再追加 <strong>${money(modal.counter.extraCash)}</strong> 现金即可成交。</p>
-            <button type="button" class="mnp-primary" data-action="accept-counter" ${state.players[0].cash < (modal.giveCash || 0) + modal.counter.extraCash ? 'disabled' : ''}>接受还价（共付 ${money((modal.giveCash || 0) + modal.counter.extraCash)}）</button>
+            <button type="button" class="mnp-primary" data-action="accept-counter" ${state.players[0].cash < draft.give.cash + modal.counter.extraCash ? 'disabled' : ''}>接受还价（共付 ${money(draft.give.cash + modal.counter.extraCash)}）</button>
           </div>
         ` : ''}
         ${modal.message ? `<p class="mnp-modal-message">${modal.message}</p>` : '<p class="mnp-modal-hint">AI 会按自己的成套价值评估；差距不大时它会主动还价。</p>'}
@@ -2110,26 +2119,38 @@ export function createMonopolyGame(root) {
     render();
   }
 
-  function readTradeOffer() {
-    const partner = modal.partner;
+  // 交易草稿：modal.draft 是唯一数据源。读 DOM 前必须先确保草稿存在；
+  // 拒绝/还价/重绘都以 draft 为准，勾选与现金不会被重置吞掉。
+  function emptyTradeDraft() {
     return {
-      from: 0,
-      to: partner,
-      give: {
-        cash: Math.max(0, Number(modalEl.querySelector('[data-role="trade-give-cash"]').value) || 0),
-        jailCards: Math.max(0, Number(modalEl.querySelector('[data-role="trade-give-cards"]').value) || 0),
-        tiles: [...modalEl.querySelectorAll('[data-trade-give]:checked')].map((input) => Number(input.dataset.tradeGive))
-      },
-      receive: {
-        cash: Math.max(0, Number(modalEl.querySelector('[data-role="trade-receive-cash"]').value) || 0),
-        jailCards: Math.max(0, Number(modalEl.querySelector('[data-role="trade-receive-cards"]').value) || 0),
-        tiles: [...modalEl.querySelectorAll('[data-trade-receive]:checked')].map((input) => Number(input.dataset.tradeReceive))
-      }
+      give: { cash: 0, jailCards: 0, tiles: [] },
+      receive: { cash: 0, jailCards: 0, tiles: [] }
     };
   }
 
+  function tradeDraft() {
+    if (!modal.draft) modal.draft = emptyTradeDraft();
+    return modal.draft;
+  }
+
+  /** 读取 DOM 当前输入并写回 modal.draft，返回完整报价。 */
+  function syncTradeDraft() {
+    const draft = tradeDraft();
+    const giveCash = modalEl.querySelector('[data-role="trade-give-cash"]');
+    const giveCards = modalEl.querySelector('[data-role="trade-give-cards"]');
+    const receiveCash = modalEl.querySelector('[data-role="trade-receive-cash"]');
+    const receiveCards = modalEl.querySelector('[data-role="trade-receive-cards"]');
+    draft.give.cash = Math.max(0, Number(giveCash?.value) || 0);
+    draft.give.jailCards = Math.max(0, Number(giveCards?.value) || 0);
+    draft.give.tiles = [...modalEl.querySelectorAll('[data-trade-give]:checked')].map((input) => Number(input.dataset.tradeGive));
+    draft.receive.cash = Math.max(0, Number(receiveCash?.value) || 0);
+    draft.receive.jailCards = Math.max(0, Number(receiveCards?.value) || 0);
+    draft.receive.tiles = [...modalEl.querySelectorAll('[data-trade-receive]:checked')].map((input) => Number(input.dataset.tradeReceive));
+    return { from: 0, to: modal.partner, give: { ...draft.give, tiles: [...draft.give.tiles] }, receive: { ...draft.receive, tiles: [...draft.receive.tiles] } };
+  }
+
   function submitTrade(extraCash = 0) {
-    const offer = readTradeOffer();
+    const offer = syncTradeDraft();
     offer.give.cash += extraCash;
     if (!offer.give.cash && !offer.receive.cash && !offer.give.tiles.length && !offer.receive.tiles.length && !offer.give.jailCards && !offer.receive.jailCards) {
       modal.message = '空报价没有意义，请选择现金、物业或免狱卡。';
@@ -2242,6 +2263,10 @@ export function createMonopolyGame(root) {
       camera.zoomTo(camera.fitZoom(), { smooth: true });
       return;
     }
+    if (action === 'cam-focus') {
+      followPawn(state.current, true);
+      return;
+    }
     if (action === 'view-mode') {
       visualMode = visualMode === 'diorama' ? 'atlas' : 'diorama';
       window.localStorage.setItem('mnp-map-style', visualMode);
@@ -2274,12 +2299,12 @@ export function createMonopolyGame(root) {
     if (action === 'trade') {
       const partner = state.players.find((player) => player.id !== 0 && !player.bankrupt)?.id;
       if (partner === undefined) return;
-      return openModal({ type: 'trade', partner, giveCash: 0, receiveCash: 0, giveJailCards: 0, receiveJailCards: 0, message: '', counter: null });
+      return openModal({ type: 'trade', partner, draft: emptyTradeDraft(), message: '', counter: null });
     }
     if (action === 'inspect-trade') {
       const partner = modal.player;
       if (state.players[partner].bankrupt) return closeModal();
-      return openModal({ type: 'trade', partner, giveCash: 0, receiveCash: 0, giveJailCards: 0, receiveJailCards: 0, message: '', counter: null });
+      return openModal({ type: 'trade', partner, draft: emptyTradeDraft(), message: '', counter: null });
     }
     if (action === 'submit-trade') return submitTrade(0);
     if (action === 'cancel-item-pick') {
@@ -2401,7 +2426,7 @@ export function createMonopolyGame(root) {
       const minBid = Math.max(10, auction.currentBid + AUCTION_MIN_INCREMENT);
       let amount = minBid;
       if (action === 'bid-50') amount = auction.currentBid ? auction.currentBid + 50 : 50;
-      if (action === 'bid-cap') amount = Math.min(state.board[auction.tile].price, state.players[0].cash);
+      if (action === 'bid-cap') amount = hardPropertyAssessment(state, 0, auction.tile).cap;
       const result = placeBid(state, 0, amount);
       if (result.ok) play('auction');
       showResult(result, `你出价 ${money(amount)}。`);
@@ -2458,13 +2483,15 @@ export function createMonopolyGame(root) {
       return;
     }
     if (event.target.matches('[data-role="trade-partner"]') && modal?.type === 'trade') {
+      // 换交易对象：先同步草稿（保留我方报价），对方一侧清零重填
+      const offer = syncTradeDraft();
       modal = {
         type: 'trade',
         partner: Number(event.target.value),
-        giveCash: Number(modalEl.querySelector('[data-role="trade-give-cash"]').value) || 0,
-        receiveCash: Number(modalEl.querySelector('[data-role="trade-receive-cash"]').value) || 0,
-        giveJailCards: 0,
-        receiveJailCards: 0,
+        draft: {
+          give: offer.give,
+          receive: { cash: 0, jailCards: 0, tiles: [] }
+        },
         message: '',
         counter: null
       };

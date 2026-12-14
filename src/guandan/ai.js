@@ -102,6 +102,97 @@ function solveOwnEndgame(hand, levelRank, current, hard, memo = new Map(), depth
   return best;
 }
 
+/**
+ * 团队残局：只使用其他家的剩余张数（公开信息），按真实座位轮转模拟一轮。
+ * 队友压场时默认放行；对手剩余张数不足以跟牌时才必然过牌。绝不读取其他家的具体手牌。
+ * 终局收益同时考虑自己手数、头游/二游同队（双下）与队友报牌威胁。
+ */
+function simulatePublicReply(state, seat, combo, levelRank) {
+  const counts = [...state.counts];
+  const finishedSeats = [...state.finishedSeats];
+  counts[seat] = state.hand.length - combo.count;
+  if (counts[seat] === 0 && !finishedSeats.includes(seat)) finishedSeats.push(seat);
+  let current = { seat, combo };
+  let turn = nextSeat(seat);
+
+  for (let guard = 0; guard < 8 && turn !== seat; guard += 1) {
+    if (counts[turn] === 0) {
+      turn = nextSeat(turn);
+      continue;
+    }
+    const partner = isTeammate(turn, seat);
+    if (partner || counts[turn] < current.combo.count) {
+      turn = nextSeat(turn);
+      continue;
+    }
+    // 只用张数做保守模拟：对手以同牌型最小成本跟进，不构造或读取其具体手牌。
+    counts[turn] -= current.combo.count;
+    if (counts[turn] === 0 && !finishedSeats.includes(turn)) finishedSeats.push(turn);
+    current = {
+      seat: turn,
+      combo: { ...current.combo, key: current.combo.key + 0.1 }
+    };
+    turn = nextSeat(turn);
+  }
+
+  const roundFinished = finishedSeats.length >= 2 && isTeammate(finishedSeats[0], finishedSeats[1]);
+  return { counts, finishedSeats, current: roundFinished ? null : current };
+}
+
+function teamEndgameScore(state, seat, levelRank, memo) {
+  const partner = (seat + 2) % 4;
+  const opponents = [0, 1, 2, 3].filter((other) => other !== seat && !isTeammate(seat, other));
+  if (state.hand.length === 0) {
+    const place = state.finishedSeats.length;
+    const partnerCount = state.counts[partner];
+    if (place === 1) return 1100 + (partnerCount <= 3 ? 260 : 0);
+    if (place === 2 && state.finishedSeats[0] === partner) return 1900; // 双下升三级
+    if (place === 2) return 520;
+    if (place === 3) return 140;
+    return -300;
+  }
+  const partnerCount = state.counts[partner];
+  const minOpponent = Math.min(...opponents.map((other) => state.counts[other] || 99), 99);
+  const ownTurns = evaluateHand(state.hand, levelRank, true, memo);
+  // 双下已由引擎判定终局；队友第二张即将完成时提高放行/支援价值
+  const partnerAlmostDone = partnerCount > 0 && partnerCount <= 3 ? 34 : 0;
+  const enemyAlmostDone = minOpponent <= 3 ? -18 : 0;
+  return -ownTurns * 100 + partnerAlmostDone + enemyAlmostDone;
+}
+
+function solveTeamEndgame(initial, seat, levelRank, memo = new Map(), depth = 0) {
+  const immediate = teamEndgameScore(initial, seat, levelRank, memo);
+  if (!initial.hand.length || depth >= 3) return { score: immediate, sequence: [] };
+
+  const legal = initial.current
+    ? enumerateBeats(initial.hand, initial.current.combo, levelRank)
+    : enumerateMoves(initial.hand, levelRank);
+  const candidates = legal.filter((combo) => !isBomb(combo) || initial.hand.length <= 4).map((combo) => {
+    const remaining = remainingAfter(initial.hand, combo);
+    return { combo, remaining, turns: evaluateHand(remaining, levelRank, true, memo) };
+  }).sort((a, b) => a.turns - b.turns || keyOf(a.combo) - keyOf(b.combo)).slice(0, 6);
+
+  let best = { score: immediate, sequence: [] };
+  for (const { combo } of candidates) {
+    const remaining = remainingAfter(initial.hand, combo);
+    let candidateState;
+    if (!remaining.length) {
+      const finishedSeats = [...initial.finishedSeats, seat];
+      const counts = [...initial.counts];
+      counts[seat] = 0;
+      candidateState = { hand: remaining, counts, finishedSeats, current: null };
+    } else {
+      const projected = simulatePublicReply(initial, seat, combo, levelRank);
+      candidateState = { hand: remaining, ...projected };
+    }
+    const sub = solveTeamEndgame(candidateState, seat, levelRank, memo, depth + 1);
+    const score = sub.score - keyOf(combo) * 0.08;
+    if (score > best.score) best = { score, sequence: [combo, ...sub.sequence] };
+    if (best.score >= 1900) break; // 已找到双下路线，无需继续展开
+  }
+  return best;
+}
+
 function nextOpponentThreat(table, seat) {
   const opponents = [0, 1, 2, 3].filter((other) => other !== seat && !isTeammate(seat, other));
   let next = nextSeat(seat);
@@ -146,8 +237,21 @@ export function decide(table, seat, opponentsRemaining = [27, 27, 27], level = 2
   }
 
   if (hand.length <= (hard ? 9 : 8)) {
-    const solution = solveOwnEndgame(hand, levelRank, current?.combo ?? null, hard);
-    if (solution?.sequence.length) return { cards: solution.sequence[0].cards };
+    if (!hard) {
+      // 进阶保留原策略与既有回归基线
+      const solution = solveOwnEndgame(hand, levelRank, current?.combo ?? null, hard);
+      if (solution?.sequence.length) return { cards: solution.sequence[0].cards };
+    } else {
+      const initial = {
+        hand,
+        counts: table.hands.map((cards) => cards.length),
+        finishedSeats: [...table.finishedSeats],
+        current: current && lastPlay ? { seat: lastPlay.seat, combo: current.combo } : null
+      };
+      // 团队残局：共享同一 memo（精确手数缓存），真实座位轮转，深度/宽度受限；找不到仍走原启发式
+      const solution = solveTeamEndgame(initial, seat, levelRank, new Map(), 0);
+      if (solution?.sequence.length) return { cards: solution.sequence[0].cards };
+    }
   }
 
   // 首出：大师以出后剩余手数为主，利用对手公开过牌选择更安全的牌型

@@ -8,11 +8,11 @@
  * - 「要不起」状态：手里没有能压的牌时，「过」变成主按钮
  * - 四家最近出牌同屏；炸弹/天王炸有震屏与横幅；还贡由玩家自选
  */
-import { createMatch, deal, settleRound, applyTribute, applyReturn } from './guandan/match.js?v=1e0439a58c6c';
-import { playCards, passTurn, legalPlays, mustPlay, SEAT_NAMES, TEAM_NAMES, teamOf, isTeammate, tableResult } from './guandan/table.js?v=a6eaadec5dfb';
-import { decide } from './guandan/ai.js?v=0be02e336de9';
-import { sortHand } from './guandan/moves.js?v=f6aefeb2c85f';
-import { identify, typeOrder } from './guandan/combos.js?v=49591a221ca5';
+import { createMatch, deal, settleRound, applyTribute, applyReturn } from './guandan/match.js?v=1be0b4ba4c94';
+import { playCards, passTurn, legalPlays, mustPlay, SEAT_NAMES, TEAM_NAMES, teamOf, isTeammate, tableResult, isTableOver } from './guandan/table.js?v=3027ebb17b70';
+import { decide } from './guandan/ai.js?v=f094e883b4f0';
+import { sortHand } from './guandan/moves.js?v=e83c6a818aba';
+import { identify, typeOrder } from './guandan/combos.js?v=dd13925f8ce6';
 import { canBeat } from './guandan/beats.js?v=c71c1eece229';
 import { isWildcard, effectiveRank, RANK_LABELS, SUIT_BY_KEY, cardLabel } from './guandan/cards.js?v=9fe3b69cc76e';
 import { play as playSfx, createMuteButton } from './shared/sfx.js?v=eb2e254f6d21';
@@ -57,13 +57,6 @@ function comboDetail(combo) {
     case 'superBomb': return '天王炸';
     default: return comboLabel(combo);
   }
-}
-
-function sameCards(a, b) {
-  if (a.length !== b.length) return false;
-  const idsA = a.map((card) => card.id).sort((x, y) => x - y);
-  const idsB = b.map((card) => card.id).sort((x, y) => x - y);
-  return idsA.every((id, index) => id === idsB[index]);
 }
 
 function cardHTML(card, levelRank, { selectable = false, order = 0 } = {}) {
@@ -147,6 +140,10 @@ export function createGuandanGame(root) {
         </div>
       </div>
 
+      <details class="gd-battle" data-role="battle" open>
+        <summary>行动战报与首出说明</summary>
+        <div class="gd-battle-list" data-role="battle-list"></div>
+      </details>
       <p class="help" data-role="log"></p>
       <div class="gd-modal" data-role="modal" hidden></div>
     </section>
@@ -160,6 +157,7 @@ export function createGuandanGame(root) {
   const centerInfoEl = root.querySelector('[data-role="center-info"]');
   const bannerEl = root.querySelector('[data-role="banner"]');
   const hintlineEl = root.querySelector('[data-role="hintline"]');
+  const battleListEl = root.querySelector('[data-role="battle-list"]');
   const tableEl = root.querySelector('[data-role="table"]');
   const modalEl = root.querySelector('[data-role="modal"]');
   const soundSlot = root.querySelector('[data-role="sound"]');
@@ -219,7 +217,7 @@ export function createGuandanGame(root) {
   }
 
   function myTurn() {
-    return table && table.turn === 0 && table.hands[0].length > 0 && table.finishedSeats.length < 3;
+    return table && table.turn === 0 && table.hands[0].length > 0 && !isTableOver(table);
   }
 
   function selectedCards() {
@@ -239,13 +237,13 @@ export function createGuandanGame(root) {
     if (cards.length === 0) return { empty: true };
     const combo = identify(cards, table.levelRank);
     if (!combo) return { valid: false, reason: '不是合法牌型' };
-    const legal = turnLegal.some((candidate) => sameCards(candidate.cards, cards));
-    if (!legal) {
-      const following = Boolean(table.current && table.lastPlay);
+    // 与引擎一致的判定：识别成功且能压住当前牌即可出，不要求枚举器恰好生成同一组牌
+    const following = Boolean(table.current && table.lastPlay);
+    if (following && !canBeat(combo, table.lastPlay.combo, table.levelRank)) {
       return {
         valid: false,
         combo,
-        reason: following ? `管不上：需要更大的${comboLabel(table.lastPlay.combo)}或炸弹` : '这手牌现在不能出'
+        reason: `管不上：需要更大的${comboLabel(table.lastPlay.combo)}或炸弹`
       };
     }
     const wild = cards.some((card) => isWildcard(card, table.levelRank));
@@ -315,7 +313,7 @@ export function createGuandanGame(root) {
   function renderSeats() {
     for (let seat = 0; seat < 4; seat += 1) {
       const hand = table.hands[seat];
-      seatEls[seat].classList.toggle('active-turn', table.turn === seat && table.finishedSeats.length < 3);
+      seatEls[seat].classList.toggle('active-turn', table.turn === seat && !isTableOver(table));
       countEls[seat].textContent = hand.length === 0 ? '已出完' : `${hand.length} 张`;
       countEls[seat].classList.toggle('report', hand.length <= 10 && hand.length > 0);
       const place = seatPlace[seat];
@@ -333,12 +331,23 @@ export function createGuandanGame(root) {
   }
 
   function renderCenter() {
-    if (table.lastPlay) {
+    let leadNote = '';
+    if (awaitingReturn) {
+      leadNote = '还贡完成后由进贡者首出';
+    } else if (table.lastPlay) {
       const seat = table.lastPlay.seat;
       centerInfoEl.innerHTML = `<b>${SEAT_NAMES[seat]}</b> 出 <b>${comboDetail(table.lastPlay.combo)}</b><small>第 ${table.round} 轮</small>`;
+      const remaining = table.pending?.length ?? 0;
+      leadNote = table.hands[seat].length === 0
+        ? `末手还需 ${remaining} 家响应；无人压制则由对家接风`
+        : `本手还需 ${remaining} 家响应`;
+      centerInfoEl.insertAdjacentHTML('beforeend', `<small class="gd-lead-note">${leadNote}</small>`);
+      return;
     } else {
       centerInfoEl.innerHTML = `第 ${table.round} 轮 · <b>${SEAT_NAMES[table.turn]}</b> 首出`;
+      leadNote = match?.tribute ? `进贡还贡完成，由进贡者 ${SEAT_NAMES[table.turn]} 首出` : `由 ${SEAT_NAMES[table.turn]} 首出`;
     }
+    if (leadNote) centerInfoEl.insertAdjacentHTML('beforeend', `<small class="gd-lead-note">${leadNote}</small>`);
   }
 
   function renderControls() {
@@ -375,7 +384,7 @@ export function createGuandanGame(root) {
     let hint = '';
     if (awaitingReturn) {
       hint = `你收到了进贡，请点一张 ≤10 的牌还贡给 ${SEAT_NAMES[awaitingReturn.from]}。`;
-    } else if (table.finishedSeats.length >= 3) {
+    } else if (isTableOver(table)) {
       hint = '本局结束，正在结算…';
     } else if (!myTurn()) {
       hint = table.hands[0].length === 0 ? '你已出完，等待本局结束…' : `等待 ${SEAT_NAMES[table.turn]} 行动…`;
@@ -388,13 +397,40 @@ export function createGuandanGame(root) {
         hint = `${SEAT_NAMES[table.lastPlay.seat]} 出了${comboDetail(table.lastPlay.combo)}：选更大的同牌型或炸弹${forced ? '（能压必须压）' : ''}。`;
       }
     } else if (check.valid) {
-      hint = `${comboDetail(check.combo)}${check.wild ? '（含逢人配）' : ''} · 可以出`;
+      const reason = hintIndex >= 0 && turnLegal[hintIndex] ? ` · 提示：${recommendationReason(turnLegal[hintIndex].combo)}` : '';
+      hint = `${comboDetail(check.combo)}${check.wild ? '（含逢人配）' : ''} · 可以出${reason}`;
     } else {
       hint = `${check.combo ? `${comboDetail(check.combo)} · ` : ''}${check.reason}`;
     }
     hintlineEl.textContent = hint;
     hintlineEl.classList.toggle('bad', Boolean(mine && !check.empty && !check.valid));
     hintlineEl.classList.toggle('good', Boolean(mine && check.valid));
+  }
+
+  function recommendationReason(combo) {
+    const left = table.hands[0].length - combo.count;
+    if (left === 0) return '一手出完，直接拿牌权';
+    if (table.lastPlay && isTeammate(table.lastPlay.seat, 0)) return '队友放行可保留牌力，此处选择较小代价接管';
+    const minOpponent = Math.min(...[1, 3].map((seat) => table.hands[seat].length));
+    if (minOpponent <= 5) return '优先拦截报牌对手';
+    if (!table.current) return '减少剩余手数，保留完整组合';
+    return '较小代价接管牌权，避免拆散大组合';
+  }
+
+  function renderBattle() {
+    const recent = table.log.slice(-18);
+    if (!recent.length) {
+      battleListEl.innerHTML = '<span>本局尚无行动。</span>';
+      return;
+    }
+    battleListEl.innerHTML = recent.map((entry) => {
+      const who = entry.seat === 0 ? '你' : SEAT_NAMES[entry.seat];
+      if (entry.type === 'play') return `<span><b>${who}</b> 出 ${comboDetail(entry.combo)}</span>`;
+      if (entry.type === 'pass') return `<span><b>${who}</b> 过</span>`;
+      if (entry.type === 'report') return `<span><b>${who}</b> 报牌 ${entry.count} 张</span>`;
+      if (entry.type === 'finish') return `<span><b>${who}</b> 出完 · ${PLACE_NAMES[(entry.place ?? 1) - 1]}</span>`;
+      return '';
+    }).join('');
   }
 
   function render() {
@@ -407,9 +443,10 @@ export function createGuandanGame(root) {
     renderCenter();
     renderHand();
     renderControls();
+    renderBattle();
 
-    const over = table.finishedSeats.length >= 3;
-    statusEl.textContent = over ? '本局结束' : table.finishedSeats.includes(0) ? '已出完' : myTurn() ? '轮到你' : '进行中';
+    const over = isTableOver(table);
+    statusEl.textContent = match.champion !== null ? '整场胜利' : over ? '本局结束' : table.finishedSeats.includes(0) ? '已出完' : myTurn() ? '轮到你' : '进行中';
     document.body.dataset.status = over ? 'gameover' : 'running';
   }
 
@@ -472,7 +509,7 @@ export function createGuandanGame(root) {
   // ---------- 流程 ----------
 
   function settleAndAdvance() {
-    if (!table || table.finishedSeats.length < 3) return;
+    if (!table || !isTableOver(table)) return;
     const result = tableResult(table);
     const settle = settleRound(match, result);
     pendingSettle = { result, settle };
@@ -493,12 +530,12 @@ export function createGuandanGame(root) {
     render();
 
     window.clearTimeout(settleTimerId);
+    if (settle.champion !== null) {
+      // 冠军结算停留，由玩家点击「重新开始」显式再开，避免自动清掉整场胜利
+      return;
+    }
     settleTimerId = window.setTimeout(() => {
       if (destroyed) return;
-      if (settle.champion !== null) {
-        startRound();
-        return;
-      }
       nextRound(settle);
     }, 2600);
   }
@@ -535,6 +572,9 @@ export function createGuandanGame(root) {
         if (returnCard) {
           applyReturn(match, returnCard);
           log(`还贡：${SEAT_NAMES[settle.tribute.to]} 回 ${cardLabel(returnCard)} 给 ${SEAT_NAMES[settle.tribute.from]}`);
+        } else {
+          // 冻结兜底：受贡方没有 ≤10 的牌，免还贡，不静默交换
+          log(`${SEAT_NAMES[settle.tribute.to]} 没有 ≤10 的牌可还，免还贡。`);
         }
       }
     }
@@ -546,7 +586,7 @@ export function createGuandanGame(root) {
 
   function aiLoop() {
     if (!table) return;
-    if (table.finishedSeats.length >= 3) {
+    if (isTableOver(table)) {
       settleAndAdvance();
       return;
     }
@@ -737,7 +777,7 @@ export function createGuandanGame(root) {
     recordAction(0, 'play');
     playEffects(0, table.lastPlay?.combo, result);
     log(`你 出 ${comboDetail(table.lastPlay?.combo)}`);
-    if (table.finishedSeats.length >= 3) {
+    if (isTableOver(table)) {
       render();
       settleAndAdvance();
       return;

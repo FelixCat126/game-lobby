@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { aiAnswer, bestEnemy } from '../src/sanguosha/ai.js';
+import { aiAnswer, bestEnemy, predictedSide, publicRebelEstimate } from '../src/sanguosha/ai.js';
 
 function player(seat, identity, revealed = true) {
   return { seat, identity, identityRevealed: revealed, apparentIdentity: null, hp: 3, maxHp: 4, hand: [], alive: true };
@@ -35,4 +35,89 @@ test('三国杀大师低手牌时保留无懈应对普通拆桥', () => {
   assert.equal(aiAnswer(ctx, me, q), null);
   q.trickName = '乐不思蜀';
   assert.deepEqual(aiAnswer(ctx, me, q), q.options[0]);
+});
+
+test('公开反贼计数：所有难度一致，只用已亮身份与配额', () => {
+  // 五人局：主公亮、两名反贼暗、内奸暗、忠臣暗 → 公开计数应为配额 2
+  const lord = player(0, 'lord');
+  const r1 = player(1, 'rebel', false);
+  const r2 = player(2, 'rebel', false);
+  const spy = player(3, 'spy', false);
+  const loyal = player(4, 'loyal', false);
+  for (const level of [1, 2, 3]) {
+    const ctx = { state: { ...state([lord, r1, r2, spy, loyal]), aiLevel: level } };
+    assert.equal(publicRebelEstimate(ctx), 2, `难度 ${level} 公开反贼计数应为 2`);
+  }
+  // 一名反贼阵亡亮身份 → 计数降为 1
+  r1.alive = false;
+  r1.identityRevealed = true;
+  const ctx = { state: state([lord, r1, r2, spy, loyal]) };
+  assert.equal(publicRebelEstimate(ctx), 1);
+  // 八人局配额 4
+  const eight = [player(0, 'lord')];
+  for (let i = 1; i <= 2; i += 1) eight.push(player(i, 'loyal', false));
+  for (let i = 3; i <= 6; i += 1) eight.push(player(i, 'rebel', false));
+  eight.push(player(7, 'spy', false));
+  assert.equal(publicRebelEstimate({ state: state(eight) }), 4);
+});
+
+test('内奸开局依据公开计数把主公当朋友，不再因计数为 0 敌视主公', () => {
+  // 开局只有主公亮身份：公开反贼计数 = 配额 ≥ 2 → 主公视为友方
+  const lord = player(0, 'lord');
+  const spy = player(1, 'spy', false);
+  const r1 = player(2, 'rebel', false);
+  const r2 = player(3, 'rebel', false);
+  const loyal = player(4, 'loyal', false);
+  for (const level of [1, 2, 3]) {
+    const ctx = { state: { ...state([lord, spy, r1, r2, loyal]), aiLevel: level } };
+    assert.equal(predictedSide(ctx, spy, lord), 'friend', `难度 ${level} 内奸开局应视主公为友`);
+  }
+  // 两名反贼都已公开阵亡后：计数 0 → 主公转为敌人
+  r1.alive = false; r1.identityRevealed = true;
+  r2.alive = false; r2.identityRevealed = true;
+  const ctx = { state: state([lord, spy, r1, r2, loyal]) };
+  assert.equal(predictedSide(ctx, spy, lord), 'enemy');
+});
+
+test('仅交换未公开身份时内奸救桃判断不变', () => {
+  const lord = player(0, 'lord');
+  lord.hp = 0; lord.dyingSeat = 0;
+  const spy = player(1, 'spy', false);
+  spy.hand = [{ id: 7, sub: 'tao', name: '桃' }];
+  const a = player(2, 'rebel', false);
+  const b = player(3, 'loyal', false);
+  const extra = player(4, 'loyal', false);
+  const base = { kind: 'respond', need: 'tao', dyingSeat: 0, options: [{ cardIds: [7], as: '桃' }] };
+  const q1 = { ...base };
+  const q2 = { ...base };
+  const s1 = { ...state([lord, spy, a, b, extra]), aiLevel: 3 };
+  const s2 = { ...state([lord, spy, { ...a, identity: 'loyal' }, { ...b, identity: 'rebel' }, extra]), aiLevel: 3 };
+  const ans1 = aiAnswer({ state: s1 }, spy, q1);
+  const ans2 = aiAnswer({ state: s2 }, spy, q2);
+  assert.deepEqual(ans1, ans2);
+  assert.deepEqual(ans1, { cardIds: [7], as: '桃' }, '反贼配额未公开消耗完时内奸应救主公');
+});
+
+test('延后表象挂起期间用公开行为分而不是永久中立', () => {
+  const lord = player(0, 'lord');
+  const attacker = player(1, 'rebel', false);
+  attacker.apparentDelayed = true; // 表象已触发但延后公布
+  attacker.apparentPending = 'rebel';
+  const ctx = { state: { ...state([lord, attacker]), behavior: [{ type: 'damage', src: 1, dst: 0, amount: 3, indirect: false }] } };
+  assert.ok(predictedSide(ctx, lord, attacker) === 'enemy', '打过主公的角色在表象挂起期间也应被识别为敌人');
+});
+
+test('通用目标意图：受益优先给最需要补牌的友方，受损优先打敌方', () => {
+  const me = player(0, 'loyal');
+  const ally = player(1, 'loyal', false);
+  ally.hp = 1;
+  ally.apparentIdentity = 'loyal'; // 已公开行为友方
+  const enemy = player(2, 'rebel', false);
+  enemy.hp = 2;
+  const enemy2 = player(3, 'rebel', false);
+  const ctx = { state: state([me, ally, enemy, enemy2]) };
+  const benefit = { kind: 'targets', tag: 'official:zhiyan', intent: 'benefit', candidates: [2, 1, 0], min: 1, max: 1 };
+  assert.deepEqual(aiAnswer(ctx, me, benefit), [1], '受益目标优先给残血友方而不是敌方主公');
+  const harm = { kind: 'targets', tag: 'official:pingkou', intent: 'harm', candidates: [1, 2, 3], min: 1, max: 1 };
+  assert.deepEqual(aiAnswer(ctx, me, harm), [2], '受损目标优先给敌方');
 });

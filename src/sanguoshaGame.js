@@ -87,7 +87,19 @@ export function createSanguoshaGame(root, options = {}) {
           </div>
         </div>
         <div class="sg-side">
-          <div class="sg-log-head"><span>战报</span><button class="ghost-button sg-small-btn" data-act="copy-log" title="复制全部战报">复制</button><button class="ghost-button sg-small-btn" data-act="hand-sort" data-ref="handSortBtn" title="切换手牌排序">排序</button></div>
+          <div class="sg-log-head">
+            <span>战报</span>
+            <select class="sg-log-filter" data-act="log-filter" data-ref="logFilter" aria-label="战报筛选">
+              <option value="all">全部</option>
+              <option value="combat">战斗</option>
+              <option value="skill">技能</option>
+              <option value="identity">身份</option>
+              <option value="system">系统</option>
+            </select>
+            <button class="ghost-button sg-small-btn" data-act="copy-log" title="复制完整战报（含复盘 seed）">复制</button>
+            <button class="ghost-button sg-small-btn" data-act="hand-sort" data-ref="handSortBtn" title="切换手牌排序">排序</button>
+          </div>
+          <div class="sg-log-meta" data-ref="logMeta"></div>
           <div class="sg-log" data-ref="log" tabindex="0" aria-label="对局记录"></div><button class="sg-log-latest ghost-button" data-ref="logLatest" data-log-latest hidden>回到最新 ↓</button>
         </div>
       </div>
@@ -488,10 +500,19 @@ export function createSanguoshaGame(root, options = {}) {
     // 手牌
     renderHand();
 
-    // 日志
+    // 日志：过滤只影响渲染，完整 logLines 始终保留供复制与复盘
     const oldLogTop=refs.log.scrollTop;
     refs.logLatest.hidden=followLog;
-    refs.log.innerHTML = logLines.slice(-60).map((l) => `<div class="sg-logline sg-log-${esc(l.kind || 'info')}">${esc(l.text)}</div>`).join('');
+    const filter = refs.logFilter?.value || 'all';
+    const kindGroups = {
+      combat: new Set(['use', 'damage', 'heal', 'lose', 'judge', 'duel', 'play']),
+      skill: new Set(['skill', 'reveal']),
+      identity: new Set(['death', 'reveal', 'reward', 'gameover']),
+      system: new Set(['turn', 'info', 'system', 'warn', 'danger'])
+    };
+    const visibleLines = filter === 'all' ? logLines : logLines.filter((l) => kindGroups[filter]?.has(l.kind));
+    refs.logMeta.textContent = `${state.seed != null ? `seed ${state.seed}` : '随机开局'} · ${state.players.length} 人 · ${visibleLines.length}/${logLines.length} 条`;
+    refs.log.innerHTML = visibleLines.slice(-60).map((l) => `<div class="sg-logline sg-log-${esc(l.kind || 'info')}">${esc(l.text)}</div>`).join('');
     refs.log.scrollTop = followLog ? refs.log.scrollHeight : oldLogTop;
 
     renderPrompt();
@@ -1086,7 +1107,7 @@ export function createSanguoshaGame(root, options = {}) {
     const act = e.target.closest('[data-act]')?.dataset.act;
     if (act) e.preventDefault();
     const q = pending?.question;
-    if (!q && !['restart', 'audio-toggle', 'copy-log', 'hand-sort', 'spectate-fast', 'spectate-skip'].includes(act)) return;
+    if (!q && !['restart', 'audio-toggle', 'copy-log', 'hand-sort', 'log-filter', 'spectate-fast', 'spectate-skip'].includes(act)) return;
     switch (act) {
       case 'restart': startGame(); return;
       case 'setup-start': answerHuman({ identity: sel.setupIdentity || 'random' }); return;
@@ -1120,13 +1141,17 @@ export function createSanguoshaGame(root, options = {}) {
         return;
       }
       case 'copy-log': {
-        const text = logLines.map((l) => l.text).join('\n');
+        const header = `三国杀复盘 · seed ${state.seed ?? 'random'} · ${state.players.length} 人`;
+        const text = [header, ...logLines.map((l) => l.text)].join('\n');
         navigator.clipboard?.writeText(text).then(() => {
-          logLines.push({ text: '战报已复制到剪贴板', kind: 'info' });
+          logLines.push({ text: '完整战报已复制到剪贴板', kind: 'info' });
           scheduleRender();
         }).catch(() => {});
         return;
       }
+      case 'log-filter':
+        scheduleRender();
+        return;
       case 'hand-sort': {
         handSortMode = !handSortMode;
         try { localStorage.setItem('sanguosha:handSort', handSortMode ? '1' : '0'); } catch {}
@@ -1650,8 +1675,10 @@ export function createSanguoshaGame(root, options = {}) {
     timeline.reset();clearAnimationTimers();presentedDead.clear();presentedHp.clear();inspectSeat=null;followLog=true;resetSel();refs.inspector.hidden=true;
     root.querySelectorAll('[class*="sg-fx-"]').forEach(el=>{if(el.closest('.sg-seat-slot'))return;el.remove();});
     refs.stage.innerHTML='<span class="sg-stage-empty">出牌 · 响应 · 判定</span>';refs.centerPlay.textContent='';
-    state = options.createInitialState ? options.createInitialState() : createState({ seed: (Date.now() % 100000) + Math.floor(Math.random() * 1000), playerCount: gameMode });
+    const nextSeed = (Date.now() % 100000) + Math.floor(Math.random() * 1000);
+    state = options.createInitialState ? options.createInitialState() : createState({ seed: nextSeed, playerCount: gameMode });
     state.aiLevel = sel.aiLevel;
+    if (refs.logFilter) refs.logFilter.value = 'all';
     const thisGame=state;
     const scopedIo={...io,isAborted:()=>destroyed||thisGame!==state||thisGame.aborted};
     for(const key of ['log','onState','onAction','wait'])scopedIo[key]=(...args)=>thisGame===state&&!destroyed?io[key](...args):Promise.resolve(null);

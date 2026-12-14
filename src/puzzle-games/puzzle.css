@@ -210,68 +210,6 @@
   box-shadow: 0 0 0 3px rgba(74, 168, 255, 0.16);
 }
 
-.water-sort-board {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(72px, 1fr));
-  gap: 14px;
-  margin-top: 8px;
-  align-items: end;
-}
-
-.tube {
-  min-height: 224px;
-  border-radius: 22px;
-  padding: 9px;
-  background:
-    linear-gradient(180deg, rgba(22, 50, 72, 0.9), rgba(8, 24, 36, 0.96));
-  border: 1px solid transparent;
-  cursor: pointer;
-  transition: transform 140ms ease, border-color 140ms ease;
-}
-
-.tube:hover {
-  transform: translateY(-2px);
-}
-
-.tube.selected {
-  border-color: rgba(255, 205, 112, 0.75);
-  transform: translateY(-5px);
-  box-shadow: 0 14px 26px rgba(2, 8, 20, 0.4), 0 0 22px rgba(255, 195, 100, 0.2);
-}
-
-button.tube:active {
-  transform: translateY(-4px) scale(0.99);
-}
-
-.tube-inner {
-  height: 100%;
-  display: grid;
-  grid-template-rows: repeat(4, 1fr);
-  align-items: end;
-  gap: 6px;
-  padding: 8px;
-  border-radius: 16px;
-  border: 2px solid rgba(126, 178, 224, 0.18);
-  background: rgba(4, 16, 26, 0.42);
-}
-
-.liquid {
-  display: block;
-  min-height: 40px;
-  border-radius: 9px;
-  opacity: 0.98;
-}
-
-.liquid.empty {
-  background: rgba(255, 255, 255, 0.03);
-  border: 1px dashed rgba(126, 178, 224, 0.12);
-}
-
-.liquid.rose { background: linear-gradient(180deg, #ff8aa6, #b63d67); }
-.liquid.amber { background: linear-gradient(180deg, #ffd36a, #c17817); }
-.liquid.mint { background: linear-gradient(180deg, #7ff2ca, #23926c); }
-.liquid.sky { background: linear-gradient(180deg, #88daff, #277cae); }
-.liquid.violet { background: linear-gradient(180deg, #d49cff, #7d44ac); }
 
 .klotski-area {
   padding: 12px;

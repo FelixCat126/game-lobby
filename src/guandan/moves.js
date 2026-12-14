@@ -62,28 +62,35 @@ function* enumerateGroups(cards, wilds, levelRank) {
     }
   }
 
-  // 三带二
+  // 三带二：纯自然 3+2；万能牌按（三张/对子）实际缺口组合生成，与 identify 的解释规则一致
   for (const [tripleRank, tripleGroup] of groups) {
     for (const [pairRank, pairGroup] of groups) {
       if (pairRank === tripleRank) continue;
-      const tripleSize = Math.min(3, tripleGroup.length + wilds.length);
-      const pairSize = Math.min(2, pairGroup.length + wilds.length);
-      if (tripleSize === 3 && pairSize === 2) {
-        const ways = [
-          { triple: take(tripleGroup, 3), pair: take(pairGroup, 2), wild: [] },
+      if (tripleGroup.length >= 3 && pairGroup.length >= 2) {
+        yield [...take(tripleGroup, 3), ...take(pairGroup, 2)];
+      }
+      if (wilds.length > 0) {
+        const wildForTriple = 3 - tripleGroup.length;
+        const wildForPair = 2 - pairGroup.length;
+        if (wildForTriple < 0 || wildForPair < 0) continue;
+        const wildNeeded = wildForTriple + wildForPair;
+        if (wildNeeded === 0 || wildNeeded > wilds.length) continue;
+        if (wildForTriple > 0 && isJoker(tripleGroup[0])) continue;
+        if (wildForPair > 0 && isJoker(pairGroup[0])) continue;
+        yield [
+          ...take(tripleGroup, 3 - wildForTriple),
+          ...take(pairGroup, 2 - wildForPair),
+          ...wilds.slice(0, wildNeeded)
         ];
-        if (tripleGroup.length < 3 && wilds.length >= 3 - tripleGroup.length) {
-          ways.push({ triple: take(tripleGroup, tripleGroup.length), pair: take(pairGroup, 2), wild: wilds.slice(0, 3 - tripleGroup.length) });
-        }
-        if (pairGroup.length < 2 && wilds.length >= 2 - pairGroup.length) {
-          ways.push({ triple: take(tripleGroup, 3), pair: take(pairGroup, pairGroup.length), wild: wilds.slice(0, 2 - pairGroup.length) });
-        }
-        for (const way of ways) {
-          const total = way.triple.length + way.pair.length + way.wild.length;
-          if (total === 5 && way.triple.length + way.wild.length >= 3) {
-            yield [...way.triple, ...way.pair, ...way.wild];
-          }
-        }
+      }
+    }
+  }
+
+  // 三张自然 + 两张万能共同充当一对任意非王点数
+  if (wilds.length >= 2) {
+    for (const [, tripleGroup] of groups) {
+      if (tripleGroup.length >= 3 && !isJoker(tripleGroup[0])) {
+        yield [...take(tripleGroup, 3), wilds[0], wilds[1]];
       }
     }
   }
@@ -178,71 +185,47 @@ function* enumerateRuns(cards, wilds, levelRank) {
     }
   }
 
-  // 连对：≥3 组连续对子
-  const pairRanks = byRank.filter(([, group]) => group.length >= 2).map(([rank]) => rank);
+  // 连对：≥3 组连续对子。按每个点数的实际缺口分配万能（已有一张、缺一张同样合法）
   for (let length = 3; length <= 6; length += 1) {
     for (let start = 3; start <= maxRank - length + 1; start += 1) {
-      const windowRanks = [];
-      for (let r = start; r < start + length; r += 1) windowRanks.push(r);
-      const missing = windowRanks.filter((r) => !pairRanks.includes(r));
-      if (missing.length * 2 > wildCount) continue;
-      if (missing.length === 0) {
-        const cards = [];
-        for (const r of windowRanks) {
-          const group = byRank.find(([rank]) => rank === r)[1];
-          cards.push(...take(group, 2));
-        }
-        yield cards;
-      } else if (missing.length * 2 <= wildCount) {
-        const cards = [];
-        let wildUsed = 0;
-        for (const r of windowRanks) {
-          if (pairRanks.includes(r)) {
-            const group = byRank.find(([rank]) => rank === r)[1];
-            cards.push(...take(group, 2));
-          } else {
-            cards.push(...wilds.slice(wildUsed, wildUsed + 2));
-            wildUsed += 2;
-          }
-        }
-        if (wildUsed === missing.length * 2) {
-          yield cards;
-        }
+      const windowGroups = [];
+      let deficitTotal = 0;
+      for (let r = start; r < start + length; r += 1) {
+        const group = byRank.find(([rank]) => rank === r)?.[1] ?? [];
+        const deficit = Math.max(0, 2 - group.length);
+        deficitTotal += deficit;
+        windowGroups.push({ group, deficit });
       }
+      if (deficitTotal > wildCount) continue;
+      const cards = [];
+      let wildUsed = 0;
+      for (const { group, deficit } of windowGroups) {
+        cards.push(...take(group, 2 - deficit));
+        for (let i = 0; i < deficit; i += 1) cards.push(wilds[wildUsed++]);
+      }
+      yield cards;
     }
   }
 
-  // 钢板：≥2 组连续三张
-  const tripleRanks = byRank.filter(([, group]) => group.length >= 3).map(([rank]) => rank);
+  // 钢板：≥2 组连续三张。同样按点数缺口补万能
   for (let length = 2; length <= 4; length += 1) {
     for (let start = 3; start <= maxRank - length + 1; start += 1) {
-      const windowRanks = [];
-      for (let r = start; r < start + length; r += 1) windowRanks.push(r);
-      const missing = windowRanks.filter((r) => !tripleRanks.includes(r));
-      if (missing.length * 3 > wildCount) continue;
-      if (missing.length === 0) {
-        const cards = [];
-        for (const r of windowRanks) {
-          const group = byRank.find(([rank]) => rank === r)[1];
-          cards.push(...take(group, 3));
-        }
-        yield cards;
-      } else if (missing.length * 3 <= wildCount) {
-        const cards = [];
-        let wildUsed = 0;
-        for (const r of windowRanks) {
-          if (tripleRanks.includes(r)) {
-            const group = byRank.find(([rank]) => rank === r)[1];
-            cards.push(...take(group, 3));
-          } else {
-            cards.push(...wilds.slice(wildUsed, wildUsed + 3));
-            wildUsed += 3;
-          }
-        }
-        if (wildUsed === missing.length * 3) {
-          yield cards;
-        }
+      const windowGroups = [];
+      let deficitTotal = 0;
+      for (let r = start; r < start + length; r += 1) {
+        const group = byRank.find(([rank]) => rank === r)?.[1] ?? [];
+        const deficit = Math.max(0, 3 - group.length);
+        deficitTotal += deficit;
+        windowGroups.push({ group, deficit });
       }
+      if (deficitTotal > wildCount) continue;
+      const cards = [];
+      let wildUsed = 0;
+      for (const { group, deficit } of windowGroups) {
+        cards.push(...take(group, 3 - deficit));
+        for (let i = 0; i < deficit; i += 1) cards.push(wilds[wildUsed++]);
+      }
+      yield cards;
     }
   }
 }

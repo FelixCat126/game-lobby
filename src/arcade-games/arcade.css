@@ -76,67 +76,6 @@
   margin-top: 12px;
 }
 
-.sokoban-board {
-  --sokoban-cols: 8;
-  display: grid;
-  grid-template-columns: repeat(var(--sokoban-cols), minmax(0, 42px));
-  gap: 4px;
-  width: max-content;
-  max-width: 100%;
-  margin: 8px auto 0;
-  padding: 10px;
-  border-radius: 20px;
-  border: 1px solid rgba(126, 178, 224, 0.14);
-  background:
-    radial-gradient(circle at top, rgba(56, 132, 178, 0.16), transparent 38%),
-    linear-gradient(180deg, rgba(14, 33, 52, 0.96), rgba(5, 15, 26, 0.98));
-}
-
-.sokoban-cell {
-  width: 42px;
-  height: 42px;
-  border-radius: 11px;
-  background: linear-gradient(180deg, rgba(22, 50, 72, 0.94), rgba(10, 26, 38, 0.98));
-  position: relative;
-}
-
-.sokoban-cell.wall {
-  background:
-    linear-gradient(180deg, rgba(84, 104, 118, 0.98), rgba(34, 45, 54, 0.98));
-}
-
-.sokoban-cell.target::after {
-  content: "";
-  position: absolute;
-  inset: 11px;
-  border-radius: 50%;
-  border: 2px dashed rgba(255, 211, 118, 0.72);
-}
-
-.sokoban-cell.box::before {
-  content: "";
-  position: absolute;
-  inset: 7px;
-  border-radius: 9px;
-  background:
-    linear-gradient(180deg, #ffc96c, #b66526);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28);
-}
-
-.sokoban-cell.filled::before {
-  background:
-    linear-gradient(180deg, #69e79f, #1d7b4a);
-}
-
-.sokoban-cell.player::after {
-  content: "";
-  position: absolute;
-  inset: 9px;
-  border-radius: 50%;
-  background:
-    radial-gradient(circle at 35% 30%, rgba(255, 255, 255, 0.72), transparent 24%),
-    linear-gradient(180deg, #6edcff, #1679a4);
-}
 
 @keyframes target-ring {
   from { transform: rotate(0deg); }

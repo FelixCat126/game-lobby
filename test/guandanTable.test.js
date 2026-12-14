@@ -119,7 +119,7 @@ test('能压必须压：只有炸弹能压时也必须炸', () => {
   assert.equal(south.reason, '能压必须压');
 });
 
-test('过牌计数按在场人数：有人出完后不必等 3 家过', () => {
+test('末手：所有在场玩家都过才收轮，并由头游对家接风', () => {
   const hands = [
     [c('S', 9, 1)], // 南：出完即头游
     [c('S', 3, 2), c('S', 4, 6)], // 西
@@ -130,10 +130,48 @@ test('过牌计数按在场人数：有人出完后不必等 3 家过', () => {
   const first = playCards(table, 0, [table.hands[0][0]]); // 南出 9 出完
   assert.ok(first.ok && first.finished);
 
+  assert.ok(passTurn(table, 1).ok, '西压不住 9');
+  const north = passTurn(table, 2);
+  assert.ok(north.ok && !north.roundEnd, '北过之后东仍必须有响应机会');
+  const east = passTurn(table, 3);
+  assert.ok(east.ok && east.roundEnd, '三家全部响应后才收轮');
+  assert.equal(table.turn, 2, '头游的对家（北）接风首出');
+});
+
+test('末手保留在场：后手仍可压制头游最后一手并形成双下', () => {
+  const hands = [
+    [c('S', 9, 1)], // 南：9 出完头游
+    [c('S', 3, 2)], // 西：压不住
+    [c('S', 11, 3)], // 北：J 能压（南的队友）
+    [c('S', 5, 4)], // 东：压不住 J
+  ];
+  const table = createTable(hands, LEVEL, 0);
+  assert.ok(playCards(table, 0, [table.hands[0][0]]).finished);
+  assert.equal(mustPlay(table, 1), false);
+  assert.ok(passTurn(table, 1).ok);
+  assert.equal(mustPlay(table, 2), false, '队友的最后一手可自由选择是否压制');
+  const beat = playCards(table, 2, [table.hands[2][0]]); // 北选择 J 压 9 出完，二游
+  assert.ok(beat.ok && beat.finished && beat.place === 2);
+  assert.ok(isTableOver(table), '头游二游同队（双下）立即终局');
+  const result = tableResult(table);
+  assert.equal(result.levelUp, 3, '双下升 3 级');
+});
+
+test('接风顺延：出完者与对家都已出完时轮到下一位在场玩家', () => {
+  const hands = [
+    [c('S', 12, 1)], // 南：Q 出完（头游，队友北也出完）
+    [c('S', 3, 2), c('S', 4, 6)], // 西
+    [], // 北：已出完
+    [c('S', 5, 4)], // 东
+  ];
+  const table = createTable(hands, LEVEL, 0);
+  table.finishedSeats = [2]; // 北提前出完（二游前）
+  const first = playCards(table, 0, [table.hands[0][0]]);
+  assert.ok(first.ok && first.finished);
   assert.ok(passTurn(table, 1).ok, '西压不住');
-  const second = passTurn(table, 2);
-  assert.ok(second.ok && second.roundEnd, '在场 3 人时两家过就结束本轮');
-  assert.equal(table.turn, 1, '头游已出完，首出权顺延到下一位在场玩家');
+  const east = passTurn(table, 3);
+  assert.ok(east.ok && east.roundEnd, '西东都过后收轮');
+  assert.equal(table.turn, 1, '对家北已出完，顺延到西');
 });
 
 test('过牌计数：只剩两人在场时一家过即结束', () => {
@@ -210,25 +248,73 @@ test('match：双下革命免贡', () => {
   assert.equal(settle.tribute, null);
 });
 
-test('match：进贡与还贡', () => {
+test('match：进贡与还贡（确定性手牌）', () => {
   const match = createMatch({ startLevel: 2 });
   deal(match);
 
-  // 构造确定结果
-  match.table.finishedSeats = [0, 1, 2];
-  const result = { places: [0, 1, 2, 3], winnerTeam: 0, levelUp: 1 };
-  const settle = settleRound(match, result);
+  // 构造确定结果：头游 0，末游 3（单贡）
+  const settle = settleRound(match, { places: [0, 1, 2, 3], winnerTeam: 0, levelUp: 1 });
+  assert.equal(settle.tribute.from, 3);
+  assert.equal(settle.tribute.to, 0);
+  assert.equal(settle.nextLead, 3, '正常进贡由进贡者首出');
 
-  if (settle.tribute) {
-    const card = applyTribute(match);
-    assert.ok(card !== null);
-    // 还贡一张 ≤10 的牌
-    const returnCard = match.table.hands[settle.tribute.to].find((c) => c.rank <= 10);
-    if (returnCard) {
-      const ok = applyReturn(match, returnCard);
-      assert.ok(ok);
-    }
-  }
+  // 受贡方手牌全 >10：不能还贡，状态保持待处理
+  match.table.hands[0] = [c('S', 14, 901), c('H', 13, 902)];
+  match.table.hands[3] = [c('S', 16, 903)]; // 末游只剩大王，进贡大王
+  const tributeCard = applyTribute(match);
+  assert.ok(tributeCard && tributeCard.rank === 16);
+  const high = match.table.hands[0].find((card) => card.rank > 10);
+  assert.equal(applyReturn(match, high), false, '>10 不能还贡');
+  assert.ok(match.tribute, '还贡未完成时 tribute 保持待处理');
+});
+
+test('match：还贡完成后清状态', () => {
+  const match = createMatch({ startLevel: 2 });
+  deal(match);
+  settleRound(match, { places: [0, 1, 2, 3], winnerTeam: 0, levelUp: 1 });
+  applyTribute(match);
+  match.table.hands[0] = [c('S', 14, 911), c('D', 8, 912), c('H', 10, 913)];
+  const low = match.table.hands[0].find((card) => card.rank <= 10);
+  assert.ok(low);
+  assert.equal(applyReturn(match, low), true);
+  assert.equal(match.tribute, null, '还贡完成后 tribute 清空');
+});
+
+test('match：贡后首出', () => {
+  // 单贡：进贡者（末游）首出
+  const match = createMatch({ startLevel: 2 });
+  deal(match);
+  settleRound(match, { places: [0, 1, 2, 3], winnerTeam: 0, levelUp: 1 });
+  assert.equal(deal(match).turn, 3);
+
+  // 双下革命免贡：头游首出
+  const match2 = createMatch({ startLevel: 2 });
+  deal(match2);
+  const settle2 = settleRound(match2, { places: [0, 2, 1, 3], winnerTeam: 0, levelUp: 3 });
+  assert.equal(settle2.doubleDown, true);
+  assert.equal(settle2.nextLead, 0, '双下免贡由头游首出');
+  assert.equal(deal(match2).turn, 0);
+});
+
+test('出牌校验与枚举解耦：同点不同花的合法组合可以出', () => {
+  const hands = [
+    [c('S', 5, 1), c('H', 5, 2), c('D', 5, 3), c('C', 5, 4)], // 四张 5
+    [c('S', 4, 5), c('H', 4, 6)],
+    [c('S', 3, 7)],
+    [c('S', 6, 8)],
+  ];
+  const table = createTable(hands, LEVEL, 0);
+  // 枚举器首出对子只会生成「前两张」；玩家用后两张同点牌同样合法
+  const result = playCards(table, 0, [table.hands[0][2], table.hands[0][3]]);
+  assert.ok(result.ok, result.reason);
+  assert.equal(table.lastPlay.combo.type, 'pair');
+
+  // 非本人手牌被拒
+  const notMine = playCards(table, 0, [hands[1][0]]);
+  assert.equal(notMine.ok, false);
+  // 重复选牌被拒
+  const dup = playCards(table, 0, [table.hands[0][0], table.hands[0][0]]);
+  assert.equal(dup.ok, false);
 });
 
 test('match：打 A 规则', () => {

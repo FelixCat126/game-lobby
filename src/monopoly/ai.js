@@ -20,8 +20,8 @@ import {
   takeLoan,
   unmortgageProperty,
   useItem
-} from './engine.js?v=f10fbc8cd39d';
-import { GROUPS } from './data.js?v=587fe2107c58';
+} from './engine.js?v=24d63eae504c';
+import { GROUPS } from './data.js?v=1051a77dd1e0';
 import {
   evaluateHardTrade,
   hardInvestmentAssessment,

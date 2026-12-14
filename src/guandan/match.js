@@ -6,6 +6,8 @@
  * - 打 A 规则：本级为 A 时必须头游才能通关，否则退 A 重打（退回 A，不是降回 2）。
  * - 进贡/还贡：末游向头游进贡最大单牌（逢人配除外，级牌需进贡），头游还贡 ≤10 的牌。
  *   双下（同队末两名）则革命免贡。
+ * - 贡后首出：正常进贡由进贡者（末游）首出；双下革命免贡由头游首出。
+ *   还贡方没有 ≤10 的牌时免还贡（显式记录，不静默交换）。
  */
 
 import { createDeck, shuffle, effectiveRank, isWildcard } from './cards.js';
@@ -21,6 +23,7 @@ export function createMatch(options = {}) {
     round: 0,
     table: null,
     tribute: null, // { from, to, needReturn }
+    nextLead: null, // 下一局首出座位（贡后首出规则）
     history: [],
     champion: null, // 通关队
     get levelRank() {
@@ -47,7 +50,9 @@ export function deal(match, seed) {
     hands[i % 4].push(deck[i]);
   }
   match.round += 1;
-  match.table = createTable(hands, match.levelRank, match.round % 4);
+  const startSeat = Number.isFinite(match.nextLead) ? match.nextLead : match.round % 4;
+  match.nextLead = null; // 只对本局生效
+  match.table = createTable(hands, match.levelRank, startSeat);
   return match.table;
 }
 
@@ -63,8 +68,9 @@ export function settleRound(match, result) {
   if (playedLevel === 14 && match.levels[winnerTeam] === 14 && teamOf(first) === winnerTeam) {
     match.champion = winnerTeam;
     match.tribute = null;
+    match.nextLead = null;
     match.history.push({ places, winnerTeam, levelUp, nextLevel: null, doubleDown, champion: winnerTeam });
-    return { levelUp, nextLevel: null, champion: winnerTeam, tribute: null, doubleDown };
+    return { levelUp, nextLevel: null, champion: winnerTeam, tribute: null, doubleDown, nextLead: null };
   }
 
   // 胜方按自身级数推进；败方级数不动（打 A 失败留在 A）
@@ -72,15 +78,21 @@ export function settleRound(match, result) {
   match.levels[winnerTeam] = nextLevel;
   match.dealerTeam = winnerTeam; // 下一局按胜方级数打
 
-  // 进贡：只记录方向，牌在下一局发牌后从新手牌里取（G2）
+  // 进贡：只记录方向，牌在下一局发牌后从新手牌里取（G2）。
+  // 贡后首出：正常进贡由进贡者首出；双下革命免贡由头游首出。
   let tribute = null;
+  let nextLead;
   if (!doubleDown && winnerTeam !== null) {
     tribute = { from: last, to: first, needReturn: true };
+    nextLead = last;
+  } else {
+    nextLead = first;
   }
 
   match.tribute = tribute;
+  match.nextLead = nextLead;
   match.history.push({ places, winnerTeam, levelUp, nextLevel, doubleDown });
-  return { levelUp, nextLevel, champion: null, tribute, doubleDown };
+  return { levelUp, nextLevel, champion: null, tribute, doubleDown, nextLead };
 }
 
 function advanceLevel(current, up) {

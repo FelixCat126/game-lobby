@@ -209,6 +209,8 @@ export function identify(cards, levelRank) {
       return { type: 'pair', key: effectiveRank(naturals[0], levelRank), count: 2, cards: [...cards], isBomb: false };
     }
     if (naturals.length === 1 && wilds.length === 1) {
+      // 逢人配不可充当王：王 + 万能不是对王
+      if (isJoker(naturals[0])) return null;
       return { type: 'pair', key: effectiveRank(naturals[0], levelRank), count: 2, cards: [...cards], isBomb: false };
     }
     if (naturals.length === 0 && wilds.length === 2) {
@@ -219,6 +221,8 @@ export function identify(cards, levelRank) {
   }
   if (count === 3) {
     if (naturals.length >= 1 && naturals.every((card) => card.rank === naturals[0].rank)) {
+      // 逢人配不可充当王：万能参与的三张里不能有王
+      if (wilds.length > 0 && naturals.some((card) => isJoker(card))) return null;
       return { type: 'triple', key: effectiveRank(naturals[0], levelRank), count: 3, cards: [...cards], isBomb: false };
     }
     return null;
@@ -234,21 +238,50 @@ export function identify(cards, levelRank) {
         return { type: 'triplePair', key: effectiveRank({ rank: tripleRank, suit: 'S' }, levelRank), count: 5, cards: [...cards], isBomb: false };
       }
     }
-    // 万能牌补三带二：比如 [A,A,3,3] + 万能 → A,A,3,3,万（万能补成三张或两张）
-    if (wilds.length === 1) {
+    // 万能牌补三带二：枚举（三张点数 t 用 nt 张自然 + wt 张万能，对子点数 p 用 np + wp），
+    // wt+wp 必须恰好吃掉所有万能牌；万能参与的点数不能是王。同分取 key 更大的解释。
+    if (wilds.length > 0) {
+      // 两张万能牌本身就是一对级牌之外，也可共同充当一对任意非王点数：[3,3,3,万,万]
+      if (wilds.length === 2 && naturals.length === 3
+        && naturals.every((card) => card.rank === naturals[0].rank) && !isJoker(naturals[0])) {
+        return {
+          type: 'triplePair',
+          key: effectiveRank(naturals[0], levelRank),
+          count: 5,
+          cards: [...cards],
+          isBomb: false
+        };
+      }
       const groups = groupByRank(naturals);
-      if (groups.size === 2) {
-        const counts = [...groups.values()].map((g) => g.length).sort((a, b) => b - a);
-        if (counts[0] === 3 && counts[1] === 1) {
-          // 3,3,3,X,万 → 三带二（万补成对子）
-          const tripleRank = [...groups.entries()].find(([, g]) => g.length === 3)[0];
-          return { type: 'triplePair', key: effectiveRank({ rank: tripleRank, suit: 'S' }, levelRank), count: 5, cards: [...cards], isBomb: false };
+      const entries = [...groups.entries()];
+      const rankValue = (rank) => effectiveRank({ rank, suit: 'S' }, levelRank);
+      const isJokerRank = (rank) => rank >= 16;
+      const ways = [];
+      for (const [tripleRank, tripleGroup] of entries) {
+        for (const [pairRank, pairGroup] of entries) {
+          if (tripleRank === pairRank) continue;
+          const wildForTriple = 3 - tripleGroup.length;
+          const wildForPair = 2 - pairGroup.length;
+          if (wildForTriple < 0 || wildForPair < 0) continue;
+          if (wildForTriple + wildForPair !== wilds.length) continue;
+          if (wildForTriple > 0 && isJokerRank(tripleRank)) continue;
+          if (wildForPair > 0 && isJokerRank(pairRank)) continue;
+          ways.push({ tripleRank, pairRank, key: rankValue(tripleRank) });
         }
-        if (counts[0] === 2 && counts[1] === 2) {
-          // A,A,3,3,万 → 三带二（万补成三张）
-          const bigger = Math.max(...[...groups.keys()].map((r) => effectiveRank({ rank: r, suit: 'S' }, levelRank)));
-          return { type: 'triplePair', key: bigger, count: 5, cards: [...cards], isBomb: false };
-        }
+      }
+      if (ways.length) {
+        ways.sort((a, b) => b.key - a.key);
+        const best = ways[0];
+        const tripleCards = groups.get(best.tripleRank).slice(0, 3);
+        const pairCards = groups.get(best.pairRank).slice(0, 2);
+        const wildNeeded = 5 - tripleCards.length - pairCards.length;
+        return {
+          type: 'triplePair',
+          key: best.key,
+          count: 5,
+          cards: [...tripleCards, ...pairCards, ...wilds.slice(0, wildNeeded)],
+          isBomb: false
+        };
       }
     }
   }

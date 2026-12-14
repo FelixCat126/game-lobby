@@ -78,23 +78,33 @@ test('主公杀忠臣：主公弃全部牌', async () => {
   assert.ok(loyal.alive === false || lord.hand.length === 0, '主公杀忠臣：主公弃全部牌');
 });
 
-// 4. 无懈可击多层嵌套：抵消/反抵消
-test('无懈可击多层嵌套：2 层抵消', async () => {
+// 4. 无懈可击多层嵌套：精确断言抵消/反抵消与消耗顺序
+test('无懈可击多层嵌套：两层反抵消后锦囊生效，恰好两层消耗', async () => {
   const { askWuxie } = await import('../src/sanguosha/events.js');
   const s = setup({ idents: ['rebel', 'rebel', 'rebel', 'rebel', 'spy', 'loyal', 'rebel'] });
   const w1 = grab(s, 'wuxie');
   const w2 = grab(s, 'wuxie');
   const le = grab(s, 'lebusishu');
   const target = s.players[1];
+  s.players.forEach((p) => { p.hand = []; });
   s.players[1].hand = [w1];
   s.players[2].hand = [w2];
-  // 触发 askWuxie
+  s.players[1].isHuman = true;
+  s.players[2].isHuman = true;
+  const asked = [];
   const nullified = await askWuxie(createCtx(s, {
     log() {}, onState() {}, wait: async () => {}, isAborted() {},
-    askHuman: async (q) => (q.kind === 'wuxie' ? q.options[0] : null)
+    askHuman: async (q) => {
+      if (q.kind !== 'wuxie') return null;
+      asked.push(q.userSeat);
+      return asked.length <= 2 ? q.options[0] : null;
+    }
   }), le, target, s.players[0]);
-  // 吕布无懈（抵消），貂蝉无懈（反抵消）
-  assert.ok(nullified === true || nullified === false, '嵌套无懈可击正常结算');
+  assert.equal(nullified, false, '抵消→反抵消，最终锦囊生效');
+  assert.equal(asked.length, 2, '恰好两层询问');
+  // q.userSeat 为每层无懈所针对的使用者：第一层针对主公的锦囊，第二层针对玩家1的无懈
+  assert.deepEqual(asked, [0, 1]);
+  assert.ok(!s.players[1].hand.length && !s.players[2].hand.length, '两张无懈都被实际消耗');
 });
 
 // 5. 闪电效果：黑桃 2-9 → 3 点雷伤害

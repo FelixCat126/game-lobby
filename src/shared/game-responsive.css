@@ -29,15 +29,6 @@
     max-width: 100%;
   }
 
-  .sokoban-board {
-    grid-template-columns: repeat(var(--sokoban-cols), minmax(0, 34px));
-  }
-
-  .sokoban-cell {
-    width: 34px;
-    height: 34px;
-    border-radius: 9px;
-  }
 
   .puzzle15-board, .reversi-board, .maze-board {
     max-width: 100%;
@@ -95,26 +86,7 @@
     padding: 6px;
   }
 
-  .sokoban-board {
-    grid-template-columns: repeat(var(--sokoban-cols), minmax(0, 28px));
-    gap: 3px;
-    padding: 8px;
-  }
 
-  .sokoban-cell {
-    width: 28px;
-    height: 28px;
-    border-radius: 7px;
-  }
-
-  .tube {
-    min-height: 186px;
-    padding: 8px;
-  }
-
-  .liquid {
-    min-height: 30px;
-  }
 
   .puzzle15-board, .reversi-board, .maze-board {
     gap: 4px;
@@ -234,7 +206,4 @@
     width: 100%;
   }
 
-  .water-sort-board {
-    gap: 8px;
-  }
 }

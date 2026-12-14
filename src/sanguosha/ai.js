@@ -52,11 +52,24 @@ export function loyaltyScore(ctx, other) {
     if (other.identity === 'rebel') return -70;
     return 0;
   }
-  if (other.apparentDelayed) return 0; // 表象已触发但延后公布，按行为分判断
+  if (other.apparentDelayed) {
+    // 表象已触发但延后公布：挂起期间继续用公开行为分，而不是永久当中立
+    const s = baseScores(ctx).get(other.seat) || 0;
+    return Math.max(-100, Math.min(100, s));
+  }
   if (other.apparentIdentity === 'loyal') return 65;  // 表象忠臣（含装忠的内奸）
   if (other.apparentIdentity === 'rebel') return -65; // 表象反贼
   const s = baseScores(ctx).get(other.seat) || 0;
   return Math.max(-100, Math.min(100, s));
+}
+
+// 公开信息反贼计数：本局身份配额 − 已公开亮出的反贼（阵亡自动翻真身）。
+// 只依赖公开信息，所有难度一致；不得读取存活角色的暗身份（低难度此前等于透视）。
+export function publicRebelEstimate(ctx) {
+  const { state } = ctx;
+  const quota = state.players.length === 5 ? 2 : 4;
+  const knownRebels = state.players.filter((p) => p.identityRevealed && p.identity === 'rebel').length;
+  return Math.max(0, quota - knownRebels);
 }
 
 // viewer 视角下 other 是友方 / 敌方 / 中立
@@ -64,10 +77,7 @@ export function predictedSide(ctx, viewer, other) {
   if (viewer.seat === other.seat) return 'friend';
   const { state } = ctx;
   const lord = lordPlayer(state);
-  const rebelsAlive = aiLevel(ctx) === 3
-    // 大师只使用已亮身份与公开表象，不能读取未公开反贼数
-    ? state.players.filter((p) => p.alive && (p.identityRevealed ? p.identity === 'rebel' : p.apparentIdentity === 'rebel')).length
-    : state.players.filter((p) => p.alive && p.identity === 'rebel').length;
+  const rebelsAlive = publicRebelEstimate(ctx);
   let score = loyaltyScore(ctx, other);
   // viewer 私有信息：被直接打过 → 敌意；被救过 → 好感
   // 间接伤害（AOE/传导）不产生私人仇恨——那是擦伤，谁放 AOE 都打全场
@@ -229,9 +239,7 @@ function aiRespond(ctx, player, q) {
     if (!dying) return null;
     if (dying.seat === player.seat) return options[0];
     const side = predictedSide(ctx, player, dying);
-    const rebelsAlive = aiLevel(ctx) === 3
-      ? ctx.state.players.filter((p) => p.alive && (p.identityRevealed ? p.identity === 'rebel' : p.apparentIdentity === 'rebel')).length
-      : ctx.state.players.filter((p) => p.alive && p.identity === 'rebel').length;
+    const rebelsAlive = publicRebelEstimate(ctx);
     if (side === 'friend') return options[0];
     if (player.identity === 'spy' && dying.identity === 'lord' && rebelsAlive >= 2) return options[0];
     return null;
@@ -430,6 +438,24 @@ function aiChoice(ctx, player, q) {
 }
 
 function aiTargets(ctx, player, q) {
+  // 通用目标意图：benefit 优先进给最需要补牌/治疗的友方；harm 优先打敌方的薄弱目标。
+  // 只在官方技能明确声明意图时使用，其余维持原路径，避免为全部武将重写规则。
+  if (q.intent === 'benefit' || q.intent === 'harm') {
+    const candidates = (q.candidates || []).map((seat) => ctx.state.players[seat]).filter((p) => p?.alive);
+    const score = (p) => {
+      const side = predictedSide(ctx, player, p);
+      if (q.intent === 'benefit') {
+        if (side === 'friend') return 100 + (p.maxHp - p.hp) * 18 + Math.max(0, 6 - p.hand.length) * 4;
+        if (side === 'neutral') return 10;
+        return -100;
+      }
+      if (side === 'enemy') return 100 + (p.maxHp - p.hp) * 12 - p.hp * 4 - p.hand.length * 2;
+      if (side === 'neutral') return 10;
+      return -100;
+    };
+    candidates.sort((a, b) => score(b) - score(a) || a.hp - b.hp);
+    return candidates.slice(0, q.max || 1).map((p) => p.seat);
+  }
   if (q.tag === 'official:zhiyan') {
     // 直言是补牌/回复技能，优先帮助已知友方，不因座位排序给敌方主公持续补给。
     const allies = (q.candidates || []).map((seat) => ctx.state.players[seat])

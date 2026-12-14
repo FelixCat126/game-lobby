@@ -1,9 +1,12 @@
 /**
  * 黑白棋 / 奥赛罗（Othello）
  * - 8×8 棋盘，4 子开局（黑白交叉）。无合法步时自动跳过。
- * - AI：位置权重表（角>边>中央）+ 翻子数 + 终局子数，alpha-beta 深度 4 搜索。
+ * - AI：位置权重表（角>边>中央）+ 翻子数 + 终局子数；大师迭代加深 alpha-beta。
+ * - 大师搜索走 Worker 后台执行，思考期间界面保持可交互；失败回退同步搜索。
  * - 模式：人机对战（黑/白可选）/ 本地双人。
  */
+
+import { createSearchClient, SEARCH_CANCELLED } from './shared/searchClient.js?v=06122d5ea79a';
 
 const SIZE = 8;
 const DIRECTIONS = [
@@ -199,6 +202,11 @@ function orderedMoves(board, player) {
   }).sort((a, b) => b.order - a.order);
 }
 
+// 置换表三态：截断节点的值只是上下界，不能当精确值复用（与象棋/五子棋同一方案）
+const TT_EXACT = 0;
+const TT_LOWER = 1;
+const TT_UPPER = 2;
+
 function hardSearch(board, side, depth, alpha, beta, maxPlayer, context) {
   context.nodes += 1;
   if ((context.nodes & 63) === 0 && (performance.now() >= context.deadline || context.nodes > context.maxNodes)) throw context.timeout;
@@ -213,8 +221,14 @@ function hardSearch(board, side, depth, alpha, beta, maxPlayer, context) {
   if (depth <= 0) return evaluateStage(board, maxPlayer);
   const key = `${side}:${depth}:` + board.map((row) => row.map((v) => v?.[0] || '.').join('')).join('/');
   const cached = context.tt.get(key);
-  if (cached !== undefined) return cached;
+  if (cached) {
+    if (cached.flag === TT_EXACT) return cached.score;
+    if (cached.flag === TT_LOWER && cached.score > alpha) alpha = cached.score;
+    else if (cached.flag === TT_UPPER && cached.score < beta) beta = cached.score;
+    if (alpha >= beta) return cached.score;
+  }
   const maximizing = side === maxPlayer;
+  const originalAlpha = alpha;
   let best = maximizing ? -Infinity : Infinity;
   for (const move of orderedMoves(board, side)) {
     const next = cloneBoard(board);
@@ -224,7 +238,8 @@ function hardSearch(board, side, depth, alpha, beta, maxPlayer, context) {
     else { best = Math.min(best, value); beta = Math.min(beta, best); }
     if (alpha >= beta) break;
   }
-  context.tt.set(key, best);
+  const flag = best <= originalAlpha ? TT_UPPER : best >= beta ? TT_LOWER : TT_EXACT;
+  context.tt.set(key, { score: best, flag });
   return best;
 }
 
@@ -321,6 +336,7 @@ export function createReversiGame(root) {
         </div>
         <div class="difficulty-chips" data-role="level" role="radiogroup" aria-label="AI 强度"></div>
         <span class="actions-spacer"></span>
+        <button data-action="undo" type="button">悔棋</button>
         <button data-action="reset" type="button">重新开局</button>
       </div>
 
@@ -335,6 +351,7 @@ export function createReversiGame(root) {
   const whiteCountEl = root.querySelector('[data-role="white-count"]');
   const statusEl = root.querySelector('[data-role="status"]');
   const resetButton = root.querySelector('[data-action="reset"]');
+  const undoButton = root.querySelector('[data-action="undo"]');
   const modeEl = root.querySelector('[data-role="mode"]');
   const levelEl = root.querySelector('[data-role="level"]');
   const LEVEL_KEY = 'lobby:reversi-level';
@@ -355,6 +372,10 @@ export function createReversiGame(root) {
   let busy = false;
   let aiTimerId = 0;
   let aiEpoch = 0;
+  let destroyed = false;
+  let history = [];
+  let lastMove = null;
+  const searchClient = createSearchClient('../workers/reversiWorker.js');
 
   function renderLevelChips() {
     levelEl.hidden = mode === 'pvp';
@@ -387,16 +408,18 @@ export function createReversiGame(root) {
       statusEl.textContent = `${current === 'black' ? '黑方' : '白方'} 无子可走，自动跳过`;
       document.body.dataset.status = 'running';
     } else {
-      statusEl.textContent = `${current === 'black' ? '黑方' : '白方'} 落子`;
+      const last = lastMove ? ` · 上步翻转 ${lastMove.flips} 子` : '';
+      statusEl.textContent = `${current === 'black' ? '黑方' : '白方'} 落子${last}`;
       document.body.dataset.status = 'running';
     }
+    undoButton.disabled = history.length === 0;
 
     const cells = [];
     for (let r = 0; r < SIZE; r += 1) {
       for (let c = 0; c < SIZE; c += 1) {
         const isPlayerValid = moves.some((m) => m.row === r && m.col === c) && currentHuman();
         const isPlayerHint = isPlayerValid && (isCorner(r, c) || true);
-        const cellClass = `reversi-cell ${isCorner(r, c) ? 'corner' : ''}`;
+        const cellClass = `reversi-cell ${isCorner(r, c) ? 'corner' : ''} ${lastMove?.row === r && lastMove?.col === c ? 'last-move' : ''}`;
         const isHint = isPlayerValid ? 'valid-hint' : '';
         cells.push(`
           <button
@@ -414,6 +437,38 @@ export function createReversiGame(root) {
     boardEl.innerHTML = cells.join('');
   }
 
+  function recordMove(move) {
+    history.push({ board: board.map((row) => [...row]), current, ended, move });
+    applyMove(board, { ...move, player: current });
+    lastMove = { row: move.row, col: move.col, flips: move.flips.length };
+  }
+
+  function applyAiMoveAndAdvance(move) {
+    busy = false;
+    if (!move) {
+      // 跳过
+      current = opponent(current);
+      if (getValidMoves(board, current).length === 0) {
+        ended = true;
+      }
+      render();
+      return;
+    }
+    recordMove(move);
+    current = opponent(current);
+    if (getValidMoves(board, current).length === 0) {
+      // 对面也跳过
+      if (getValidMoves(board, opponent(current)).length === 0) {
+        ended = true;
+      } else {
+        current = opponent(current);
+      }
+    }
+    if (getValidMoves(board, current).length === 0) ended = true;
+    render();
+    if (!ended) aiLoop();
+  }
+
   function aiLoop() {
     if (ended || mode === 'pvp') return;
     if (currentHuman()) {
@@ -423,32 +478,13 @@ export function createReversiGame(root) {
     busy = true;
     render();
     const myEpoch = aiEpoch;
-    aiTimerId = window.setTimeout(() => {
+    aiTimerId = window.setTimeout(async () => {
       if (myEpoch !== aiEpoch) { busy = false; return; }
-      const move = aiMove(board, current, level);
-      busy = false;
-      if (!move) {
-        // 跳过
-        current = opponent(current);
-        if (getValidMoves(board, current).length === 0) {
-          ended = true;
-        }
-        render();
-        return;
-      }
-      applyMove(board, { ...move, player: current });
-      current = opponent(current);
-      if (getValidMoves(board, current).length === 0) {
-        // 对面也跳过
-        if (getValidMoves(board, opponent(current)).length === 0) {
-          ended = true;
-        } else {
-          current = opponent(current);
-        }
-      }
-      if (getValidMoves(board, current).length === 0) ended = true;
-      render();
-      if (!ended) aiLoop();
+      // 重搜索走 Worker，思考期间主线程保持可交互；Worker 不可用/被取消时同步回退
+      const workerResult = await searchClient.request({ board: board.map((row) => [...row]), player: current, level });
+      if (workerResult === SEARCH_CANCELLED || myEpoch !== aiEpoch || destroyed) return; // 结果已过期：丢弃
+      const move = workerResult ? { row: workerResult.row, col: workerResult.col } : aiMove(board, current, level);
+      applyAiMoveAndAdvance(move);
     }, 120);
   }
 
@@ -463,7 +499,7 @@ export function createReversiGame(root) {
     const moves = getValidMoves(board, current);
     const move = moves.find((m) => m.row === r && m.col === c);
     if (!move) return;
-    applyMove(board, { ...move, player: current });
+    recordMove(move);
     current = opponent(current);
     let passCount = 0;
     while (getValidMoves(board, current).length === 0) {
@@ -480,15 +516,38 @@ export function createReversiGame(root) {
 
   function onReset() {
     aiEpoch += 1;
+    searchClient.cancel();
     if (aiTimerId) clearTimeout(aiTimerId);
     aiTimerId = 0;
     board = createBoard();
     current = 'black';
     ended = false;
     busy = false;
+    history = [];
+    lastMove = null;
     document.body.dataset.status = 'running';
     render();
     aiLoop();
+  }
+
+  function onUndo() {
+    if (!history.length) return;
+    // AI 思考中也允许悔棋：先作废旧 Worker 结果，再回退到人类最近一次决策点
+    aiEpoch += 1;
+    searchClient.cancel();
+    if (aiTimerId) clearTimeout(aiTimerId);
+    aiTimerId = 0;
+    busy = false;
+    const steps = mode === 'pvp' ? 1 : Math.min(2, history.length);
+    for (let i = 0; i < steps && history.length; i += 1) {
+      const entry = history.pop();
+      board = entry.board.map((row) => [...row]);
+      current = entry.current;
+      ended = entry.ended;
+      lastMove = entry.move ? { row: entry.move.row, col: entry.move.col, flips: entry.move.flips.length } : null;
+    }
+    render();
+    if (!ended && !currentHuman()) aiLoop();
   }
 
   function onModeClick(event) {
@@ -523,6 +582,7 @@ export function createReversiGame(root) {
 
   boardEl.addEventListener('click', onBoardClick);
   resetButton.addEventListener('click', onReset);
+  undoButton.addEventListener('click', onUndo);
   modeEl.addEventListener('click', onModeClick);
   levelEl.addEventListener('click', onLevelClick);
 
@@ -532,11 +592,14 @@ export function createReversiGame(root) {
 
   return {
     destroy() {
+      destroyed = true;
       boardEl.removeEventListener('click', onBoardClick);
       resetButton.removeEventListener('click', onReset);
+      undoButton.removeEventListener('click', onUndo);
       modeEl.removeEventListener('click', onModeClick);
       levelEl.removeEventListener('click', onLevelClick);
       aiEpoch += 1;
+      searchClient.destroy();
       if (aiTimerId) clearTimeout(aiTimerId);
       root.innerHTML = '';
     },

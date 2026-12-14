@@ -145,9 +145,18 @@ export async function runTurns(ctx, { maxTurns = 500 } = {}) {
       p.faceDown = false;
       ctx.log(`${ctx.playerName(p)} 翻回正面，跳过此回合`, 'system');
     } else if (p.alive) {
+      // 自然回合入口：翻出上一回合挂起的表象明置（技能给的额外回合不算自然回合）
+      flushDelayedReveals(ctx);
       await runTurn(ctx, p);
     }
     state.activePhase = null;
+    // 放权等额外回合：等外层回合 afterTurn 与清理完全结束后再执行（不递归嵌套）
+    while (state.phase !== 'gameOver' && !state.aborted && state.pendingExtraTurns?.length) {
+      const extraSeat = state.pendingExtraTurns.shift();
+      const extra = state.players[extraSeat];
+      if (extra?.alive) await runTurn(ctx, extra);
+      state.activePhase = null;
+    }
     if (state.phase === 'gameOver') break;
     const next = nextAliveSeat(state, seat);
     if (next == null) break; // 只剩主公（已被 checkVictory 处理）或异常
@@ -410,8 +419,9 @@ export async function runTurn(ctx, player) {
         const lucky = seat != null ? state.players[seat] : null;
         if (lucky && lucky.alive) {
           ctx.log(`${ctx.playerName(player)} 发动【放权】：${ctx.playerName(lucky)} 获得一个额外回合`, 'skill');
-          state.turnSeat = player.seat;
-          await runTurn(ctx, lucky);
+          // 排入队列，由 runTurns 在外层回合完全收尾后执行，避免递归重置 turnSeat/activePhase/turnDamage
+          state.pendingExtraTurns = state.pendingExtraTurns || [];
+          state.pendingExtraTurns.push(lucky.seat);
         }
       }
     }

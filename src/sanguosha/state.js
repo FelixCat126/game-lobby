@@ -67,6 +67,7 @@ export function createState({ humanName = '你', seed, playerCount = PLAYER_COUN
     discardPile: [],
     cardMap,
     rng,
+    seed: seed ?? null, // 复盘种子（null 表示不可复现的默认随机）
     inPlay: [],            // 正在结算中的牌（奸雄等技能从这里获得）
     lordDamage: {},        // 各座位对主公的累计直接伤害（表象明置用；AOE/传导不计）
     turnSeat: null,

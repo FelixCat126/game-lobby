@@ -23,6 +23,7 @@ import {
   evaluateBoard,
   chooseMasterMove
 } from './xiangqiSearch.js';
+import { createSearchClient, SEARCH_CANCELLED } from './shared/searchClient.js?v=06122d5ea79a';
 
 export {
   createBoard,
@@ -149,6 +150,12 @@ export function createXiangqiGame(root) {
         <div class="xiangqi-board" data-role="board"></div>
       </div>
 
+      <details class="xq-moves">
+        <summary>着法列表 · 点击任意手数复盘</summary>
+        <div class="xq-moves-list" data-role="moves"></div>
+        <button type="button" data-action="live">回到最新</button>
+      </details>
+
       <p class="help">红方先行：点选己方棋子（绿点为合法落位，红圈为可吃子），再点目标位置走子。将死或困毙对方即获胜。</p>
     </section>
   `;
@@ -160,6 +167,8 @@ export function createXiangqiGame(root) {
   const difficultyEl = root.querySelector('[data-role="difficulty"]');
   const undoButton = root.querySelector('[data-action="undo"]');
   const restartButton = root.querySelector('[data-action="restart"]');
+  const movesEl = root.querySelector('[data-role="moves"]');
+  const liveButton = root.querySelector('[data-action="live"]');
 
   let board = createBoard();
   let turn = RED;
@@ -178,25 +187,50 @@ export function createXiangqiGame(root) {
   })();
   let aiTimerId = 0;
   let lastMove = null;
+  let replayCursor = null; // null=对局最新；数字=复盘到前 N 手
 
-  function capturedSummary() {
-    const captured = history.map((entry) => entry.captured).filter(Boolean);
+  function notation(entry, index) {
+    const { move } = entry;
+    const side = index % 2 === 0 ? '红' : '黑';
+    const label = entry.piece ? PIECE_CHARS[entry.piece.s][entry.piece.t] : '子';
+    return `${side} ${label}（${move.fx + 1},${move.fy + 1}→${move.tx + 1},${move.ty + 1}）`;
+  }
+
+  // 大师搜索走 Worker：anytime 预算不再阻塞主线程；Worker 不可用时回退同步搜索
+  const searchClient = createSearchClient('../workers/xiangqiWorker.js');
+
+  function viewState() {
+    const count = replayCursor ?? history.length;
+    const viewBoard = createBoard();
+    for (let i = 0; i < count; i += 1) makeMoveOn(viewBoard, history[i].move);
+    return {
+      viewBoard,
+      viewHistory: history.slice(0, count),
+      viewTurn: count % 2 === 0 ? RED : BLACK,
+      viewLast: count > 0 ? history[count - 1].move : null
+    };
+  }
+
+  function capturedSummary(entries) {
+    const captured = entries.map((entry) => entry.captured).filter(Boolean);
     if (captured.length === 0) return '—';
     return captured.map((p) => PIECE_CHARS[p.s][p.t]).join(' ');
   }
 
   function render() {
+    const { viewBoard, viewHistory, viewTurn, viewLast } = viewState();
+    const shownLast = replayCursor === null ? lastMove : viewLast;
     boardEl.style.setProperty('--xq-cols', String(COLS));
 
     const cells = [];
     for (let y = 0; y < ROWS; y += 1) {
       for (let x = 0; x < COLS; x += 1) {
-        const piece = board[y][x];
+        const piece = viewBoard[y][x];
         const isMoveTarget = legalForSelected.some((m) => m.tx === x && m.ty === y);
         const isCapture = isMoveTarget && Boolean(piece);
         const isSelected = selected && selected.x === x && selected.y === y;
-        const isLast = lastMove
-          && ((lastMove.fx === x && lastMove.fy === y) || (lastMove.tx === x && lastMove.ty === y));
+        const isLast = shownLast
+          && ((shownLast.fx === x && shownLast.fy === y) || (shownLast.tx === x && shownLast.ty === y));
         const river = y === 4 || y === 5;
         cells.push(`
           <button
@@ -213,21 +247,30 @@ export function createXiangqiGame(root) {
     }
     boardEl.innerHTML = cells.join('');
 
-    turnEl.textContent = gameOver ? '对局结束' : turn === RED ? '红方（你）' : '黑方（AI）';
-    captureEl.textContent = capturedSummary();
-    const check = !gameOver && isInCheck(board, turn);
-    if (gameOver) {
+    turnEl.textContent = replayCursor !== null
+      ? `复盘 ${replayCursor}/${history.length}`
+      : gameOver ? '对局结束' : turn === RED ? '红方（你）' : '黑方（AI）';
+    captureEl.textContent = capturedSummary(viewHistory);
+    const check = replayCursor === null && !gameOver && isInCheck(viewBoard, viewTurn);
+    if (replayCursor !== null) {
+      statusEl.textContent = '复盘模式（只读）';
+      document.body.dataset.status = 'running';
+    } else if (gameOver) {
       statusEl.textContent = lastMove?.winner === RED ? '红方胜' : '黑方胜';
       document.body.dataset.status = 'gameover';
     } else if (check) {
-      statusEl.textContent = turn === RED ? '红方被将军！' : '黑方被将军';
+      statusEl.textContent = viewTurn === RED ? '红方被将军！' : '黑方被将军';
       document.body.dataset.status = 'running';
     } else {
       statusEl.textContent = aiThinking ? 'AI 思考中…' : '进行中';
       document.body.dataset.status = 'running';
     }
     statusEl.classList.toggle('flash', check && !gameOver);
-    undoButton.disabled = history.length === 0 || aiThinking;
+    undoButton.disabled = history.length === 0 || aiThinking || replayCursor !== null;
+    liveButton.disabled = replayCursor === null;
+    movesEl.innerHTML = history.length
+      ? history.map((entry, index) => `<button type="button" class="xq-move ${replayCursor === index + 1 ? 'active' : ''}" data-replay="${index}">${index + 1}. ${notation(entry, index)}</button>`).join('')
+      : '<span>尚无着法。</span>';
   }
 
   function checkGameEnd() {
@@ -242,8 +285,10 @@ export function createXiangqiGame(root) {
 
   function makeMove(move) {
     const captured = board[move.ty][move.tx];
-    history.push({ move, captured });
+    const piece = board[move.fy][move.fx];
+    history.push({ move, captured, piece });
     makeMoveOn(board, move);
+    replayCursor = null;
     lastMove = move;
     selected = null;
     legalForSelected = [];
@@ -264,14 +309,26 @@ export function createXiangqiGame(root) {
     if (gameOver || turn !== BLACK) return;
     aiThinking = true;
     render();
-    aiTimerId = window.setTimeout(() => {
+    aiTimerId = window.setTimeout(async () => {
       aiTimerId = 0;
-      aiThinking = false;
       if (gameOver || turn !== BLACK) {
+        aiThinking = false;
         render();
         return;
       }
-      const move = chooseAiMove(board, difficulty);
+      let move = null;
+      if (difficulty === 'hard') {
+        const result = await searchClient.request({ board, options: {} });
+        if (result === SEARCH_CANCELLED || gameOver || turn !== BLACK) {
+          aiThinking = false;
+          render();
+          return;
+        }
+        move = result ?? chooseAiMove(board, difficulty);
+      } else {
+        move = chooseAiMove(board, difficulty);
+      }
+      aiThinking = false;
       if (!move) {
         gameOver = true;
         lastMove = { ...(lastMove || {}), winner: RED };
@@ -283,7 +340,7 @@ export function createXiangqiGame(root) {
   }
 
   function onBoardClick(event) {
-    if (gameOver || aiThinking || turn !== RED) return;
+    if (gameOver || aiThinking || turn !== RED || replayCursor !== null) return;
     const target = event.target instanceof HTMLElement ? event.target : null;
     const cell = target?.closest('.xq-cell');
     if (!(cell instanceof HTMLElement)) return;
@@ -341,12 +398,13 @@ export function createXiangqiGame(root) {
   }
 
   function undo() {
-    if (aiThinking || history.length === 0) return;
+    if (aiThinking || history.length === 0 || replayCursor !== null) return;
     const steps = turn === RED ? 2 : 1;
     for (let i = 0; i < steps && history.length > 0; i += 1) {
       const entry = history.pop();
       unmakeMoveOn(board, entry.move, entry.captured);
     }
+    replayCursor = null;
     turn = RED;
     gameOver = false;
     lastMove = history.length ? history[history.length - 1].move : null;
@@ -360,11 +418,13 @@ export function createXiangqiGame(root) {
       clearTimeout(aiTimerId);
       aiTimerId = 0;
     }
+    searchClient.cancel();
     board = createBoard();
     turn = RED;
     selected = null;
     legalForSelected = [];
     history = [];
+    replayCursor = null;
     gameOver = false;
     aiThinking = false;
     lastMove = null;
@@ -380,6 +440,21 @@ export function createXiangqiGame(root) {
   }
 
   boardEl.addEventListener('click', onBoardClick);
+  movesEl.addEventListener('click', (event) => {
+    if (aiThinking) return;
+    const button = event.target.closest('[data-replay]');
+    if (!button) return;
+    replayCursor = Number(button.dataset.replay) + 1;
+    selected = null;
+    legalForSelected = [];
+    render();
+  });
+  liveButton.addEventListener('click', () => {
+    replayCursor = null;
+    selected = null;
+    legalForSelected = [];
+    render();
+  });
   difficultyEl.addEventListener('click', onDifficultyClick);
   undoButton.addEventListener('click', onUndo);
   restartButton.addEventListener('click', onRestart);
@@ -390,6 +465,7 @@ export function createXiangqiGame(root) {
   return {
     destroy() {
       if (aiTimerId) clearTimeout(aiTimerId);
+      searchClient.destroy();
       boardEl.removeEventListener('click', onBoardClick);
       difficultyEl.removeEventListener('click', onDifficultyClick);
       undoButton.removeEventListener('click', onUndo);

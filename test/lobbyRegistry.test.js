@@ -20,7 +20,7 @@ const manifestVersion = manifest.match(/ASSET_VERSION = '([^']+)'/)[1];
 const assetHashes = JSON.parse(manifest.match(/export const ASSET_HASHES = (\{[\s\S]*?\});\n/)[1]);
 
 test('all lazy game modules exist and export their mount factory', () => {
-  assert.equal(moduleEntries.length, 32);
+  assert.equal(moduleEntries.length, 30);
   for (const { id, file, exportName } of moduleEntries) {
     const path = `src/${file}`;
     assert.ok(existsSync(path), `${id}: ${file} 不存在`);

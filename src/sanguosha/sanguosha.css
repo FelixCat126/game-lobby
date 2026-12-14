@@ -1685,3 +1685,25 @@
   .sg-stage-card.sg-stage-current { animation: none; }
   .sg-guidance-shake { animation: none; }
 }
+
+/* 战报筛选与复盘信息 */
+.sg-log-filter {
+  min-height: 24px;
+  padding: 1px 4px;
+  border: 1px solid rgba(126, 178, 224, 0.2);
+  border-radius: 6px;
+  background: rgba(8, 18, 34, 0.8);
+  color: var(--muted-2);
+  font-size: 11px;
+}
+
+.sg-log-meta {
+  padding: 0 2px 4px;
+  color: var(--muted-2);
+  font-size: 10.5px;
+  line-height: 1.4;
+}
+
+@media (max-width: 720px) {
+  .sg-log-filter { max-width: 64px; }
+}

@@ -122,6 +122,10 @@ export function createSanguoshaGame(root, options = {}) {
   let contextOnMe = null; // 最近一次指向我的出牌 { source, card }，用于响应提示
   let followLog = true;
   let endConfirmation = false;
+  sel.aiLevel = (() => {
+    const saved = Number(localStorage.getItem('sanguosha:ai-level'));
+    return [1, 2, 3].includes(saved) ? saved : 2;
+  })();
   let handSortMode = false; // 手牌按类型/花色排序（默认获得顺序）
   try { handSortMode = localStorage.getItem('sanguosha:handSort') === '1'; } catch {}
 
@@ -561,6 +565,13 @@ export function createSanguoshaGame(root, options = {}) {
             <button class="sg-gen-card sg-setup-card ${gameMode === value ? 'sg-active' : ''}" data-mode="${value}">
               <span class="sg-setup-label">${esc(label)}</span>
               <span class="sg-gen-meta">${esc(desc)}</span>
+            </button>`).join('')}
+        </div>
+        <p class="sg-muted">电脑强度</p>
+        <div class="sg-setup-modes">
+          ${[[1, '入门', '保留更多随机与失误'], [2, '进阶', '当前标准策略'], [3, '大师', '集火、净收益与关键资源管理']].map(([value, label, desc]) => `
+            <button class="sg-gen-card sg-setup-card ${sel.aiLevel === value ? 'sg-active' : ''}" data-ai-level="${value}">
+              <span class="sg-setup-label">${label}</span><span class="sg-gen-meta">${desc}</span>
             </button>`).join('')}
         </div>
         <p class="sg-muted">选择你的身份（其余身份由 AI 分配，全场配比不变）</p>
@@ -1065,6 +1076,13 @@ export function createSanguoshaGame(root, options = {}) {
   }
 
   function onClickAction(e) {
+    const aiLevelButton = e.target.closest('[data-ai-level]');
+    if (aiLevelButton) {
+      sel.aiLevel = Number(aiLevelButton.dataset.aiLevel);
+      localStorage.setItem('sanguosha:ai-level', String(sel.aiLevel));
+      if (pending?.question.kind === 'setup') renderSetupOverlay(pending.question);
+      return;
+    }
     const act = e.target.closest('[data-act]')?.dataset.act;
     if (act) e.preventDefault();
     const q = pending?.question;
@@ -1633,6 +1651,7 @@ export function createSanguoshaGame(root, options = {}) {
     root.querySelectorAll('[class*="sg-fx-"]').forEach(el=>{if(el.closest('.sg-seat-slot'))return;el.remove();});
     refs.stage.innerHTML='<span class="sg-stage-empty">出牌 · 响应 · 判定</span>';refs.centerPlay.textContent='';
     state = options.createInitialState ? options.createInitialState() : createState({ seed: (Date.now() % 100000) + Math.floor(Math.random() * 1000), playerCount: gameMode });
+    state.aiLevel = sel.aiLevel;
     const thisGame=state;
     const scopedIo={...io,isAborted:()=>destroyed||thisGame!==state||thisGame.aborted};
     for(const key of ['log','onState','onAction','wait'])scopedIo[key]=(...args)=>thisGame===state&&!destroyed?io[key](...args):Promise.resolve(null);
@@ -1699,7 +1718,8 @@ export function createSanguoshaGame(root, options = {}) {
         identity: me.identity ?? null,
         winner: winner ?? null,
         turns: state.turnCount ?? 0,
-        playerCount: state.players.length
+        playerCount: state.players.length,
+        aiLevel: state.aiLevel ?? 2
       };
     },
     destroy() {

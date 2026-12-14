@@ -11,6 +11,8 @@ import { convertOptions } from './skills.js';
 import { GENERALS } from './generals.js';
 
 const HARMFUL_TRICKS = new Set(['乐不思蜀', '过河拆桥', '顺手牵羊', '决斗', '南蛮入侵', '万箭齐发', '闪电', '借刀杀人']);
+const CRITICAL_TRICKS = new Set(['乐不思蜀', '兵粮寸断', '决斗', '南蛮入侵', '万箭齐发', '闪电', '火攻']);
+const aiLevel = (ctx) => Number(ctx.state.aiLevel ?? ctx.io?.ai?.difficulty) || 2;
 
 // ---------- 身份推断 ----------
 
@@ -62,7 +64,10 @@ export function predictedSide(ctx, viewer, other) {
   if (viewer.seat === other.seat) return 'friend';
   const { state } = ctx;
   const lord = lordPlayer(state);
-  const rebelsAlive = state.players.filter((p) => p.alive && p.identity === 'rebel').length;
+  const rebelsAlive = aiLevel(ctx) === 3
+    // 大师只使用已亮身份与公开表象，不能读取未公开反贼数
+    ? state.players.filter((p) => p.alive && (p.identityRevealed ? p.identity === 'rebel' : p.apparentIdentity === 'rebel')).length
+    : state.players.filter((p) => p.alive && p.identity === 'rebel').length;
   let score = loyaltyScore(ctx, other);
   // viewer 私有信息：被直接打过 → 敌意；被救过 → 好感
   // 间接伤害（AOE/传导）不产生私人仇恨——那是擦伤，谁放 AOE 都打全场
@@ -119,9 +124,24 @@ function friendsOf(ctx, player) {
 }
 
 // 最优先打击的敌人：主公方先集火最确定的反贼，反贼方先打残血
-function bestEnemy(ctx, player, candidates = null) {
+export function bestEnemy(ctx, player, candidates = null) {
   const list = (candidates || enemiesOf(ctx, player)).slice();
   const lordSide = player.identity === 'lord' || player.identity === 'loyal';
+  if (aiLevel(ctx) === 1 && list.length) return list[Math.floor(ctx.state.rng() * list.length)];
+  if (aiLevel(ctx) === 3 && list.length) {
+    const focused = [...ctx.state.behavior].reverse().find((b) => b.type === 'damage' && list.some((p) => p.seat === b.dst));
+    const score = (target) => {
+      let value = (target.maxHp - target.hp) * 24 - target.hand.length * 3 - target.hp * 12;
+      if (target.hp <= 1) value += 140;
+      if (focused?.dst === target.seat) value += 28; // 集火黏滞，避免火力平均分散
+      if (player.identity === 'rebel' && target.identity === 'lord') value += 1200;
+      if (lordSide) value += -loyaltyScore(ctx, target) * 1.4;
+      if (player.identity === 'spy') value += Math.abs(loyaltyScore(ctx, target)) * 0.2;
+      return value;
+    };
+    list.sort((a, b) => score(b) - score(a));
+    return list[0];
+  }
   if (lordSide) {
     list.sort((a, b) => (loyaltyScore(ctx, a) - loyaltyScore(ctx, b)) || (a.hp - b.hp));
   } else if (player.identity === 'rebel') {
@@ -232,6 +252,11 @@ function aiWuxie(ctx, player, q) {
   }
   const has = q.options.length > 0;
   if (!has) return null;
+  if (aiLevel(ctx) === 3 && harmful && wantPrevent) {
+    const critical = target && (target.hp <= 1 || target.identity === 'lord' || CRITICAL_TRICKS.has(q.trickName));
+    // 普通拆顺且局面不危急时，低手牌的大师保留无懈应对关键结算
+    if (!critical && player.hand.length <= 2) return null;
+  }
   // nullifyIntent=true：打出即抵消锦囊；false：打出即恢复锦囊效果
   if (q.nullifyIntent) return wantPrevent ? q.options[q.options.length - 1] : null;
   return wantPrevent ? null : q.options[q.options.length - 1];
@@ -479,7 +504,7 @@ function useOk(ctx, player, card, targets = [], as = null) {
 function aiPlay(ctx, player) {
   const { state } = ctx;
   const newSkills = officialActive(ctx,player);
-  if (newSkills.length && state.rng()<0.35) return {type:'skill',skill:newSkills[0].skill,cardIds:[],targets:[]};
+  if (newSkills.length && (aiLevel(ctx) === 3 || state.rng()<0.35)) return {type:'skill',skill:newSkills[0].skill,cardIds:[],targets:[]};
   const hand = player.hand;
   const enemies = enemiesOf(ctx, player);
   const friends = friendsOf(ctx, player);
@@ -598,7 +623,15 @@ function aiPlay(ctx, player) {
   const nanman = hand.find((c) => c.sub === 'nanman');
   const wanjian = hand.find((c) => c.sub === 'wanjian');
   const aoeTargets = othersFromSeat(state, player.seat).filter((p) => p.alive);
-  if ((nanman || wanjian) && enemies.length >= 1 && aoeTargets.length >= 3 && useOk(ctx, player, nanman || wanjian)) {
+  const aoeNet = aoeTargets.reduce((sum, target) => {
+    const side = predictedSide(ctx, player, target);
+    const lethal = target.hp <= 1 ? 20 : 0;
+    if (side === 'enemy') return sum + 24 + lethal;
+    if (side === 'friend') return sum - 34;
+    return sum - 5;
+  }, 0);
+  const aoeAllowed = aiLevel(ctx) === 3 ? aoeNet > 18 : enemies.length >= 1 && aoeTargets.length >= 3;
+  if ((nanman || wanjian) && aoeAllowed && useOk(ctx, player, nanman || wanjian)) {
     return cardAns(nanman || wanjian);
   }
 

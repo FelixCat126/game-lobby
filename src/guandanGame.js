@@ -8,13 +8,13 @@
  * - 「要不起」状态：手里没有能压的牌时，「过」变成主按钮
  * - 四家最近出牌同屏；炸弹/天王炸有震屏与横幅；还贡由玩家自选
  */
-import { createMatch, deal, settleRound, applyTribute, applyReturn } from './guandan/match.js?v=b6b89ea0bff5';
+import { createMatch, deal, settleRound, applyTribute, applyReturn } from './guandan/match.js?v=1e0439a58c6c';
 import { playCards, passTurn, legalPlays, mustPlay, SEAT_NAMES, TEAM_NAMES, teamOf, isTeammate, tableResult } from './guandan/table.js?v=a6eaadec5dfb';
 import { decide } from './guandan/ai.js?v=7dc946dfb12b';
 import { sortHand } from './guandan/moves.js?v=f6aefeb2c85f';
 import { identify, typeOrder } from './guandan/combos.js?v=49591a221ca5';
 import { canBeat } from './guandan/beats.js?v=c71c1eece229';
-import { isWildcard, effectiveRank, RANK_LABELS, SUIT_BY_KEY, cardLabel } from './guandan/cards.js?v=10cf7d53236b';
+import { isWildcard, effectiveRank, RANK_LABELS, SUIT_BY_KEY, cardLabel } from './guandan/cards.js?v=9fe3b69cc76e';
 import { play as playSfx, createMuteButton } from './shared/sfx.js?v=eb2e254f6d21';
 
 const AI_DELAY_MS = 760;
@@ -113,6 +113,7 @@ export function createGuandanGame(root) {
       </section>
 
       <div class="actions gd-top-actions">
+        <div class="difficulty-chips" data-role="levels" role="radiogroup" aria-label="电脑强度"></div>
         <button data-action="rules" type="button">📖 规则</button>
         <button data-action="restart" type="button">重新开始</button>
         <span data-role="sound"></span>
@@ -162,6 +163,7 @@ export function createGuandanGame(root) {
   const tableEl = root.querySelector('[data-role="table"]');
   const modalEl = root.querySelector('[data-role="modal"]');
   const soundSlot = root.querySelector('[data-role="sound"]');
+  const levelsEl = root.querySelector('[data-role="levels"]');
   const playButton = root.querySelector('[data-action="play"]');
   const passButton = root.querySelector('[data-action="pass"]');
   const hintButton = root.querySelector('[data-action="hint"]');
@@ -172,6 +174,10 @@ export function createGuandanGame(root) {
   const countEls = [0, 1, 2, 3].map((seat) => root.querySelector(`[data-role="count-${seat}"]`));
   const placeEls = [0, 1, 2, 3].map((seat) => root.querySelector(`[data-role="place-${seat}"]`));
 
+  let aiLevel = (() => {
+    const saved = Number(localStorage.getItem('lobby:guandan-level'));
+    return [1, 2, 3].includes(saved) ? saved : 2;
+  })();
   let match = null;
   let table = null;
   let selected = new Set(); // 选中的牌 id
@@ -196,6 +202,12 @@ export function createGuandanGame(root) {
 
   const mute = createMuteButton();
   soundSlot?.append(mute.button);
+
+  function renderLevelChips() {
+    levelsEl.innerHTML = [[1, '入门'], [2, '进阶'], [3, '大师']].map(([value, label]) => `
+      <button type="button" role="radio" aria-checked="${value === aiLevel}" class="difficulty-chip ${value === aiLevel ? 'active' : ''}" data-level="${value}">${label}</button>
+    `).join('');
+  }
 
   function log(text) {
     logEl.textContent = text;
@@ -550,7 +562,7 @@ export function createGuandanGame(root) {
     aiTimerId = window.setTimeout(() => {
       if (destroyed) return;
       const seat = table.turn;
-      const decision = decide(table, seat, opponentsRemaining(seat));
+      const decision = decide(table, seat, opponentsRemaining(seat), aiLevel);
       if (decision === 'pass') {
         const result = passTurn(table, seat);
         if (!result.ok) {
@@ -828,6 +840,17 @@ export function createGuandanGame(root) {
     }
   }
 
+  function onLevelClick(event) {
+    const chip = event.target instanceof Element ? event.target.closest('[data-level]') : null;
+    if (!chip) return;
+    const next = Number(chip.dataset.level);
+    if (![1, 2, 3].includes(next) || next === aiLevel) return;
+    aiLevel = next;
+    localStorage.setItem('lobby:guandan-level', String(aiLevel));
+    renderLevelChips();
+  }
+
+  levelsEl.addEventListener('click', onLevelClick);
   root.addEventListener('click', onClick);
   handEl.addEventListener('pointerdown', onHandPointerDown);
   handEl.addEventListener('pointerover', onHandPointerOver);
@@ -836,6 +859,7 @@ export function createGuandanGame(root) {
   handEl.addEventListener('dblclick', onHandDblClick);
   document.addEventListener('keydown', onKeyDown);
 
+  renderLevelChips();
   startRound();
 
   return {
@@ -845,6 +869,7 @@ export function createGuandanGame(root) {
       window.clearTimeout(settleTimerId);
       window.clearTimeout(bannerTimer);
       window.clearTimeout(shakeTimer);
+      levelsEl.removeEventListener('click', onLevelClick);
       root.removeEventListener('click', onClick);
       handEl.removeEventListener('pointerdown', onHandPointerDown);
       handEl.removeEventListener('pointerover', onHandPointerOver);
@@ -861,6 +886,7 @@ export function createGuandanGame(root) {
         won: pendingSettle?.settle?.champion === 0,
         rounds: match?.round ?? 0,
         level: match ? match.levels[0] : 2,
+        aiLevel,
         head: pendingSettle?.result?.places?.[0] === 0
       };
     }

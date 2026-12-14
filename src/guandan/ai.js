@@ -1,207 +1,190 @@
-/**
- * 掼蛋 AI（ai.js）— 强化版
- *
- * - 规则：能压可不压（休闲），AI 会藏牌（不轻易出大牌/炸弹）。
- * - 手牌评估：计算「最少手数」（长牌型优先、避免拆散组合）。
- * - 残局（≤8 张）：穷举所有出牌序列，选最快出完的方案。
- * - 常规局：启发式（长牌型优先、最小压、队友放行、对手报牌时拦截）。
- */
+/** 掼蛋公平 AI：默认进阶保留启发式，大师加强团队、公开牌史与精确小手牌拆分 */
 
 import { enumerateMoves, enumerateBeats } from './moves.js';
-import { identify } from './combos.js';
 import { canBeat } from './beats.js';
-import { isTeammate } from './table.js';
+import { isTeammate, nextSeat } from './table.js';
 
-const LONG_TYPES = new Set(['straight', 'pairRun', 'tripleRun', 'flush']);
+const LONG_TYPES = new Set(['straight', 'pairRun', 'tripleRun']);
 const BOMB_TYPES = new Set(['bomb', 'flush', 'superBomb']);
-
-function isLong(combo) {
-  return LONG_TYPES.has(combo.type) && combo.count >= 5;
-}
-
-function isBomb(combo) {
-  return BOMB_TYPES.has(combo.type);
-}
-
-function keyOf(combo) {
-  return combo.key + (combo.count - 1) * 0.1;
-}
+const isBomb = (combo) => BOMB_TYPES.has(combo.type);
+const isLong = (combo) => LONG_TYPES.has(combo.type) && combo.count >= 5 && !isBomb(combo);
+const keyOf = (combo) => combo.key + (combo.count - 1) * 0.1;
 
 function smallestNonBomb(combos) {
-  const nonBombs = combos.filter((combo) => !isBomb(combo));
-  if (nonBombs.length === 0) return null;
-  nonBombs.sort((a, b) => keyOf(a) - keyOf(b));
-  return nonBombs[0];
+  return combos.filter((combo) => !isBomb(combo)).sort((a, b) => keyOf(a) - keyOf(b))[0] ?? null;
 }
-
 function smallestBomb(combos) {
-  const bombs = combos.filter((combo) => isBomb(combo));
-  if (bombs.length === 0) return null;
-  bombs.sort((a, b) => keyOf(a) - keyOf(b));
-  return bombs[0];
+  return combos.filter(isBomb).sort((a, b) => keyOf(a) - keyOf(b))[0] ?? null;
+}
+function remainingAfter(hand, combo) {
+  const ids = new Set(combo.cards.map((card) => card.id));
+  return hand.filter((card) => !ids.has(card.id));
 }
 
-/** 评估一手牌的「最少手数」（粗略：长牌型算 1 手，其余按张数估算） */
-function estimateTurns(hand, levelRank) {
+/** 快速启发式手数，供大手牌使用 */
+export function estimateTurns(hand, levelRank) {
+  if (!hand.length) return 0;
   const all = enumerateMoves(hand, levelRank);
   const longs = all.filter(isLong).sort((a, b) => b.count - a.count);
-  let covered = new Set();
+  const covered = new Set();
   let turns = 0;
-
   for (const combo of longs) {
-    const ids = combo.cards.map((c) => c.id);
+    const ids = combo.cards.map((card) => card.id);
     if (ids.some((id) => covered.has(id))) continue;
     turns += 1;
     ids.forEach((id) => covered.add(id));
   }
-
   const remaining = hand.filter((card) => !covered.has(card.id));
-  if (remaining.length > 0) {
-    const rest = enumerateMoves(remaining, levelRank);
-    const groups = rest.filter((combo) => combo.count >= 2).sort((a, b) => b.count - a.count);
-    const restCovered = new Set();
-    let restTurns = 0;
-    for (const combo of groups) {
-      const ids = combo.cards.map((c) => c.id);
-      if (ids.some((id) => restCovered.has(id))) continue;
-      restTurns += 1;
-      ids.forEach((id) => restCovered.add(id));
-    }
-    const singles = remaining.filter((card) => !restCovered.has(card.id));
-    restTurns += singles.length;
-    turns += restTurns;
+  const groups = enumerateMoves(remaining, levelRank).filter((combo) => combo.count >= 2 && !isBomb(combo)).sort((a, b) => b.count - a.count);
+  for (const combo of groups) {
+    const ids = combo.cards.map((card) => card.id);
+    if (ids.some((id) => covered.has(id))) continue;
+    turns += 1;
+    ids.forEach((id) => covered.add(id));
   }
-
+  turns += remaining.filter((card) => !covered.has(card.id)).length;
   return turns;
 }
 
-/** 残局穷举：从手牌出发，DFS 找最快出完的出牌序列 */
-function solveEndgame(hand, levelRank, current, depth = 0) {
-  if (hand.length === 0) return { turns: 0, sequence: [] };
-  if (depth > 8) return null;
-
-  const all = current ? enumerateBeats(hand, current, levelRank) : enumerateMoves(hand, levelRank);
-  // 优先尝试能一把出完的
-  const fullHand = all.find((combo) => combo.count === hand.length);
-  if (fullHand) {
-    return { turns: 1, sequence: [fullHand] };
+/** 精确最小拆分数：只展开包含首张牌的组合，其余等价排列由递归覆盖 */
+export function exactMinTurns(hand, levelRank, memo = new Map()) {
+  if (!hand.length) return 0;
+  const key = hand.map((card) => card.id).sort((a, b) => a - b).join(',');
+  if (memo.has(key)) return memo.get(key);
+  const first = hand[0];
+  const combos = enumerateMoves(hand, levelRank).filter((combo) => combo.cards.some((card) => card.id === first.id));
+  let best = hand.length;
+  for (const combo of combos) {
+    const rest = remainingAfter(hand, combo);
+    best = Math.min(best, 1 + exactMinTurns(rest, levelRank, memo));
+    if (best === 1) break;
   }
-
-  // 按「出完后剩余牌的最少手数」排序尝试
-  const candidates = all
-    .filter((combo) => !isBomb(combo) || hand.length <= 4)
-    .map((combo) => {
-      const remaining = hand.filter((card) => !combo.cards.some((c) => c.id === card.id));
-      const restTurns = estimateTurns(remaining, levelRank);
-      return { combo, remaining, restTurns };
-    })
-    .sort((a, b) => a.restTurns - b.restTurns || keyOf(a.combo) - keyOf(b.combo));
-
-  let best = null;
-  for (const { combo, remaining, restTurns } of candidates.slice(0, 6)) {
-    const sub = solveEndgame(remaining, levelRank, null, depth + 1);
-    if (!sub) continue;
-    const total = 1 + sub.turns;
-    if (!best || total < best.turns) {
-      best = { turns: total, sequence: [combo, ...sub.sequence] };
-    }
-    if (best.turns <= 2) break;
-  }
-
-  // 也考虑「过」的情况（如果当前有牌可压但选择过，对手继续出）
-  if (current && best === null) {
-    return null; // 残局不能过
-  }
-
+  memo.set(key, best);
   return best;
 }
 
-/** 决定 AI 在当前局面下出什么。返回 { cards } 或 'pass'。 */
-export function decide(table, seat, opponentsRemaining = [27, 27, 27]) {
-  const levelRank = table.levelRank;
+function evaluateHand(hand, levelRank, hard, memo) {
+  if (!hand.length) return -1000;
+  const turns = hard && hand.length <= 12 ? exactMinTurns(hand, levelRank, memo) : estimateTurns(hand, levelRank);
+  const singles = enumerateMoves(hand, levelRank).filter((combo) => combo.type === 'single').length;
+  return turns * 100 + singles * 0.05;
+}
+
+/** 公开过牌史：不读取其他家的牌，只读桌面日志 */
+export function publicPassedTypes(table, seats) {
+  const result = new Set();
+  let currentType = null;
+  for (const entry of table.log.slice(-18)) {
+    if (entry.type === 'play') currentType = entry.combo?.type ?? null;
+    if (entry.type === 'pass' && seats.includes(entry.seat) && currentType) result.add(currentType);
+  }
+  return result;
+}
+
+function solveOwnEndgame(hand, levelRank, current, hard, memo = new Map(), depth = 0) {
+  if (!hand.length) return { turns: 0, sequence: [] };
+  if (depth > (hard ? 10 : 8)) return null;
+  const all = current ? enumerateBeats(hand, current, levelRank) : enumerateMoves(hand, levelRank);
+  const full = all.find((combo) => combo.count === hand.length);
+  if (full) return { turns: 1, sequence: [full] };
+  const candidates = all.filter((combo) => hard || !isBomb(combo) || hand.length <= 4).map((combo) => {
+    const remaining = remainingAfter(hand, combo);
+    return { combo, remaining, rest: evaluateHand(remaining, levelRank, hard, new Map()) };
+  }).sort((a, b) => a.rest - b.rest || keyOf(a.combo) - keyOf(b.combo));
+  let best = null;
+  for (const { combo, remaining } of candidates.slice(0, hard ? 12 : 6)) {
+    const sub = solveOwnEndgame(remaining, levelRank, null, hard, memo, depth + 1);
+    if (!sub) continue;
+    const total = 1 + sub.turns;
+    if (!best || total < best.turns) best = { turns: total, sequence: [combo, ...sub.sequence] };
+    if (best.turns <= 2) break;
+  }
+  return best;
+}
+
+function nextOpponentThreat(table, seat) {
+  const opponents = [0, 1, 2, 3].filter((other) => other !== seat && !isTeammate(seat, other));
+  let next = nextSeat(seat);
+  for (let step = 0; step < 4; step += 1) {
+    if (opponents.includes(next) && table.hands[next].length > 0 && table.hands[next].length <= 5) return next;
+    next = nextSeat(next);
+  }
+  return -1;
+}
+
+export function decide(table, seat, opponentsRemaining = [27, 27, 27], level = 2) {
   const hand = table.hands[seat];
+  const levelRank = table.levelRank;
   const current = table.current;
   const lastPlay = table.lastPlay;
+  const hard = level === 3;
+  const opponents = [0, 1, 2, 3].filter((other) => other !== seat && !isTeammate(seat, other));
+  const minOpponent = Math.min(...opponents.map((other) => table.hands[other].length || 99), 99);
+  const teammateLead = current && lastPlay && isTeammate(lastPlay.seat, seat);
+  const threatSeat = nextOpponentThreat(table, seat);
 
-  const minOpponentRemaining = opponentsRemaining.length > 0
-    ? Math.min(...opponentsRemaining.filter((count) => count > 0), 99)
-    : 99;
-  const opponentThreat = minOpponentRemaining <= 5;
-
-  // 残局穷举（≤8 张）
-  if (hand.length <= 8) {
-    const solution = solveEndgame(hand, levelRank, current?.combo ?? null);
-    if (solution && solution.sequence.length > 0) {
-      return { cards: solution.sequence[0].cards };
-    }
-    // 穷举失败时退回启发式
+  if (level === 1) {
+    if (teammateLead) return 'pass';
+    const legal = current ? enumerateBeats(hand, lastPlay.combo, levelRank) : enumerateMoves(hand, levelRank);
+    if (!legal.length) return 'pass';
+    const normal = legal.filter((combo) => !isBomb(combo));
+    const pool = normal.length ? normal : legal;
+    return { cards: pool[Math.floor(Math.random() * pool.length)].cards };
   }
 
-  // 首出
+  // 队友压场：默认放行。只有直接出完，或明确的下一对手报牌威胁才抢。
+  if (teammateLead) {
+    const beats = enumerateBeats(hand, lastPlay.combo, levelRank);
+    const finish = beats.find((combo) => combo.count === hand.length);
+    if (finish) return { cards: finish.cards };
+    const teammateNearlyDone = table.hands[lastPlay.seat].length <= 3;
+    if (!teammateNearlyDone && threatSeat >= 0 && minOpponent <= 3) {
+      const block = smallestNonBomb(beats) ?? smallestBomb(beats);
+      if (block) return { cards: block.cards };
+    }
+    return 'pass';
+  }
+
+  if (hand.length <= (hard ? 12 : 8)) {
+    const solution = solveOwnEndgame(hand, levelRank, current?.combo ?? null, hard);
+    if (solution?.sequence.length) return { cards: solution.sequence[0].cards };
+  }
+
+  // 首出：大师以出后剩余手数为主，利用对手公开过牌选择更安全的牌型
   if (!current) {
     const all = enumerateMoves(hand, levelRank);
-    const longs = all.filter(isLong);
-    if (longs.length > 0) {
-      longs.sort((a, b) => b.count - a.count || keyOf(b) - keyOf(a));
-      return { cards: longs[0].cards };
-    }
-    const smallest = smallestNonBomb(all);
-    if (smallest) {
-      return { cards: smallest.cards };
-    }
+    const passed = hard ? publicPassedTypes(table, opponents) : new Set();
+    const memo = new Map();
+    const candidates = all.filter((combo) => !isBomb(combo) || combo.count === hand.length).map((combo) => {
+      const remaining = remainingAfter(hand, combo);
+      const score = evaluateHand(remaining, levelRank, hard, memo) + keyOf(combo) * 0.2 - (passed.has(combo.type) ? 18 : 0);
+      return { combo, score };
+    }).sort((a, b) => a.score - b.score);
+    if (candidates.length) return { cards: candidates[0].combo.cards };
     const bomb = smallestBomb(all);
-    if (bomb) {
-      return { cards: bomb.cards };
-    }
-    return 'pass';
+    return bomb ? { cards: bomb.cards } : 'pass';
   }
 
-  // 队友压场：倾向过牌（除非对手报牌需拦截）
-  if (isTeammate(lastPlay.seat, seat)) {
-    const beats = enumerateBeats(hand, lastPlay.combo, levelRank);
-    const smallest = smallestNonBomb(beats);
-    if (opponentThreat && smallest) {
-      return { cards: smallest.cards };
-    }
-    return 'pass';
-  }
-
-  // 对手压场：能压必须压（江苏规则），所以从能压的牌里挑代价最小的一手
   const beats = enumerateBeats(hand, lastPlay.combo, levelRank);
-  if (beats.length === 0) {
-    return 'pass';
-  }
-
+  if (!beats.length) return 'pass';
   const nonBombs = beats.filter((combo) => !isBomb(combo));
-  const smallest = smallestNonBomb(beats);
 
-  // 对手报牌（≤5 张）：优先用大牌拦截，保留炸弹
-  if (opponentThreat) {
-    if (nonBombs.length > 0) {
+  // 当前对手报牌：优先用最大非炸封锁，必须炸时才用最小炸弹
+  if (!isTeammate(lastPlay.seat, seat) && table.hands[lastPlay.seat].length <= 5) {
+    if (nonBombs.length) {
       nonBombs.sort((a, b) => keyOf(b) - keyOf(a));
       return { cards: nonBombs[0].cards };
     }
     const bomb = smallestBomb(beats);
-    return { cards: bomb.cards };
+    return bomb ? { cards: bomb.cards } : 'pass';
   }
 
-  // 常规：必须压，挑「压完之后剩余手牌手数最少」的一手（并列取点数最小）
-  if (smallest) {
-    const candidates = [...nonBombs].sort((a, b) => keyOf(a) - keyOf(b)).slice(0, 8);
-    let best = smallest;
-    let bestTurns = Infinity;
-    for (const combo of candidates) {
-      const afterPlay = hand.filter((card) => !combo.cards.some((c) => c.id === card.id));
-      const turns = estimateTurns(afterPlay, levelRank);
-      if (turns < bestTurns || (turns === bestTurns && keyOf(combo) < keyOf(best))) {
-        best = combo;
-        bestTurns = turns;
-      }
-    }
-    return { cards: best.cards };
-  }
-
-  // 只有炸弹能压：必须炸，选最小的
+  const memo = new Map();
+  const candidates = nonBombs.map((combo) => ({
+    combo,
+    score: evaluateHand(remainingAfter(hand, combo), levelRank, hard, memo) + keyOf(combo) * 0.15
+  })).sort((a, b) => a.score - b.score);
+  if (candidates.length) return { cards: candidates[0].combo.cards };
   const bomb = smallestBomb(beats);
   return bomb ? { cards: bomb.cards } : 'pass';
 }

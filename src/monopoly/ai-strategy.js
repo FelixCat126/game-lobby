@@ -363,12 +363,16 @@ export function evaluateHardTrade(state, offer, aiId) {
   const opponentDelta = portfolioValue(after, opponentId) - portfolioValue(state, opponentId);
   const opponentGroups = newlyCompletedGroups(state, after, opponentId);
   const ownGroups = newlyCompletedGroups(state, after, aiId);
+  const opponentLostGroups = newlyCompletedGroups(after, state, opponentId);
   const opponentThreat = opponentGroups.reduce((total, group) => total + developedGroupThreat(after, opponentId, group), 0);
+  const lostOpponentThreat = opponentLostGroups.reduce((total, group) => total + developedGroupThreat(state, opponentId, group), 0);
   const ownThreat = ownGroups.reduce((total, group) => total + developedGroupThreat(after, aiId, group), 0);
   const beforeRisk = Math.max(0, reserve - ai.cash);
   const afterRisk = Math.max(0, reserve - cashAfter);
   const cashRiskDelta = afterRisk - beforeRisk;
-  const score = ownDelta - Math.max(0, opponentDelta) * 0.45 - opponentThreat + ownThreat * 0.25 - cashRiskDelta * 1.4;
+  // 收购对手缺口地也有价值：除了自身组合增益，还计算让对手少成套的阻断收益
+  const score = ownDelta - Math.max(0, opponentDelta) * 0.45 - opponentThreat + ownThreat * 0.25
+    + lostOpponentThreat * 0.35 - cashRiskDelta * 1.4;
   const threshold = 20;
   const accept = score >= threshold;
   const result = {

@@ -1,19 +1,20 @@
-import { CATEGORIES, scoreCategory, upperSubtotal, totalScore } from './yahtzeeCore.js?v=a428b6be1303';
+import { CATEGORIES, scoreCategory, scoreWithJoker, upperSubtotal, totalScore } from './yahtzeeCore.js?v=cea356fde805';
 
 const SACRIFICE_COST = { yahtzee: 30, 'large-straight': 22, 'small-straight': 10, 'full-house': 16, 'four-kind': 9, 'three-kind': 5 };
 
-function categoryUtility(dice, scores, key) {
-  const score = scoreCategory(dice, key);
+function categoryUtility(dice, scores, key, remainingRounds = 13) {
+  const { score, extraBonus } = scoreWithJoker(dice, key, scores);
   const category = CATEGORIES.find((item) => item.key === key);
-  let utility = score;
+  const urgency = 1 / Math.max(1, remainingRounds);
+  let utility = (score + extraBonus) * (1 + urgency * 0.45);
   if (category?.group === 'upper') {
     const before = upperSubtotal(scores);
     const target = category.face * 3;
-    utility += Math.min(score, target) * 0.45;
+    utility += Math.min(score, target) * (0.45 - urgency * 0.2);
     if (before < 63 && before + score >= 63) utility += 35;
     if (score >= target) utility += 5;
   }
-  if (score === 0) utility -= SACRIFICE_COST[key] ?? 0;
+  if (score === 0) utility -= (SACRIFICE_COST[key] ?? 0) * (1 - urgency * 0.5);
   return utility;
 }
 
@@ -50,10 +51,11 @@ function heuristicHold(dice) {
 }
 
 function bestOutcomeValue(dice, scores) {
+  const remainingRounds = Math.max(1, CATEGORIES.filter((category) => scores[category.key] === undefined).length);
   let best = -Infinity;
   for (const category of CATEGORIES) {
     if (scores[category.key] !== undefined) continue;
-    best = Math.max(best, categoryUtility(dice, scores, category.key));
+    best = Math.max(best, categoryUtility(dice, scores, category.key, remainingRounds));
   }
   return best;
 }
@@ -116,6 +118,8 @@ export function playAiRound(scores, level = 2, rng = Math.random) {
     dice = dice.map((value, index) => held[index] ? value : 1 + Math.floor(rng() * 6));
   }
   const key = chooseCategory(dice, scores, level, rng);
-  const score = scoreCategory(dice, key);
-  return { key, score, dice, steps, total: totalScore({ ...scores, [key]: score }) };
+  const { score, extraBonus } = scoreWithJoker(dice, key, scores);
+  const nextScores = { ...scores, [key]: score };
+  if (extraBonus) nextScores.extraYahtzee = (nextScores.extraYahtzee ?? 0) + extraBonus;
+  return { key, score, extraBonus, dice, steps, total: totalScore(nextScores) };
 }

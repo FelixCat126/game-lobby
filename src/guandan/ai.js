@@ -70,13 +70,20 @@ function evaluateHand(hand, levelRank, hard, memo) {
   return turns * 100 + singles * 0.05;
 }
 
-/** 公开过牌史：不读取其他家的牌，只读桌面日志 */
+/** 公开过牌史：只把对手被迫过牌视为牌型证据，队友主动让牌不算“压不住” */
 export function publicPassedTypes(table, seats) {
   const result = new Set();
   let currentType = null;
+  let currentSeat = null;
   for (const entry of table.log.slice(-18)) {
-    if (entry.type === 'play') currentType = entry.combo?.type ?? null;
-    if (entry.type === 'pass' && seats.includes(entry.seat) && currentType) result.add(currentType);
+    if (entry.type === 'play') {
+      currentType = entry.combo?.type ?? null;
+      currentSeat = entry.seat;
+    }
+    if (entry.type === 'pass' && seats.includes(entry.seat) && currentType
+      && !isTeammate(entry.seat, currentSeat)) {
+      result.add(currentType);
+    }
   }
   return result;
 }
@@ -104,16 +111,18 @@ function solveOwnEndgame(hand, levelRank, current, hard, memo = new Map(), depth
 
 /**
  * 团队残局：只使用其他家的剩余张数（公开信息），按真实座位轮转模拟一轮。
- * 队友压场时默认放行；对手剩余张数不足以跟牌时才必然过牌。绝不读取其他家的具体手牌。
- * 终局收益同时考虑自己手数、头游/二游同队（双下）与队友报牌威胁。
+ * 队友在能直接出完时允许跟进，其余默认放行；对手按公开牌型证据与张数估算响应。
+ * 自己赢墩后 current 置空，获得自由首出，不再要求自己压自己。
  */
-function simulatePublicReply(state, seat, combo, levelRank) {
+export function simulatePublicReply(state, seat, combo, levelRank) {
   const counts = [...state.counts];
   const finishedSeats = [...state.finishedSeats];
   counts[seat] = state.hand.length - combo.count;
   if (counts[seat] === 0 && !finishedSeats.includes(seat)) finishedSeats.push(seat);
   let current = { seat, combo };
   let turn = nextSeat(seat);
+  let someoneElsePlayed = false;
+  const passedEvidence = state.passedEvidence || new Map();
 
   for (let guard = 0; guard < 8 && turn !== seat; guard += 1) {
     if (counts[turn] === 0) {
@@ -121,13 +130,22 @@ function simulatePublicReply(state, seat, combo, levelRank) {
       continue;
     }
     const partner = isTeammate(turn, seat);
-    if (partner || counts[turn] < current.combo.count) {
+    const passedType = passedEvidence.get(turn);
+    const knownCannotBeat = passedType?.has(current.combo.type);
+    if (partner) {
+      // 队友只在能直接出完时跟进，否则保留牌权让队友冲线
+      if (counts[turn] !== current.combo.count) {
+        turn = nextSeat(turn);
+        continue;
+      }
+    } else if (counts[turn] < current.combo.count || knownCannotBeat) {
       turn = nextSeat(turn);
       continue;
     }
-    // 只用张数做保守模拟：对手以同牌型最小成本跟进，不构造或读取其具体手牌。
+    // 只用张数与公开牌型证据做保守模拟：不构造或读取其具体手牌。
     counts[turn] -= current.combo.count;
     if (counts[turn] === 0 && !finishedSeats.includes(turn)) finishedSeats.push(turn);
+    someoneElsePlayed = true;
     current = {
       seat: turn,
       combo: { ...current.combo, key: current.combo.key + 0.1 }
@@ -136,7 +154,12 @@ function simulatePublicReply(state, seat, combo, levelRank) {
   }
 
   const roundFinished = finishedSeats.length >= 2 && isTeammate(finishedSeats[0], finishedSeats[1]);
-  return { counts, finishedSeats, current: roundFinished ? null : current };
+  return {
+    counts,
+    finishedSeats,
+    current: roundFinished || !someoneElsePlayed ? null : current,
+    passedEvidence
+  };
 }
 
 function teamEndgameScore(state, seat, levelRank, memo) {
@@ -155,7 +178,7 @@ function teamEndgameScore(state, seat, levelRank, memo) {
   const minOpponent = Math.min(...opponents.map((other) => state.counts[other] || 99), 99);
   const ownTurns = evaluateHand(state.hand, levelRank, true, memo);
   // 双下已由引擎判定终局；队友第二张即将完成时提高放行/支援价值
-  const partnerAlmostDone = partnerCount > 0 && partnerCount <= 3 ? 34 : 0;
+  const partnerAlmostDone = partnerCount > 0 && partnerCount <= 3 ? 140 : 0;
   const enemyAlmostDone = minOpponent <= 3 ? -18 : 0;
   return -ownTurns * 100 + partnerAlmostDone + enemyAlmostDone;
 }
@@ -167,7 +190,7 @@ function solveTeamEndgame(initial, seat, levelRank, memo = new Map(), depth = 0)
   const legal = initial.current
     ? enumerateBeats(initial.hand, initial.current.combo, levelRank)
     : enumerateMoves(initial.hand, levelRank);
-  const candidates = legal.filter((combo) => !isBomb(combo) || initial.hand.length <= 4).map((combo) => {
+  const candidates = legal.map((combo) => {
     const remaining = remainingAfter(initial.hand, combo);
     return { combo, remaining, turns: evaluateHand(remaining, levelRank, true, memo) };
   }).sort((a, b) => a.turns - b.turns || keyOf(a.combo) - keyOf(b.combo)).slice(0, 6);
@@ -201,6 +224,25 @@ function nextOpponentThreat(table, seat) {
     next = nextSeat(next);
   }
   return -1;
+}
+
+function publicPassedEvidence(table) {
+  const evidence = new Map();
+  for (let seat = 0; seat < 4; seat += 1) {
+    const types = publicPassedTypes(table, [seat]);
+    if (types.size) evidence.set(seat, types);
+  }
+  return evidence;
+}
+
+function publicTributeInfo(table, seat) {
+  const entries = [...(table.log || [])].reverse();
+  const tribute = entries.find((entry) => entry.type === 'tribute');
+  const returned = entries.find((entry) => entry.type === 'return');
+  return {
+    lostBigSingle: tribute?.to === seat,
+    receivedCardId: returned?.seat === seat ? returned.card?.id : null
+  };
 }
 
 export function decide(table, seat, opponentsRemaining = [27, 27, 27], level = 2) {
@@ -246,7 +288,8 @@ export function decide(table, seat, opponentsRemaining = [27, 27, 27], level = 2
         hand,
         counts: table.hands.map((cards) => cards.length),
         finishedSeats: [...table.finishedSeats],
-        current: current && lastPlay ? { seat: lastPlay.seat, combo: current.combo } : null
+        current: current && lastPlay ? { seat: lastPlay.seat, combo: current.combo } : null,
+        passedEvidence: publicPassedEvidence(table)
       };
       // 团队残局：共享同一 memo（精确手数缓存），真实座位轮转，深度/宽度受限；找不到仍走原启发式
       const solution = solveTeamEndgame(initial, seat, levelRank, new Map(), 0);
@@ -267,10 +310,14 @@ export function decide(table, seat, opponentsRemaining = [27, 27, 27], level = 2
       return bomb ? { cards: bomb.cards } : 'pass';
     }
     const passed = publicPassedTypes(table, opponents);
+    const tribute = publicTributeInfo(table, seat);
     const memo = new Map();
     const candidates = all.filter((combo) => !isBomb(combo) || combo.count === hand.length).map((combo) => {
       const remaining = remainingAfter(hand, combo);
-      const score = evaluateHand(remaining, levelRank, hard, memo) + keyOf(combo) * 0.2 - (passed.has(combo.type) ? 6 : 0);
+      const singleBoost = combo.type === 'single' && tribute.lostBigSingle ? 6 : 0;
+      const receivedBoost = tribute.receivedCardId && combo.cards.some((card) => card.id === tribute.receivedCardId) ? 4 : 0;
+      const score = evaluateHand(remaining, levelRank, hard, memo) + keyOf(combo) * 0.2
+        - (passed.has(combo.type) ? 6 : 0) + singleBoost + receivedBoost;
       return { combo, score };
     }).sort((a, b) => a.score - b.score);
     if (candidates.length) return { cards: candidates[0].combo.cards };
@@ -282,8 +329,15 @@ export function decide(table, seat, opponentsRemaining = [27, 27, 27], level = 2
   if (!beats.length) return 'pass';
   const nonBombs = beats.filter((combo) => !isBomb(combo));
 
-  // 当前对手报牌：优先用最大非炸封锁，必须炸时才用最小炸弹
+  // 当前对手报牌：优先用最大非炸封锁；对手只剩 1 张或没有非炸可压时允许最小炸弹
   if (!isTeammate(lastPlay.seat, seat) && table.hands[lastPlay.seat].length <= 5) {
+    const finishing = nonBombs.find((combo) => combo.count === hand.length);
+    if (finishing) return { cards: finishing.cards };
+    const urgent = table.hands[lastPlay.seat].length <= 1 || nonBombs.length === 0;
+    if (urgent) {
+      const bomb = smallestBomb(beats);
+      if (bomb) return { cards: bomb.cards };
+    }
     if (nonBombs.length) {
       nonBombs.sort((a, b) => keyOf(b) - keyOf(a));
       return { cards: nonBombs[0].cards };

@@ -127,6 +127,7 @@ export function applyTribute(match) {
   if (index >= 0) {
     fromHand.splice(index, 1);
     match.table.hands[to].push(card);
+    match.table.log.push({ seat: from, type: 'tribute', card, to });
   }
   return card;
 }
@@ -141,6 +142,7 @@ export function applyReturn(match, returnCard) {
   if (index < 0) return false;
   toHand.splice(index, 1);
   match.table.hands[tribute.from].push(returnCard);
+  match.table.log.push({ seat: tribute.to, type: 'return', card: returnCard, to: tribute.from });
   match.tribute = null;
   return true;
 }

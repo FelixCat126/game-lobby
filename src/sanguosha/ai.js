@@ -8,7 +8,7 @@ import {
 import { cardUseInfo, skillUseInfo } from './moves.js';
 import { officialActive } from './official-skills.js';
 import { convertOptions } from './skills.js';
-import { GENERALS } from './generals.js';
+import { GENERALS, findGeneral } from './generals.js';
 
 const HARMFUL_TRICKS = new Set(['乐不思蜀', '过河拆桥', '顺手牵羊', '决斗', '南蛮入侵', '万箭齐发', '闪电', '借刀杀人']);
 const CRITICAL_TRICKS = new Set(['乐不思蜀', '兵粮寸断', '决斗', '南蛮入侵', '万箭齐发', '闪电', '火攻']);
@@ -28,17 +28,29 @@ function baseScores(ctx) {
       // 间接伤害（AOE/铁索传导）只是弱证据：内奸放 AOE 蹭到主公不轻易跳反
       base.set(b.src, base.get(b.src) - (b.indirect ? 1 : 3) * b.amount);
     } else if (b.type === 'tao' && b.dst === lord.seat) base.set(b.src, base.get(b.src) + 4);
+    else if (b.type === 'trick' && b.hostile && b.dst === lord.seat) {
+      // 拆/顺/乐/兵粮指定主公，属于明确的公开敌意证据
+      base.set(b.src, base.get(b.src) - 2 * (b.amount || 1));
+    } else if (b.type === 'wuxie' && b.dst === lord.seat) base.set(b.src, base.get(b.src) + 2);
+    else if (b.type === 'heal' && b.dst === lord.seat) base.set(b.src, base.get(b.src) + 2 * (b.amount || 1));
     else if (b.type === 'damage' && b.src === lord.seat) base.set(b.dst, base.get(b.dst) - 1.5);
   }
   for (const b of state.behavior) {
-    if (b.type !== 'damage' || b.dst === lord.seat) continue;
-    const dp = state.players[b.dst];
-    // 受害者的表象身份优先于行为分：打表象反贼读作忠臣（内奸装忠正是靠这个）
-    const leaning = dp && !dp.identityRevealed && dp.apparentIdentity
-      ? (dp.apparentIdentity === 'loyal' ? 65 : -65)
-      : (base.get(b.dst) || 0);
-    if (leaning >= 25) base.set(b.src, base.get(b.src) - 1.5);
-    else if (leaning <= -25) base.set(b.src, base.get(b.src) + 2 * b.amount);
+    if (b.type === 'damage' && b.dst !== lord.seat) {
+      const dp = state.players[b.dst];
+      const leaning = dp && !dp.identityRevealed && dp.apparentIdentity
+        ? (dp.apparentIdentity === 'loyal' ? 65 : -65)
+        : (base.get(b.dst) || 0);
+      if (leaning >= 25) base.set(b.src, base.get(b.src) - 1.5);
+      else if (leaning <= -25) base.set(b.src, base.get(b.src) + 2 * b.amount);
+    } else if (b.type === 'trick' && b.hostile && b.dst !== lord.seat) {
+      const dp = state.players[b.dst];
+      const leaning = dp && !dp.identityRevealed && dp.apparentIdentity
+        ? (dp.apparentIdentity === 'loyal' ? 65 : -65)
+        : (base.get(b.dst) || 0);
+      if (leaning >= 25) base.set(b.src, base.get(b.src) - 1.2 * (b.amount || 1));
+      else if (leaning <= -25) base.set(b.src, base.get(b.src) + 1.2 * (b.amount || 1));
+    }
   }
   return base;
 }
@@ -57,7 +69,11 @@ export function loyaltyScore(ctx, other) {
     const s = baseScores(ctx).get(other.seat) || 0;
     return Math.max(-100, Math.min(100, s));
   }
-  if (other.apparentIdentity === 'loyal') return 65;  // 表象忠臣（含装忠的内奸）
+  if (other.apparentIdentity === 'loyal') {
+    // 装忠不是永久护身符：持续拆顺/乐/伤害主公时，行为证据可推翻表象
+    const s = baseScores(ctx).get(other.seat) || 0;
+    return s <= -6 ? Math.max(-100, Math.min(100, s)) : 65;
+  }
   if (other.apparentIdentity === 'rebel') return -65; // 表象反贼
   const s = baseScores(ctx).get(other.seat) || 0;
   return Math.max(-100, Math.min(100, s));
@@ -116,6 +132,13 @@ function enemiesOf(ctx, player) {
   const others = othersFromSeat(ctx.state, player.seat).filter((p) => p.alive);
   const enemy = others.filter((p) => predictedSide(ctx, player, p) === 'enemy');
   if (enemy.length) return enemy;
+  const lordSide = player.identity === 'lord' || player.identity === 'loyal';
+  if (lordSide) {
+    // 主忠没有确认敌人时，可依据公开敌意证据行动，而不是全场空过
+    const evidenceEnemies = others.filter((p) => predictedSide(ctx, player, p) !== 'friend'
+      && (baseScores(ctx).get(p.seat) || 0) < 0);
+    if (evidenceEnemies.length) return evidenceEnemies;
+  }
   // 僵局破局：回合拖太久（信息不足会演变成全场消极的死局），放宽敌人范围打破平衡。
   // 内奸同样适用——官方内奸必须收头才有胜机，无限隐忍只会陪着牌局烂尾。
   if ((ctx.state.turnCount || 0) > 30) {
@@ -207,7 +230,7 @@ export function aiAnswer(ctx, player, question) {
       case 'guicai': return aiGuicai(ctx, player, question);
       case 'choice': return aiChoice(ctx, player, question);
       case 'targets': return aiTargets(ctx, player, question);
-      case 'target': return player.seat;
+      case 'target': return aiTarget(ctx, player, question);
       case 'cards': return aiCards(ctx, player, question);
       case 'guanxing': return aiGuanxing(ctx, player, question);
       case 'fanjianSuit': return ['♠', '♥', '♣', '♦'][Math.floor(ctx.state.rng() * 4)];
@@ -274,6 +297,10 @@ function aiWuxie(ctx, player, q) {
     if (!critical && player.hand.length <= 2) return null;
   }
   // nullifyIntent=true：打出即抵消锦囊；false：打出即恢复锦囊效果
+  if (aiLevel(ctx) === 3 && !harmful && wantPrevent && player.hand.length <= 2
+    && !CRITICAL_TRICKS.has(q.trickName)) {
+    return null; // 低手牌时保留无懈应对关键结算，不随便反制普通补牌锦囊
+  }
   if (q.nullifyIntent) return wantPrevent ? q.options[q.options.length - 1] : null;
   return wantPrevent ? null : q.options[q.options.length - 1];
 }
@@ -535,13 +562,40 @@ function useOk(ctx, player, card, targets = [], as = null) {
     && targets.every((t) => info.targets.includes(t));
 }
 
+function aiTarget(ctx, player, q) {
+  // 遗计等单体目标：优先给最需要的友方，不再无条件全留给自己
+  const candidates = (q.candidates || alivePlayers(ctx.state).map((p) => p.seat))
+    .map((seat) => ctx.state.players[seat])
+    .filter((p) => p?.alive);
+  const allies = candidates.filter((p) => predictedSide(ctx, player, p) === 'friend');
+  allies.sort((a, b) => ((b.maxHp - b.hp) - (a.maxHp - a.hp)) || (a.hand.length - b.hand.length));
+  return allies[0]?.seat ?? player.seat;
+}
+
+function bestOfficialSkill(ctx, player, enemies) {
+  const newSkills = officialActive(ctx, player);
+  if (!newSkills.length || !enemies.length) return null;
+  // 有明确可打的杀时先出杀；没有杀时按技能收益选择，而不是盲取首个
+  if (bestKillOption(ctx, player, enemies)) return null;
+  const priority = {
+    zhanjue: 100, wurong: 95, yanzhu: 90, mingjian: 85, junxing: 80, danshou: 75,
+    mieji: 70, shenxing: 65, xianzhou: 60, anguo: 55, huaiyi: 50, pindi: 45, fencheng: 40
+  };
+  return newSkills.slice().sort((a, b) => (priority[b.skill] ?? 0) - (priority[a.skill] ?? 0))[0] ?? null;
+}
+
 function aiPlay(ctx, player) {
   const { state } = ctx;
-  const newSkills = officialActive(ctx,player);
-  if (newSkills.length && state.rng()<0.35) return {type:'skill',skill:newSkills[0].skill,cardIds:[],targets:[]};
   const hand = player.hand;
   const enemies = enemiesOf(ctx, player);
   const friends = friendsOf(ctx, player);
+  if (aiLevel(ctx) === 3) {
+    const chosen = bestOfficialSkill(ctx, player, enemies);
+    if (chosen) return { type: 'skill', skill: chosen.skill, cardIds: [], targets: [] };
+  } else {
+    const newSkills = officialActive(ctx, player);
+    if (newSkills.length && state.rng() < 0.35) return { type: 'skill', skill: newSkills[0].skill, cardIds: [], targets: [] };
+  }
 
   // 1. 濒危自保；大师主公更重视保持血线，避免被反贼一轮压进斩杀线
   if (aiLevel(ctx) === 3 && (player.identity === 'lord' || (player.identity === 'loyal' && player.hp <= 3)) && player.hp < player.maxHp) {
@@ -890,6 +944,16 @@ const generalHpCache = new Map(GENERALS.map((g) => [g.id, g.hp]));
 // 简单策略：体力优先，其次随机
 export function aiChooseGeneral(ctx, player, options) {
   const rng = ctx.state.rng;
+  if (aiLevel(ctx) === 3 && player.identity === 'lord') {
+    // 主公大师选将：优先高体力与主公技/防御能力，而非统一只看体力
+    const scored = options.map((id) => {
+      const general = findGeneral(id);
+      const hp = generalHpCache.get(id) || 3;
+      const defensive = general?.skills?.some((skill) => ['zhu', 'xiangle', 'bagua', 'huashen'].includes(skill)) ? 1 : 0;
+      return { id, score: hp + defensive * 0.6 + (hp >= 4 ? 0.4 : 0) };
+    }).sort((a, b) => b.score - a.score);
+    if (scored.length) return scored[0].id;
+  }
   // 70% 选最高体力，30% 在候选中随机——保证 3 体力将（张角/于吉/小乔等）有出场机会
   const sorted = options.slice().sort((a, b) => (generalHpCache.get(b) || 3) - (generalHpCache.get(a) || 3));
   if (rng() < 0.7) return sorted[0];

@@ -1,4 +1,4 @@
-import { chooseUnoMove } from './unoAi.js';
+import { chooseUnoMove, canPlayUnoCard } from './unoAi.js';
 
 /**
  * UNO 牌 — 经典 2-4 人
@@ -86,6 +86,8 @@ export function createUnoGame(root) {
         <div class="difficulty-chips" data-role="levels" role="radiogroup" aria-label="AI 强度"></div>
         <button data-action="play" type="button">出牌</button>
         <button data-action="draw" type="button">抽牌</button>
+        <button data-action="uno" type="button" hidden>喊 UNO</button>
+        <button data-action="report" type="button" hidden>举报未报</button>
         <button data-action="pass" type="button">不出</button>
         <button data-action="restart" type="button">重新开始</button>
       </div>
@@ -119,6 +121,8 @@ export function createUnoGame(root) {
   const drawButton = root.querySelector('[data-action="draw"]');
   const restartButton = root.querySelector('[data-action="restart"]');
   const passButton = root.querySelector('[data-action="pass"]');
+  const unoButton = root.querySelector('[data-action="uno"]');
+  const reportButton = root.querySelector('[data-action="report"]');
   const messageEl = root.querySelector('[data-role="message"]');
 
   const PLAYER_OPTIONS = [2, 3, 4];
@@ -155,6 +159,8 @@ export function createUnoGame(root) {
   let justDrew = false; // 刚抽到的牌可以立刻打出
   let aiTimerId = 0;
   let destroyed = false;
+  let unoCalled = new Set();
+  let pendingUnoReport = null; // 有玩家只剩 1 张但未喊 UNO，等待下家举报
 
   function cardLabel(card) {
     if (card.type === TYPE.NUMBER) return String(card.value);
@@ -212,6 +218,8 @@ export function createUnoGame(root) {
     selected = null;
     busy = false;
     winner = -1;
+    unoCalled = new Set();
+    pendingUnoReport = null;
     messageEl.textContent = `已开局（${playerCount} 人）。你先出。`;
     renderPlayerChips();
     renderLevelChips();
@@ -233,6 +241,8 @@ export function createUnoGame(root) {
       document.body.dataset.status = 'running';
     }
     passButton.hidden = !justDrew;
+    unoButton.hidden = !(current === 0 && hands[0]?.length === 1 && !unoCalled.has(0));
+    reportButton.hidden = !(current === 0 && pendingUnoReport && pendingUnoReport.player !== 0);
     handCountEl.textContent = String(hands[0].length);
     aiCardEl.hidden = playerCount < 2;
     aiCountsEl.textContent = hands.slice(1).map((hand) => hand.length).join(' · ');
@@ -257,8 +267,10 @@ export function createUnoGame(root) {
     const card = hands[0].find((c) => c.id === id);
     if (!card) return;
     const top = discard[discard.length - 1];
-    if (!canPlay(card, top)) {
-      messageEl.textContent = '这张牌不能跟当前色/数字';
+    if (!canPlayUnoCard(card, top, hands[0])) {
+      messageEl.textContent = card.type === TYPE.WILD4 && hands[0].some((c) => c.id !== card.id && c.color === (top.chosenColor || top.color))
+        ? '手里还有其他同色牌，不能出 +4'
+        : '这张牌不能跟当前色/数字';
       return;
     }
     if (card.type === TYPE.WILD || card.type === TYPE.WILD4) {
@@ -286,6 +298,15 @@ export function createUnoGame(root) {
       render();
       return;
     }
+    if (hands[player].length === 1) {
+      if (player === 0) {
+        messageEl.textContent = '你只剩 1 张牌，快喊 UNO！';
+      } else if (level >= 2 || Math.random() < 0.8) {
+        unoCalled.add(player);
+      } else {
+        pendingUnoReport = { player };
+      }
+    }
 
     // 触发效果
     let extraSkip = 0;
@@ -301,6 +322,23 @@ export function createUnoGame(root) {
     }
 
     advanceTurn(player, extraSkip);
+  }
+
+  function drawCards(player, count) {
+    for (let i = 0; i < count; i += 1) {
+      if (deck.length === 0) {
+        const top = discard.pop();
+        deck = shuffle(discard);
+        discard = [top];
+      }
+      hands[player].push(deck.pop());
+    }
+  }
+
+  function applyUnoPenalty(player) {
+    drawCards(player, 2);
+    pendingUnoReport = null;
+    messageEl.textContent = `${names[player]} 未喊 UNO，被举报罚抽 2 张！`;
   }
 
   function advanceTurn(from, extraSkip = 0) {
@@ -342,6 +380,9 @@ export function createUnoGame(root) {
 
   function aiTurn(player) {
     if (winner >= 0) return;
+    if (pendingUnoReport?.player === 0 && (level >= 2 || Math.random() < 0.6)) {
+      applyUnoPenalty(0);
+    }
     const hand = hands[player];
     const top = discard[discard.length - 1];
     const publicState = () => ({
@@ -364,7 +405,7 @@ export function createUnoGame(root) {
       const drawnCard = deck.pop();
       hand.push(drawnCard);
       // 抽到的牌能出就立刻出；选择逻辑与正常回合一致（包括万能选色）。
-      if (canPlay(drawnCard, top)) {
+      if (canPlayUnoCard(drawnCard, top, hand)) {
         decision = chooseUnoMove({ ...publicState(), top }, player, level);
         if (decision) {
           playCard(player, { ...decision.card, chosenColor: decision.chosenColor });
@@ -390,7 +431,7 @@ export function createUnoGame(root) {
     }
     const card = deck.pop();
     hands[0].push(card);
-    if (canPlay(card, discard[discard.length - 1])) {
+    if (canPlayUnoCard(card, discard[discard.length - 1], hands[0])) {
       // 抽到的牌可以立刻打出：这一轮先不换人
       justDrew = true;
       messageEl.textContent = '抽到的牌可以打出；不出则点「抽牌」结束回合。';
@@ -454,6 +495,19 @@ export function createUnoGame(root) {
     newGame();
   }
 
+  function onUno() {
+    if (current !== 0 || hands[0].length !== 1) return;
+    unoCalled.add(0);
+    messageEl.textContent = 'UNO！你已成功报牌。';
+    render();
+  }
+
+  function onReport() {
+    if (current !== 0 || !pendingUnoReport || pendingUnoReport.player === 0) return;
+    applyUnoPenalty(pendingUnoReport.player);
+    render();
+  }
+
   function onPass() {
     // 抽到可出的牌但选择不出：结束本回合
     if (!justDrew || busy || winner >= 0 || current !== 0) return;
@@ -476,6 +530,8 @@ export function createUnoGame(root) {
   restartButton.addEventListener('click', onRestart);
   playButton.addEventListener('click', onPlayClick);
   colorsEl.addEventListener('click', onColorPick);
+  unoButton.addEventListener('click', onUno);
+  reportButton.addEventListener('click', onReport);
   playersEl.addEventListener('click', onPlayersClick);
   levelEl.addEventListener('click', onLevelClick);
   root.querySelector('[data-action="pass"]')?.addEventListener('click', onPass);
@@ -492,6 +548,8 @@ export function createUnoGame(root) {
       restartButton.removeEventListener('click', onRestart);
       playButton?.removeEventListener('click', onPlayClick);
       colorsEl.removeEventListener('click', onColorPick);
+      unoButton.removeEventListener('click', onUno);
+      reportButton.removeEventListener('click', onReport);
       playersEl.removeEventListener('click', onPlayersClick);
       levelEl.removeEventListener('click', onLevelClick);
       root.querySelector('[data-action="pass"]')?.removeEventListener('click', onPass);

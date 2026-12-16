@@ -103,33 +103,29 @@ function* enumerateRuns(cards, wilds, levelRank) {
   const wildCount = wilds.length;
   const maxRank = 14;
 
-  // 顺子：5 连。对每个起点，枚举自然牌的任意子集 + 万能补齐（万能可顶替任意 rank，含已有点）
+  // 顺子：5 连。按窗口内五个点数分别选择 0/1 张自然牌，避免对整个手牌做 1<<n 子集爆炸
   for (let start = 3; start <= maxRank - 4; start += 1) {
     const windowRanks = [];
     for (let r = start; r < start + 5; r += 1) windowRanks.push(r);
 
-    // 窗口内必须至少有 5-wildCount 个不同 rank 存在自然牌，否则跳过
     const presentRanks = windowRanks.filter((r) => byRank.some(([rank]) => rank === r));
     if (presentRanks.length < 5 - wildCount) continue;
 
-    const naturalPool = [];
-    for (const r of windowRanks) {
-      const group = byRank.find(([rank]) => rank === r);
-      if (group) naturalPool.push(...group[1]);
-    }
-    if (naturalPool.length === 0) continue;
-
-    // 自然牌子集 0..5 张，万能补齐。去重集合避免 identify 重复计算同一组牌。
-    const n = naturalPool.length;
-    const emitted = new Set();
-    for (let mask = 0; mask < (1 << n); mask += 1) {
-      const naturalCards = [];
-      for (let i = 0; i < n; i += 1) {
-        if (mask & (1 << i)) naturalCards.push(naturalPool[i]);
+    let combinations = [[]];
+    for (const rank of windowRanks) {
+      const group = byRank.find(([rankValue]) => rankValue === rank)?.[1] ?? [];
+      const next = [];
+      for (const combo of combinations) {
+        next.push(combo);
+        for (const card of group) next.push([...combo, card]);
       }
-      if (naturalCards.length > 5) continue;
+      combinations = next;
+    }
+
+    const emitted = new Set();
+    for (const naturalCards of combinations) {
       const deficit = 5 - naturalCards.length;
-      if (deficit > wildCount) continue;
+      if (deficit < 0 || deficit > wildCount) continue;
       const cards = deficit === 0
         ? naturalCards
         : [...naturalCards, ...wilds.slice(0, deficit)];
@@ -230,8 +226,15 @@ function* enumerateRuns(cards, wilds, levelRank) {
   }
 }
 
-/** 枚举手牌全部可出牌型（去重）。 */
+const MOVES_CACHE = new Map();
+const MOVES_CACHE_LIMIT = 128;
+
+/** 枚举手牌全部可出牌型（去重；按手牌 ID 与级数做有界缓存）。 */
 export function enumerateMoves(hand, levelRank) {
+  const cacheKey = `${levelRank}:${hand.map((card) => `${card.id}:${card.suit}:${card.rank}`).sort().join(',')}`;
+  const cached = MOVES_CACHE.get(cacheKey);
+  if (cached) return cached;
+
   const wilds = hand.filter((card) => isWildcard(card, levelRank));
   const seen = new Set();
   const results = [];
@@ -253,6 +256,11 @@ export function enumerateMoves(hand, levelRank) {
     push(cards);
   }
 
+  if (MOVES_CACHE.size >= MOVES_CACHE_LIMIT) {
+    const oldest = MOVES_CACHE.keys().next().value;
+    MOVES_CACHE.delete(oldest);
+  }
+  MOVES_CACHE.set(cacheKey, results);
   return results;
 }
 

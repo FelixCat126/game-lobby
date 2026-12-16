@@ -39,10 +39,33 @@ export function scoreCategory(dice, key) {
   }
 }
 
+export function isYahtzee(dice) {
+  return dice.length === 5 && dice.every((value) => value === dice[0]);
+}
+
+/** Joker：首次快艇已用后，后续快艇可在葫芦/小顺/大顺按固定分计；其他格按普通规则 */
+export function jokerScore(dice, key, scores = {}) {
+  if (scores.yahtzee !== undefined && isYahtzee(dice)) {
+    if (key === 'full-house') return 25;
+    if (key === 'small-straight') return 30;
+    if (key === 'large-straight') return 40;
+  }
+  return scoreCategory(dice, key);
+}
+
+/** 每次额外快艇（首次 50 分快艇之后）都加 100，不限计分格 */
+export function scoreWithJoker(dice, key, scores = {}) {
+  const score = jokerScore(dice, key, scores);
+  const extraBonus = scores.yahtzee === 50 && isYahtzee(dice) ? 100 : 0;
+  return { score, extraBonus };
+}
+
 export function upperSubtotal(scores) {
   return CATEGORIES.filter((c) => c.group === 'upper').reduce((sum, c) => sum + (scores[c.key] ?? 0), 0);
 }
 
 export function totalScore(scores) {
-  return CATEGORIES.reduce((sum, c) => sum + (scores[c.key] ?? 0), 0) + (upperSubtotal(scores) >= 63 ? 35 : 0);
+  return CATEGORIES.reduce((sum, c) => sum + (scores[c.key] ?? 0), 0)
+    + (upperSubtotal(scores) >= 63 ? 35 : 0)
+    + (scores.extraYahtzee ?? 0);
 }

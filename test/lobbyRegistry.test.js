@@ -20,7 +20,7 @@ const manifestVersion = manifest.match(/ASSET_VERSION = '([^']+)'/)[1];
 const assetHashes = JSON.parse(manifest.match(/export const ASSET_HASHES = (\{[\s\S]*?\});\n/)[1]);
 
 test('all lazy game modules exist and export their mount factory', () => {
-  assert.equal(moduleEntries.length, 30);
+  assert.equal(moduleEntries.length, 26);
   for (const { id, file, exportName } of moduleEntries) {
     const path = `src/${file}`;
     assert.ok(existsSync(path), `${id}: ${file} 不存在`);
@@ -142,16 +142,16 @@ test('catalog, lazy modules and style registry stay in sync', () => {
   assert.equal(new Set(catalogIds).size, catalogIds.length, '展示表不能有重复 id');
   assert.deepEqual([...catalogIds].sort(), [...moduleIds].sort(), '展示表与懒加载模块必须一一对应');
   const styleIds = new Set(styleEntries.map((entry) => entry.id));
-  for (const id of ['freecell', 'domino', 'twenty-four', 'tetris', 'nonogram']) {
+  for (const id of ['freecell', 'uno', 'twenty-four', 'tetris', 'nonogram']) {
     assert.ok(styleIds.has(id), `${id} 缺少样式登记`);
   }
 });
 
 test('key game selectors have real styles instead of bare DOM', () => {
   const allCss = [
-    'src/card-games/cards.css', 'src/puzzle-games/puzzle.css', 'src/arcade-games/arcade.css'
+    'src/card-games/cards.css', 'src/card-games/uno.css', 'src/puzzle-games/puzzle.css', 'src/arcade-games/arcade.css'
   ].map((path) => readFileSync(path, 'utf8')).join('\n');
-  for (const selector of ['.fc-tableau', '.domino-hand', '.tf-cards', '.ts-board', '.nonogram-stage']) {
+  for (const selector of ['.fc-tableau', '.uno-hand', '.uno-card', '.tf-cards', '.ts-board', '.nonogram-stage']) {
     assert.ok(allCss.includes(selector), `${selector} 没有实际样式`);
   }
 });

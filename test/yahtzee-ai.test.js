@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { chooseCategory, chooseHold, playAiRound } from '../src/yahtzeeAi.js';
-import { CATEGORIES, scoreCategory } from '../src/yahtzeeCore.js';
+import { CATEGORIES, isYahtzee, jokerScore, scoreCategory, scoreWithJoker, totalScore } from '../src/yahtzeeCore.js';
 
 test('快艇骰子 AI 会识别明显高分计分格', () => {
   assert.equal(chooseCategory([6,6,6,6,6], {}, 3), 'yahtzee');
@@ -30,4 +30,22 @@ test('电脑能完成 13 轮独立比分', () => {
     scores[result.key] = result.score;
   }
   assert.equal(Object.keys(scores).length, 13);
+});
+
+test('额外快艇：首次 50 分后，每个后续快艇额外 +100 且可用 Joker', () => {
+  const scores = { yahtzee: 50 };
+  const dice = [6, 6, 6, 6, 6];
+  assert.equal(isYahtzee(dice), true);
+  assert.equal(jokerScore(dice, 'full-house', scores), 25);
+  assert.equal(jokerScore(dice, 'small-straight', scores), 30);
+  assert.equal(jokerScore(dice, 'large-straight', scores), 40);
+  const result = scoreWithJoker(dice, 'full-house', scores);
+  assert.deepEqual(result, { score: 25, extraBonus: 100 });
+  assert.equal(totalScore({ ...scores, 'full-house': result.score, extraYahtzee: result.extraBonus }), 175);
+});
+
+test('非额外快艇不触发 +100；首次快艇本身只计 50', () => {
+  const dice = [4, 4, 4, 4, 4];
+  assert.deepEqual(scoreWithJoker(dice, 'yahtzee', {}), { score: 50, extraBonus: 0 });
+  assert.deepEqual(scoreWithJoker(dice, 'chance', { yahtzee: 0 }), { score: 20, extraBonus: 0 });
 });

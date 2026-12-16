@@ -20,9 +20,15 @@ const mod = (value, divisor) => ((value % divisor) + divisor) % divisor;
 const normalizedLevel = (level) => [1, 2, 3].includes(Number(level)) ? Number(level) : 2;
 const isWild = (card) => WILD_TYPES.has(card.type);
 
-/** 与 unoGame.js 的公开跟牌规则保持一致。 */
-export function canPlayUnoCard(card, top) {
+/** 与 unoGame.js 的公开跟牌规则保持一致；传入手牌时同时校验 +4 是否还有其他同色牌 */
+export function canPlayUnoCard(card, top, hand = null) {
   if (!top) return true;
+  if (card.type === WILD4 && Array.isArray(hand)) {
+    const requiredColor = top.chosenColor || top.color;
+    if (requiredColor && hand.some((other) => other.id !== card.id && other.color === requiredColor)) {
+      return false;
+    }
+  }
   if (card.color === 'black') return true;
   if (card.type === NUMBER && top.type === NUMBER) {
     return card.color === top.color || card.value === top.value;
@@ -256,7 +262,7 @@ export function chooseUnoMove(state, player = state.current ?? 1, level = 2, rng
   const strength = normalizedLevel(level);
   const hand = ownHand(state, player);
   const top = publicTop(state);
-  const playable = hand.filter((card) => canPlayUnoCard(card, top));
+  const playable = hand.filter((card) => canPlayUnoCard(card, top, hand));
   if (playable.length === 0) return null;
   const playerCount = Math.max(2, Number(state.playerCount) || state.hands?.length || state.handCounts?.length || 2);
   const hasColoredAlternative = playable.some((card) => !isWild(card));
@@ -264,7 +270,7 @@ export function chooseUnoMove(state, player = state.current ?? 1, level = 2, rng
 
   for (let handIndex = 0; handIndex < hand.length; handIndex += 1) {
     const card = hand[handIndex];
-    if (!canPlayUnoCard(card, top)) continue;
+    if (!canPlayUnoCard(card, top, hand)) continue;
     const colors = isWild(card) ? UNO_COLORS : [card.color];
     for (const chosenColor of colors) {
       let score;

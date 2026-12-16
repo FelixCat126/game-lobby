@@ -1,5 +1,5 @@
 /* ============================================================
-   棋盘策略组专用样式（点格棋 / 扫雷 / 五子棋 / 黑白棋 / 象棋 / 中国跳棋 / 斗兽棋 / 飞行棋）
+   棋盘策略组专用样式（点格棋 / 扫雷 / 五子棋 / 黑白棋 / 象棋 / 中国跳棋）
    由全局 style.css 拆分而来；进入对应游戏时按需加载。
    ============================================================ */
 
@@ -505,93 +505,6 @@
 .cc-cell.target { background: rgba(53, 226, 197, 0.18); border-radius: 50%; }
 .cc-cell.target::after { content: ''; width: 34%; height: 34%; border-radius: 50%; background: rgba(53, 226, 197, 0.6); }
 
-/* 斗兽棋（7 列 × 9 行，河道蓝色） */
-.jungle-board {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  width: min(100%, 460px);
-  margin: 10px auto;
-}
-.jungle-row { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; }
-.jungle-cell {
-  aspect-ratio: 1;
-  border: none;
-  border-radius: 8px;
-  display: grid;
-  place-items: center;
-  cursor: pointer;
-  background: linear-gradient(160deg, #2a3d2c, #1a2a1c);
-  color: #e8f2e4;
-  font-weight: 800;
-  font-size: clamp(12px, 2.4vw, 18px);
-  font-family: inherit;
-}
-.jungle-cell.river { background: linear-gradient(160deg, #1d3f5c, #12283c); }
-.jungle-cell.selected { outline: 2.5px solid #ffd166; }
-.jungle-cell.legal { box-shadow: inset 0 0 0 2px rgba(53, 226, 197, 0.6); }
-.jungle-piece {
-  display: inline-grid;
-  place-items: center;
-  width: 82%;
-  height: 82%;
-  border-radius: 50%;
-  font-size: inherit;
-}
-.jungle-piece.red { background: radial-gradient(circle at 35% 30%, #ff8a7a, #b03030); color: #fff; }
-.jungle-piece.blue { background: radial-gradient(circle at 35% 30%, #7ab8ff, #2b50b0); color: #fff; }
-
-/* 飞行棋（13×13 十字轨道） */
-.ludo-board {
-  display: grid;
-  grid-template-columns: repeat(13, minmax(0, 1fr));
-  gap: 1.5px;
-  width: min(100%, 560px);
-  aspect-ratio: 1;
-  margin: 10px auto;
-}
-.ludo-cell {
-  position: relative;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: 1px;
-  border-radius: 4px;
-}
-.ludo-cell.track { background: rgba(126, 178, 224, 0.16); }
-.ludo-cell.home.red-home { background: rgba(255, 122, 122, 0.3); }
-.ludo-cell.home.yellow-home { background: rgba(255, 209, 102, 0.3); }
-.ludo-cell.home.green-home { background: rgba(98, 196, 139, 0.3); }
-.ludo-cell.home.blue-home { background: rgba(122, 184, 255, 0.3); }
-.ludo-cell.start { outline: 2px solid currentColor; }
-.ludo-cell.start.red { color: #ff7a7a; }
-.ludo-cell.start.yellow { color: #ffd166; }
-.ludo-cell.start.green { color: #62c48b; }
-.ludo-cell.start.blue { color: #7ab8ff; }
-.ludo-cell.legal-target { background: rgba(53, 226, 197, 0.35); cursor: pointer; }
-.ludo-plane {
-  width: 68%;
-  height: 68%;
-  border-radius: 50%;
-  border: 1.5px solid rgba(255, 255, 255, 0.75);
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.5);
-  cursor: pointer;
-}
-.ludo-plane.selected { outline: 2.5px solid #fff; }
-
-.jungle-cell.den {
-  background:
-    radial-gradient(circle at 50% 42%, rgba(255, 209, 102, 0.2), transparent 60%),
-    linear-gradient(160deg, #2c2440, #171225);
-  box-shadow: inset 0 0 0 1.5px rgba(255, 209, 102, 0.4);
-}
-
-.jungle-cell.trap {
-  background:
-    linear-gradient(45deg, rgba(255, 111, 111, 0.14) 25%, transparent 25%, transparent 50%, rgba(255, 111, 111, 0.14) 50%, rgba(255, 111, 111, 0.14) 75%, transparent 75%);
-  background-size: 8px 8px;
-}
 
 /* 黑白棋合法点与最后一手（JS 使用 valid-hint / last-move） */
 .reversi-cell.valid-hint::after {

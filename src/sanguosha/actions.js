@@ -5,7 +5,7 @@ import { GENERALS, findGeneral, SKILL_INFO } from './generals.js';
 import {
   hasSkill, lordPlayer, aliveFromSeat, othersFromSeat, nextAliveSeat,
   alivePlayers, assignIdentities, generalOffers, applyGeneral,
-  distanceTo, attackRange, inAttackRange, toDiscard, refillDrawPile, nearestOthers
+  distanceTo, attackRange, inAttackRange, toDiscard, refillDrawPile, nearestOthers, recordBehavior
 } from './state.js';
 import {
   createCtx, dyingProcess, checkVictory, askDiscardHand, pickCardFromPlayer, flushDelayedReveals,
@@ -1753,6 +1753,7 @@ export async function resolveUse(ctx, user, use) {
         break;
       case 'bingliang':
         if (targets[0] && targets[0].alive) {
+          recordBehavior(state, 'trick', originalUser.seat, targets[0].seat, 1, { sub: 'bingliang', hostile: true });
           // 延时锦囊置入判定区时不可被无懈（判定阶段生效前才能无懈抵消）
           const placed = use.as
             ? { ...cards[0], name: '兵粮寸断', sub: 'bingliang', via: use.as }
@@ -1767,12 +1768,14 @@ export async function resolveUse(ctx, user, use) {
       case 'chai':
         for (const t of targets) {
           if (await ctx.askWuxie(effective, t, user)) continue; // 过河拆桥可被无懈抵消
+          recordBehavior(state, 'trick', originalUser.seat, t.seat, 1, { sub: 'chai', hostile: true });
           await resolveChai(ctx, user, t, effective, false);
         }
         break;
       case 'shunshou':
         for (const t of targets) {
           if (await ctx.askWuxie(effective, t, user)) continue; // 顺手牵羊可被无懈抵消
+          recordBehavior(state, 'trick', originalUser.seat, t.seat, 1, { sub: 'shunshou', hostile: true });
           await resolveChai(ctx, user, t, effective, true);
         }
         break;
@@ -1842,6 +1845,7 @@ export async function resolveUse(ctx, user, use) {
       }
       case 'lebusishu':
         if (targets[0]) {
+          recordBehavior(state, 'trick', originalUser.seat, targets[0].seat, 1, { sub: 'lebusishu', hostile: true });
           // 延时锦囊置入判定区时不可被无懈（判定阶段生效前才能无懈抵消）
           const placed = use.as
             ? { ...cards[0], name: '乐不思蜀', sub: 'lebusishu', via: use.as }

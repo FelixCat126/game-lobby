@@ -24,6 +24,16 @@ const COLUMN_COUNT = 10;
 const SET_TARGET = 8;
 const STORAGE_KEY = 'lobby:spider-difficulty';
 
+/** 经典蜘蛛纸牌：所有列非空才能发下一轮 */
+export function canDealSpiderRow(columns, stockLength) {
+  return stockLength > 0 && columns.every((column) => column.length > 0);
+}
+
+/** 经典计分：500 起步，每次移动 -1，每完成一套 +100 */
+export function spiderScore(moves, completed) {
+  return 500 - moves + completed * 100;
+}
+
 function shuffle(deck) {
   const next = [...deck];
   for (let i = next.length - 1; i > 0; i -= 1) {
@@ -89,6 +99,10 @@ export function createSpiderGame(root) {
           <strong data-role="moves">0</strong>
         </div>
         <div class="stat-card">
+          <span class="label">得分</span>
+          <strong data-role="score">500</strong>
+        </div>
+        <div class="stat-card">
           <span class="label">状态</span>
           <strong data-role="status" class="status-badge">进行中</strong>
         </div>
@@ -116,6 +130,7 @@ export function createSpiderGame(root) {
   const stockEl = root.querySelector('[data-role="stock"]');
   const completedEl = root.querySelector('[data-role="completed"]');
   const movesEl = root.querySelector('[data-role="moves"]');
+  const scoreEl = root.querySelector('[data-role="score"]');
   const statusEl = root.querySelector('[data-role="status"]');
   const difficultyEl = root.querySelector('[data-role="difficulty"]');
 
@@ -272,8 +287,13 @@ export function createSpiderGame(root) {
     render();
   }
 
+  function canDealRow() {
+    return canDealSpiderRow(columns, stock.length);
+  }
+
   function dealRow() {
-    if (stock.length === 0) {
+    if (!canDealRow()) {
+      if (stock.length > 0) flashStatus('请先填满所有列，才能发下一轮牌');
       return;
     }
     pushUndo();
@@ -330,6 +350,9 @@ export function createSpiderGame(root) {
       }
     }
     if (options.length === 0) {
+      if (stock.length > 0 && columns.some((column) => column.length === 0)) {
+        return { emptyColumn: true };
+      }
       return stock.length > 0 ? { deal: true } : null;
     }
     options.sort((a, b) => b.score - a.score);
@@ -347,6 +370,10 @@ export function createSpiderGame(root) {
       flashStatus('没有可行移动，点「发牌」翻新一轮');
       actionButtons.get('deal')?.classList.add('hint-flash');
       hintTimerId = window.setTimeout(clearHint, 1800);
+      return;
+    }
+    if (hint.emptyColumn) {
+      flashStatus('请先填满空列，才能发下一轮牌');
       return;
     }
     const sourceWrap = tableEl.querySelector(`[data-col="${hint.col}"][data-index="${hint.index}"]`);
@@ -407,6 +434,7 @@ export function createSpiderGame(root) {
             class="spider-card-wrap ${pickable ? 'pickable' : ''} ${isSelected ? 'selected' : ''}"
             data-col="${colIndex}"
             data-index="${index}"
+            draggable="${pickable ? 'true' : 'false'}"
           >
             ${renderCard(card)}
           </div>
@@ -432,6 +460,7 @@ export function createSpiderGame(root) {
     stockEl.textContent = String(stock.length);
     completedEl.textContent = `${completed}/${SET_TARGET}`;
     movesEl.textContent = String(moves);
+    scoreEl.textContent = String(spiderScore(moves, completed));
 
     if (completed >= SET_TARGET) {
       statusEl.textContent = '通关！';
@@ -441,7 +470,8 @@ export function createSpiderGame(root) {
       document.body.dataset.status = 'running';
     }
 
-    actionButtons.get('deal').disabled = stock.length === 0;
+    actionButtons.get('deal').disabled = !canDealRow();
+    actionButtons.get('deal').title = canDealRow() ? '发下一轮牌' : '请先填满所有列再发牌';
     actionButtons.get('undo').disabled = undoStack.length === 0;
 
     difficultyEl.innerHTML = DIFFICULTIES.map((entry) => `
@@ -545,6 +575,80 @@ export function createSpiderGame(root) {
   }
 
   tableEl.addEventListener('click', onTableClick);
+  tableEl.addEventListener('dragstart', (event) => {
+    const wrap = event.target.closest('.spider-card-wrap');
+    if (!wrap) return;
+    const col = Number(wrap.dataset.col);
+    const index = Number(wrap.dataset.index);
+    if (!canPickUp(col, index)) {
+      event.preventDefault();
+      return;
+    }
+    selected = { col, index };
+    event.dataTransfer?.setData('text/plain', `${col}:${index}`);
+    event.dataTransfer.effectAllowed = 'move';
+  });
+  tableEl.addEventListener('dragover', (event) => {
+    const hit = event.target.closest('[data-column-hit]');
+    if (!hit || !selected) return;
+    const target = Number(hit.dataset.columnHit);
+    const movingTop = columns[selected.col]?.[selected.index];
+    if (movingTop && canDropOn(target, movingTop.rank, selected.col)) {
+      event.preventDefault();
+      event.dataTransfer.dropEffect = 'move';
+    }
+  });
+  tableEl.addEventListener('drop', (event) => {
+    const hit = event.target.closest('[data-column-hit]');
+    if (!hit || !selected) return;
+    event.preventDefault();
+    const target = Number(hit.dataset.columnHit);
+    const { col, index } = selected;
+    const movingTop = columns[col]?.[index];
+    if (movingTop && canDropOn(target, movingTop.rank, col)) {
+      moveRun(col, index, target);
+    }
+    selected = null;
+  });
+
+  // 触屏滑动：选中明牌序列后，滑到目标列松手即可移动
+  let touchDrag = null;
+  let suppressClick = false;
+  tableEl.addEventListener('pointerdown', (event) => {
+    if (event.pointerType === 'mouse') return;
+    const wrap = event.target.closest('.spider-card-wrap');
+    if (!wrap) return;
+    const col = Number(wrap.dataset.col);
+    const index = Number(wrap.dataset.index);
+    if (!canPickUp(col, index)) return;
+    touchDrag = { col, index, x: event.clientX, y: event.clientY, moved: false };
+  });
+  tableEl.addEventListener('pointermove', (event) => {
+    if (!touchDrag) return;
+    if (Math.hypot(event.clientX - touchDrag.x, event.clientY - touchDrag.y) > 14) {
+      touchDrag.moved = true;
+    }
+  });
+  tableEl.addEventListener('pointerup', (event) => {
+    if (!touchDrag) return;
+    const { col, index, moved } = touchDrag;
+    touchDrag = null;
+    if (!moved) return;
+    suppressClick = true;
+    const hit = document.elementFromPoint(event.clientX, event.clientY)?.closest('[data-column-hit]');
+    if (!hit) return;
+    const target = Number(hit.dataset.columnHit);
+    const movingTop = columns[col]?.[index];
+    if (movingTop && canDropOn(target, movingTop.rank, col)) {
+      moveRun(col, index, target);
+    }
+  });
+  tableEl.addEventListener('click', (event) => {
+    if (suppressClick) {
+      suppressClick = false;
+      event.stopImmediatePropagation();
+    }
+  }, true);
   difficultyEl.addEventListener('click', onDifficultyClick);
   actionButtons.get('deal')?.addEventListener('click', () => {
     clearHint();
@@ -568,7 +672,7 @@ export function createSpiderGame(root) {
     },
     resize() {},
     getResultStats() {
-      return { won };
+      return { won, score: spiderScore(moves, completed) };
     }
   };
 }

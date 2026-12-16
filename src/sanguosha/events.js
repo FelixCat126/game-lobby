@@ -1240,6 +1240,7 @@ export async function askWuxie(ctx, trickCard, targetPlayer, user) {
         if (!legal) continue;
         const spent=await spendResponseCards(ctx,p,ans);
         if(!spent.length) continue;
+        recordBehavior(state, 'wuxie', p.seat, pendingTarget?.seat ?? null, 1, { trickName: trickCard.name });
         await fireSkillHooks(ctx,'afterTrick',{user:p,card:{...spent[0],type:'trick',sub:'wuxie'}});
         nullified = !nullified;
         played = true;

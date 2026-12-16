@@ -73,7 +73,7 @@ function checkInvariants(state, context) {
   }
 }
 
-function playGame(seed, mapId, maxRounds = 14) {
+function playGame(seed, mapId, maxRounds = 14, level = 'normal') {
   const rng = rngFor(seed);
   const characters = ['banker', 'landlady', 'architect', 'insurer'];
   const state = createGame({ playerCount: 4, maxRounds, rng, characters, mapId });
@@ -82,9 +82,9 @@ function playGame(seed, mapId, maxRounds = 14) {
     steps += 1;
     const player = state.players[state.current];
     if (state.phase === 'debt') {
-      aiResolveDebt(state, player.id);
+      aiResolveDebt(state, player.id, level);
     } else if (state.phase === 'roll') {
-      aiManage(state, player.id);
+      aiManage(state, player.id, level);
       if (player.hospitalTurns > 0) {
         if (player.items.includes('heal') && rng() < 0.5) useItem(state, player.id, 'heal');
         else if (player.cash > 600 && rng() < 0.4) payDischarge(state);
@@ -93,20 +93,20 @@ function playGame(seed, mapId, maxRounds = 14) {
         if (player.jailCards > 0 && rng() < 0.7) useJailCard(state);
         else if (player.cash > 220 || player.jailAttempts >= 2) payJailFine(state);
       }
-      const fixed = state.phase === 'roll' ? aiUseItems(state, player.id) : null;
+      const fixed = state.phase === 'roll' ? aiUseItems(state, player.id, level) : null;
       if (state.phase === 'roll') roll(state, fixed ? { fixedSteps: fixed } : undefined);
     } else if (state.phase === 'purchase') {
-      if (shouldBuy(state, player.id, state.pendingPurchase) && rng() > 0.15) buyCurrent(state);
+      if (shouldBuy(state, player.id, state.pendingPurchase, level) && rng() > 0.15) buyCurrent(state);
       else skipPurchase(state);
     } else if (state.phase === 'auction') {
       const bidder = state.auction.order[state.auction.pointer];
-      const decision = aiBid(state, bidder);
+      const decision = aiBid(state, bidder, level);
       if (decision.pass) passBid(state, bidder);
       else placeBid(state, bidder, decision.bid);
     } else if (state.phase === 'choice') {
-      chooseCardOption(state, aiChooseCardOption(state, player.id));
+      chooseCardOption(state, aiChooseCardOption(state, player.id, level));
     } else if (state.phase === 'end') {
-      aiManage(state, player.id);
+      aiManage(state, player.id, level);
       endTurn(state);
     }
     checkInvariants(state, `seed=${seed} map=${mapId} step=${steps} round=${state.round}`);
@@ -119,6 +119,10 @@ function playGame(seed, mapId, maxRounds = 14) {
 
 test('fuzz: 60 局全 AI 对弈不变量（世界巡回图）', () => {
   for (let seed = 1; seed <= 60; seed += 1) playGame(seed, 'world');
+});
+
+test('fuzz: 大师档对弈不变量（4 局）', () => {
+  for (let seed = 1; seed <= 4; seed += 1) playGame(seed, 'world', 14, 'hard');
 });
 
 test('fuzz: 每张文本地图 20 局不变量', () => {

@@ -710,8 +710,11 @@ button.hint-flash {
 @media(max-width:640px){.fc-tableau{min-width:450px;gap:4px}.fc-card{height:76px;padding:4px}.fc-rank{font-size:14px}.fc-suit{font-size:18px}.fc-col .fc-card + .fc-card{margin-top:-53px}.fc-foundations,.fc-freecells{grid-template-columns:repeat(4,minmax(46px,60px));gap:5px}.fc-foundation,.fc-freecell{min-height:76px}}
 
 /* ---------- 多米诺 ---------- */
-.domino-board-track{display:flex;align-items:center;gap:10px;min-height:150px;padding:18px;border-radius:18px;background:rgba(6,19,30,.65);border:1px solid rgba(126,178,224,.15);overflow-x:auto}
-.domino-chain{display:flex;align-items:center;gap:5px;flex:1;justify-content:center;min-width:max-content}.domino-end{display:grid;place-items:center;min-width:44px;min-height:44px;border-radius:9px;border:1px dashed rgba(255,209,102,.4);color:#ffd166;cursor:pointer}
-.domino{display:inline-flex;flex-direction:column;width:34px;height:62px;border-radius:7px;background:linear-gradient(160deg,#fff8e8,#d9cfb7);color:#243342;border:1px solid #a89c84;box-shadow:0 5px 10px rgba(2,8,20,.3);overflow:hidden}
-.domino.horizontal{width:62px;height:34px;flex-direction:row}.domino i{flex:1;display:grid;place-items:center;font-style:normal;font-weight:800}.domino i + i{border-top:1px solid #9d927e}.domino.horizontal i + i{border-top:0;border-left:1px solid #9d927e}
-.domino-hand{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:12px}.domino-tile{padding:4px;background:transparent;border:1px solid transparent;border-radius:10px;box-shadow:none}.domino-tile.valid .domino{outline:2px solid rgba(53,226,197,.6)}.domino-tile.selected .domino{outline:3px solid #ffd166;transform:translateY(-5px)}.domino-tile.invalid{opacity:.35}.domino-tile:active:not(:disabled){transform:none}
+
+.spider-card-wrap[draggable="true"] {
+  cursor: grab;
+}
+
+.spider-card-wrap[draggable="true"]:active {
+  cursor: grabbing;
+}

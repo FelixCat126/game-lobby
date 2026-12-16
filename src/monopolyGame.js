@@ -55,8 +55,8 @@ import {
   evaluateTrade,
   executeAiToAiTrade,
   shouldBuy
-} from './monopoly/ai.js?v=2b7f5bdf2f58';
-import { hardPropertyAssessment } from './monopoly/ai-strategy.js?v=3a0ac6161852';
+} from './monopoly/ai.js?v=f32dfcf11c44';
+import { hardPropertyAssessment } from './monopoly/ai-strategy.js?v=e594ff9c2e19';
 import { CHARACTERS, GROUPS, ITEMS, STOCKS } from './monopoly/data.js?v=1051a77dd1e0';
 import { MAPS, getMap, hydrateMap } from './monopoly/maps.js?v=715ba55b1574';
 import {

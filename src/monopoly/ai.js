@@ -1,6 +1,7 @@
 import {
   AUCTION_MIN_INCREMENT,
   LOAN_AMOUNT,
+  LOAN_INSTALLMENT,
   buildHouse,
   buyStock,
   declareBankruptcy,
@@ -24,6 +25,7 @@ import {
 import { GROUPS } from './data.js?v=1051a77dd1e0';
 import {
   evaluateHardTrade,
+  cloneMonopolyView,
   hardInvestmentAssessment,
   hardPropertyAssessment,
   hardPropertyValue,
@@ -31,6 +33,7 @@ import {
   normalizeAiLevel,
   portfolioValue,
   projectTrade,
+  rentExposure,
   strategyRandom
 } from './ai-strategy.js';
 
@@ -214,6 +217,35 @@ export function evaluateTrade(state, offer, aiId, level = 'normal') {
   return result;
 }
 
+function maybeTakeHardLoan(state, playerId) {
+  const player = state.players[playerId];
+  if (player.loan > 0 || player.cash < 0) return false;
+  const reserve = hardReserve(state, playerId);
+  for (const tile of getPlayerProperties(state, playerId)) {
+    if (tile.type !== 'street' || tile.houses >= 5 || tile.mortgaged) continue;
+    const group = getGroupProperties(state, tile.group);
+    if (!ownsFullGroup(state, playerId, tile.group) || group.some((item) => item.mortgaged)) continue;
+    const index = state.board.indexOf(tile);
+    const projected = cloneMonopolyView(state);
+    projected.players[playerId].cash += LOAN_AMOUNT;
+    const assessment = hardInvestmentAssessment(projected, playerId, index, 'build');
+    if (!assessment.feasible) continue;
+    const cost = getHouseCost(state, playerId, tile);
+    const short = cost - player.cash;
+    if (short <= 0 || short > LOAN_AMOUNT) continue;
+    const afterLoanCash = player.cash + LOAN_AMOUNT - cost;
+    if (afterLoanCash < Math.round(reserve * 0.45)) continue;
+    projected.board[index].houses += 1;
+    const rentGain = getRent(projected, index, 7) - getRent(state, index, 7);
+    // 两步评估：借款后的建造成本之外，还要覆盖至少两期贷款与风险准备金
+    if (assessment.netGain + rentGain * 3 > LOAN_INSTALLMENT * 2 + 20) {
+      takeLoan(state, playerId);
+      return true;
+    }
+  }
+  return false;
+}
+
 function aiManageHard(state, playerId) {
   // 赎回与建房都按同一组合净增值排序，且只执行估值为正的合法动作。
   for (let step = 0; step < 5; step += 1) {
@@ -227,6 +259,7 @@ function aiManageHard(state, playerId) {
     if (!result.ok) break;
   }
 
+  maybeTakeHardLoan(state, playerId);
   aiTradeStocks(state, playerId, 'hard');
 
   for (let step = 0; step < 8; step += 1) {
@@ -308,6 +341,23 @@ export function aiResolveDebt(state, playerId, level = 'normal') {
       continue;
     }
     const properties = getPlayerProperties(state, playerId);
+    // 优先抵押孤立低产物业，避免为了偿债直接拆散高租金核心组
+    const mortgageable = properties.filter((tile) => {
+      if (tile.mortgaged) return false;
+      return tile.type !== 'street' || getGroupProperties(state, tile.group).every((item) => item.houses === 0);
+    });
+    if (mortgageable.length > 0) {
+      mortgageable.sort((a, b) => {
+        const coreA = ownsFullGroup(state, playerId, a.group) ? 1 : 0;
+        const coreB = ownsFullGroup(state, playerId, b.group) ? 1 : 0;
+        const devA = a.houses > 0 ? 1 : 0;
+        const devB = b.houses > 0 ? 1 : 0;
+        return devA - devB || coreA - coreB
+          || propertyValue(state, playerId, state.board.indexOf(a), mode) - propertyValue(state, playerId, state.board.indexOf(b), mode);
+      });
+      mortgageProperty(state, playerId, state.board.indexOf(mortgageable[0]));
+      continue;
+    }
     const sellable = properties.filter((tile) => {
       if (tile.houses <= 0) return false;
       const group = getGroupProperties(state, tile.group);
@@ -323,17 +373,9 @@ export function aiResolveDebt(state, playerId, level = 'normal') {
       continue;
     }
 
-    const mortgageable = properties.filter((tile) => {
-      if (tile.mortgaged) return false;
-      return tile.type !== 'street' || getGroupProperties(state, tile.group).every((item) => item.houses === 0);
-    });
-    if (mortgageable.length > 0) {
-      mortgageable.sort((a, b) => {
-        const fullA = ownsFullGroup(state, playerId, a.group) ? 1 : 0;
-        const fullB = ownsFullGroup(state, playerId, b.group) ? 1 : 0;
-        return fullA - fullB || propertyValue(state, playerId, state.board.indexOf(a), mode) - propertyValue(state, playerId, state.board.indexOf(b), mode);
-      });
-      mortgageProperty(state, playerId, state.board.indexOf(mortgageable[0]));
+    const fallbackMortgage = properties.filter((tile) => !tile.mortgaged);
+    if (fallbackMortgage.length > 0) {
+      mortgageProperty(state, playerId, state.board.indexOf(fallbackMortgage[0]));
       continue;
     }
     declareBankruptcy(state, playerId);
@@ -341,8 +383,53 @@ export function aiResolveDebt(state, playerId, level = 'normal') {
   if (state.debt?.player === playerId) declareBankruptcy(state, playerId);
 }
 
+function createSmartTradeProposal(state, aiId, { includeHuman = false } = {}) {
+  const ai = state.players[aiId];
+  const reserve = hardReserve(state, aiId);
+  const ownTiles = getPlayerProperties(state, aiId)
+    .filter((tile) => tile.houses === 0 && getGroupProperties(state, tile.group).every((item) => item.houses === 0))
+    .sort((a, b) => propertyValue(state, aiId, state.board.indexOf(a), 'hard') - propertyValue(state, aiId, state.board.indexOf(b), 'hard'))
+    .slice(0, 2);
+
+  const offers = [];
+  for (const tile of state.board) {
+    const owner = tile.owner !== null && tile.owner !== undefined ? state.players[tile.owner] : null;
+    if (!owner || owner.id === aiId || owner.bankrupt || (!includeHuman && owner.id === 0)) continue;
+    if (tile.type === 'street' && getGroupProperties(state, tile.group).some((item) => item.houses > 0)) continue;
+    const tileIndex = state.board.indexOf(tile);
+    const assessment = hardPropertyAssessment(state, aiId, tileIndex);
+    if (assessment.value <= 0) continue;
+
+    const makeOffer = (giveCash, giveTiles) => ({
+      from: aiId,
+      to: owner.id,
+      give: { cash: giveCash, tiles: giveTiles, jailCards: 0 },
+      receive: { cash: 0, tiles: [tileIndex], jailCards: 0 }
+    });
+    const cash = Math.max(10, Math.ceil((assessment.value * 0.72 + 20) / 10) * 10);
+    const candidates = [makeOffer(Math.min(cash, assessment.cap), [])];
+    if (ownTiles.length) {
+      const swapCash = Math.max(0, Math.ceil((assessment.value - propertyValue(state, aiId, state.board.indexOf(ownTiles[0]), 'hard') + 25) / 10) * 10);
+      candidates.push(makeOffer(swapCash, [state.board.indexOf(ownTiles[0])]));
+    }
+
+    for (const offer of candidates) {
+      const evaluation = evaluateHardTrade(state, offer, owner.id);
+      if (!evaluation.accept) continue;
+      if (ai.cash - offer.give.cash < Math.round(reserve * 0.5)) continue;
+      offers.push({ offer, score: evaluation.score });
+    }
+  }
+  offers.sort((a, b) => b.score - a.score);
+  return offers[0]?.offer ?? null;
+}
+
 export function createAiTradeProposal(state, aiId, level = 'normal') {
   const mode = normalizeAiLevel(level);
+  if (mode === 'hard') {
+    const smart = createSmartTradeProposal(state, aiId, { includeHuman: true });
+    if (smart) return smart;
+  }
   if (!['roll', 'end'].includes(state.phase) || state.debt || state.round < 3) return null;
   const human = state.players[0];
   const ai = state.players[aiId];
@@ -376,6 +463,10 @@ export function createAiTradeProposal(state, aiId, level = 'normal') {
 // AI ↔ AI 私下交易：用现金收购缺口物业完成成套
 export function createAiToAiTrade(state, aiId, level = 'normal') {
   const mode = normalizeAiLevel(level);
+  if (mode === 'hard') {
+    const smart = createSmartTradeProposal(state, aiId, { includeHuman: false });
+    if (smart) return smart;
+  }
   if (!['roll', 'end'].includes(state.phase) || state.debt || state.round < 2) return null;
   const ai = state.players[aiId];
   if (!ai || ai.bankrupt) return null;
@@ -499,7 +590,7 @@ export function chooseRemoteSteps(state, playerId, level = 'normal') {
     else if (['street', 'station', 'utility'].includes(tile.type)) {
       if (tile.owner === null) score += propertyValue(state, playerId, index, mode) * 0.55;
       else if (tile.owner === playerId) score += 25;
-      else if (!tile.mortgaged) score -= getRent(state, index, 7);
+      else if (!tile.mortgaged && player.rentShields <= 0) score -= getRent(state, index, 7);
     }
     if (player.position + steps >= state.board.length) score += 120;
     if (score > bestScore) {
@@ -507,7 +598,7 @@ export function chooseRemoteSteps(state, playerId, level = 'normal') {
       best = steps;
     }
   }
-  const dangerAhead = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].some((steps) => {
+  const dangerAhead = player.rentShields <= 0 && [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].some((steps) => {
     const tile = state.board[(player.position + steps) % state.board.length];
     return tile && tile.owner !== null && tile.owner !== undefined && tile.owner !== playerId && !tile.mortgaged && getRent(state, (player.position + steps) % state.board.length, 7) >= 260;
   });
@@ -524,6 +615,12 @@ export function aiUseItems(state, playerId, level = 'normal') {
   const has = (id) => items.includes(id);
   const leader = strongestOpponent(state, playerId);
   const myWorth = netWorth(state, playerId);
+
+  if (has('rentShield') && player.rentShields === 0) {
+    const exposure = rentExposure(state, playerId);
+    const cashTight = mode === 'hard' && player.cash < hardReserve(state, playerId) * 0.75;
+    if (exposure >= 100 || cashTight) useItem(state, playerId, 'rentShield');
+  }
 
   if (has('fortune') && player.fortuneRounds === 0) {
     const hotGroup = Object.keys(GROUPS).find((group) => {

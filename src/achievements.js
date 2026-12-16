@@ -79,7 +79,7 @@ function recordPlay(gameId, stats = {}) {
   }
 
   // 探索：尝试不同款游戏
-  const triedLevels = [3, 5, 10, 20, 30]; // 30 = 当前全馆游戏数
+  const triedLevels = [3, 5, 10, 20, 26]; // 26 = 当前全馆游戏数
   for (const level of triedLevels) {
     const id = `tried-${level}`;
     if (distinctCount >= level && !state[id]) unlock(id);
@@ -97,17 +97,17 @@ function recordPlay(gameId, stats = {}) {
 
   // 主题合集：把该分类下的游戏全部试过（清单必须与 main.js 注册表一致，
   // test/lobbyRegistry.test.js 会校验，防止删游戏后留下永久不可解锁的成就）
-  const DICE_GAMES = ['yahtzee', 'ludo'];
+  const DICE_GAMES = ['yahtzee'];
   if (DICE_GAMES.every((g) => counts[g]) && !state['dice-collector']) {
     unlock('dice-collector');
   }
 
-  const CARD_GAMES = ['spider', 'solitaire', 'freecell', 'blackjack', 'guandan', 'domino', 'uno', 'monopoly', 'sanguosha'];
+  const CARD_GAMES = ['spider', 'solitaire', 'freecell', 'blackjack', 'guandan', 'uno', 'monopoly', 'sanguosha'];
   if (CARD_GAMES.every((g) => counts[g]) && !state['card-collector']) {
     unlock('card-collector');
   }
 
-  const PUZZLE_GAMES = ['sudoku', 'killer-sudoku', 'nonogram', 'klotski', '2048', 'idiom', 'peg', 'puzzle15', 'twenty-four'];
+  const PUZZLE_GAMES = ['sudoku', 'killer-sudoku', 'nonogram', 'klotski', '2048', 'idiom', 'puzzle15', 'twenty-four'];
   if (PUZZLE_GAMES.every((g) => counts[g]) && !state['puzzle-master']) {
     unlock('puzzle-master');
   }
@@ -203,7 +203,6 @@ const GAME_ACHIEVEMENT_HOOKS = {
   ],
   reversi: [{ id: 'reversi-win', test: (s) => s.won }],
   'freecell': [{ id: 'freecell-clear', test: (s) => s.won }],
-  ludo: [{ id: 'ludo-win', test: (s) => s.won }],
   xiangqi: [{ id: 'xiangqi-win', test: (s) => s.won }],
   monopoly: [
     { id: 'monopoly-win', test: (s) => s.won },
@@ -248,7 +247,7 @@ const ACHIEVEMENT_DEFS = {
   'tried-5': { icon: '🌟', name: '尝百草', desc: '尝试 5 款不同的游戏' },
   'tried-10': { icon: '🌍', name: '游戏探索家', desc: '尝试 10 款不同的游戏' },
   'tried-20': { icon: '🗺️', name: '见多识广', desc: '尝试 20 款不同的游戏' },
-  'tried-30': { icon: '🛰️', name: '游遍大厅', desc: '尝试 30 款不同的游戏（已覆盖全馆）' },
+  'tried-26': { icon: '🛰️', name: '游遍大厅', desc: '尝试 26 款不同的游戏（已覆盖全馆）' },
 
   // 累计局数
   'total-50': { icon: '🥉', name: '小试牛刀', desc: '累计完成 50 局' },
@@ -276,7 +275,6 @@ const ACHIEVEMENT_DEFS = {
   'guandan-clear': { icon: '🃏', name: '掼蛋胜', desc: '掼蛋头游' },
   'reversi-win': { icon: '🌓', name: '黑白双面', desc: '黑白棋获胜' },
   'freecell-clear': { icon: '✅', name: '空当通关', desc: '空当接龙全收 52 张' },
-  'ludo-win': { icon: '🏆', name: '飞行棋王', desc: '飞行棋全 4 架归巢' },
   'xiangqi-win': { icon: '🐴', name: '楚河汉界', desc: '中国象棋战胜 AI' },
   'monopoly-win': { icon: '🏘️', name: '地产大亨', desc: '大富翁结算资产排名第一' },
   'monopoly-tycoon': { icon: '💰', name: '富甲一方', desc: '大富翁以总资产 ≥$5000 获胜' },

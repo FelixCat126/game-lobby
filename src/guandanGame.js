@@ -8,10 +8,10 @@
  * - 「要不起」状态：手里没有能压的牌时，「过」变成主按钮
  * - 四家最近出牌同屏；炸弹/天王炸有震屏与横幅；还贡由玩家自选
  */
-import { createMatch, deal, settleRound, applyTribute, applyReturn } from './guandan/match.js?v=1be0b4ba4c94';
+import { createMatch, deal, settleRound, applyTribute, applyReturn } from './guandan/match.js?v=cfb87352fb8d';
 import { playCards, passTurn, legalPlays, mustPlay, SEAT_NAMES, TEAM_NAMES, teamOf, isTeammate, tableResult, isTableOver } from './guandan/table.js?v=3027ebb17b70';
-import { decide } from './guandan/ai.js?v=f094e883b4f0';
-import { sortHand } from './guandan/moves.js?v=e83c6a818aba';
+import { decide, estimateTurns } from './guandan/ai.js?v=fb8cfa783086';
+import { sortHand } from './guandan/moves.js?v=e084c6d870ab';
 import { identify, typeOrder } from './guandan/combos.js?v=dd13925f8ce6';
 import { canBeat } from './guandan/beats.js?v=c71c1eece229';
 import { isWildcard, effectiveRank, RANK_LABELS, SUIT_BY_KEY, cardLabel } from './guandan/cards.js?v=9fe3b69cc76e';
@@ -429,6 +429,8 @@ export function createGuandanGame(root) {
       if (entry.type === 'pass') return `<span><b>${who}</b> 过</span>`;
       if (entry.type === 'report') return `<span><b>${who}</b> 报牌 ${entry.count} 张</span>`;
       if (entry.type === 'finish') return `<span><b>${who}</b> 出完 · ${PLACE_NAMES[(entry.place ?? 1) - 1]}</span>`;
+      if (entry.type === 'tribute') return `<span><b>${who}</b> 进贡 ${cardLabel(entry.card)} 给 ${SEAT_NAMES[entry.to]}</span>`;
+      if (entry.type === 'return') return `<span><b>${who}</b> 还贡 ${cardLabel(entry.card)} 给 ${SEAT_NAMES[entry.to]}</span>`;
       return '';
     }).join('');
   }
@@ -541,7 +543,15 @@ export function createGuandanGame(root) {
   }
 
   function pickReturnCard(hand) {
-    return hand.filter((card) => card.rank <= 10).sort((a, b) => a.rank - b.rank)[0] ?? null;
+    // AI 还贡：在合法 ≤10 牌中，选择不拆对子、让剩余手数最少且有效点数较低的一张
+    return hand.filter((card) => card.rank <= 10).map((card) => {
+      const remaining = hand.filter((item) => item.id !== card.id);
+      const sameRank = hand.filter((item) => item.rank === card.rank).length;
+      const score = estimateTurns(remaining, table.levelRank) * 100
+        + (sameRank > 1 ? 8 : 0)
+        + effectiveRank(card, table.levelRank) * 0.2;
+      return { card, score };
+    }).sort((a, b) => a.score - b.score)[0]?.card ?? null;
   }
 
   function nextRound(settle) {

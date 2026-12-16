@@ -1,6 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { aiAnswer, bestEnemy, predictedSide, publicRebelEstimate } from '../src/sanguosha/ai.js';
+import { aiAnswer, bestEnemy, predictedSide, publicRebelEstimate, loyaltyScore } from '../src/sanguosha/ai.js';
+import { createState, applyGeneral } from '../src/sanguosha/state.js';
+import { createCtx } from '../src/sanguosha/events.js';
+import { resolveUse } from '../src/sanguosha/actions.js';
 
 function player(seat, identity, revealed = true) {
   return { seat, identity, identityRevealed: revealed, apparentIdentity: null, hp: 3, maxHp: 4, hand: [], alive: true };
@@ -120,4 +123,52 @@ test('通用目标意图：受益优先给最需要补牌的友方，受损优�
   assert.deepEqual(aiAnswer(ctx, me, benefit), [1], '受益目标优先给残血友方而不是敌方主公');
   const harm = { kind: 'targets', tag: 'official:pingkou', intent: 'harm', candidates: [1, 2, 3], min: 1, max: 1 };
   assert.deepEqual(aiAnswer(ctx, me, harm), [2], '受损目标优先给敌方');
+});
+
+test('锦囊行为证据：对主公拆顺/乐不思蜀会被主忠识别为敌意', async () => {
+  const s = createState({ seed: 7 });
+  s.phase = 'running';
+  const rebel = s.players[1];
+  s.players[0].identity = 'lord';
+  rebel.identity = 'rebel';
+  applyGeneral(s, rebel, 'guanyu');
+  const chai = s.drawPile.find((card) => card.sub === 'chai');
+  assert.ok(chai);
+  rebel.hand.push(chai);
+  const ctx = createCtx(s, { wait: async () => {}, onState() {}, isAborted() {}, log() {}, askHuman: async () => null });
+  await resolveUse(ctx, rebel, { cardIds: [chai.id], targets: [0] });
+  assert.equal(predictedSide(ctx, s.players[0], rebel), 'enemy');
+});
+
+test('装忠不是永久护身符：持续攻击主公时行为分可以推翻表象', () => {
+  const lord = player(0, 'lord');
+  const spy = player(1, 'spy', false);
+  spy.apparentIdentity = 'loyal';
+  const s = state([lord, spy]);
+  for (let i = 0; i < 3; i += 1) s.behavior.push({ type: 'trick', src: 1, dst: 0, amount: 1, hostile: true, sub: 'chai' });
+  assert.ok(loyaltyScore({ state: s }, spy) < 0);
+  assert.equal(predictedSide({ state: s }, lord, spy), 'enemy');
+});
+
+test('大师主动技：有更高收益技能时先发动战绝，单体目标优先给残血主公', () => {
+  const s = createState({ seed: 9 });
+  s.phase = 'running';
+  s.aiLevel = 3;
+  const player = s.players[1];
+  s.players[0].identity = 'lord';
+  player.identity = 'rebel';
+  applyGeneral(s, player, 'liuchen');
+  player.hand = [{ id: 900, sub: 'tao', name: '桃', type: 'basic', suit: '♥', rank: 7 }];
+  const ctx = createCtx(s, { wait: async () => {}, onState() {}, isAborted() {}, log() {}, askHuman: async () => null });
+  const action = aiAnswer(ctx, player, { kind: 'play' });
+  assert.equal(action.type, 'skill');
+  assert.equal(action.skill, 'zhanjue');
+
+  const lord = s.players[0];
+  applyGeneral(s, lord, 'caocao');
+  lord.hp = 1;
+  const loyal = s.players[1];
+  loyal.identity = 'loyal';
+  const target = aiAnswer(ctx, loyal, { kind: 'target', candidates: [0, 1] });
+  assert.equal(target, 0, '遗计等单体目标应给残血主公');
 });

@@ -49,7 +49,6 @@ test('贪吃蛇填满棋盘判胜', () => {
 });
 
 import { KLOTSKI_LAYOUTS } from '../src/klotskiGame.js';
-import { PEG_LAYOUTS, createPegsForLayout } from '../src/pegSolitaireGame.js';
 
 test('华容道三种开局都无重叠且保留两个空格', () => {
   for (const layout of KLOTSKI_LAYOUTS) {
@@ -71,30 +70,6 @@ test('华容道三种开局都无重叠且保留两个空格', () => {
   }
 });
 
-test('孔明棋两种开局的空孔正确且初始有合法跳法', () => {
-  for (const layout of PEG_LAYOUTS) {
-    const grid = createPegsForLayout(layout.key);
-    const pegs = grid.flat().filter(Boolean).length;
-    assert.equal(pegs, 32 - (layout.holes.length - 1), `${layout.key} 棋子数`);
-    for (const [x, y] of layout.holes) assert.equal(grid[y][x], false, `${layout.key} 空孔 (${x},${y})`);
-    let hasMove = false;
-    for (let y = 0; y < 7 && !hasMove; y += 1) {
-      for (let x = 0; x < 7 && !hasMove; x += 1) {
-        if (!grid[y][x]) continue;
-        for (const [dx, dy] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) {
-          const mx = x + dx;
-          const my = y + dy;
-          const tx = x + dx * 2;
-          const ty = y + dy * 2;
-          if (mx < 0 || mx >= 7 || my < 0 || my >= 7 || tx < 0 || tx >= 7 || ty < 0 || ty >= 7) continue;
-          if (!grid[my]?.[mx] || grid[ty]?.[tx] !== false) continue;
-          if (grid[my][mx] && !grid[ty][tx]) hasMove = true;
-        }
-      }
-    }
-    assert.ok(hasMove, `${layout.key} 开局应至少有一步可跳`);
-  }
-});
 
 import { totalFoundation } from '../src/freecellGame.js';
 

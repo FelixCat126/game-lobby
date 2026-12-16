@@ -7,8 +7,8 @@
 
 const BEST_KEY = 'lobby:yahtzee-best';
 
-import { CATEGORIES, scoreCategory, totalScore as computeTotalScore } from './yahtzeeCore.js?v=a428b6be1303';
-import { playAiRound } from './yahtzeeAi.js?v=b422f762738a';
+import { CATEGORIES, scoreCategory, scoreWithJoker, totalScore as computeTotalScore } from './yahtzeeCore.js?v=cea356fde805';
+import { playAiRound } from './yahtzeeAi.js?v=5da1dc8ff55e';
 
 const PIP_LAYOUT = {
   1: [4],
@@ -105,6 +105,7 @@ export function createYahtzeeGame(root) {
   let scores = {}; // key -> number
   let best = loadBest();
   let rolling = false;
+  let shakeTimer = 0;
 
   function upperSubtotal() {
     return CATEGORIES
@@ -125,12 +126,13 @@ export function createYahtzeeGame(root) {
     rolling = true;
     diceEl.classList.add('rolling');
     let ticks = 0;
-    const shake = window.setInterval(() => {
+    shakeTimer = window.setInterval(() => {
       dice = dice.map((v, i) => (held[i] ? v : 1 + Math.floor(Math.random() * 6)));
       renderDice();
       ticks += 1;
       if (ticks >= 6) {
-        clearInterval(shake);
+        clearInterval(shakeTimer);
+        shakeTimer = 0;
         diceEl.classList.remove('rolling');
         rolling = false;
         rollsLeft -= 1;
@@ -161,12 +163,18 @@ export function createYahtzeeGame(root) {
 
   function chooseCategory(key) {
     if (rollsLeft === 3 || scores[key] !== undefined || rolling) return;
-    scores[key] = scoreCategory(dice, key);
+    const result = scoreWithJoker(dice, key, scores);
+    scores[key] = result.score;
+    const bonusNote = result.extraBonus ? `额外快艇 +${result.extraBonus}；` : '';
+    if (result.extraBonus) {
+      scores.extraYahtzee = (scores.extraYahtzee ?? 0) + result.extraBonus;
+    }
     if (mode === 'duel') {
-      const result = playAiRound(aiScores, level);
-      aiScores[result.key] = result.score;
-      const label = CATEGORIES.find((item) => item.key === result.key)?.label ?? result.key;
-      aiSummary = `电脑本轮骰出 ${result.dice.join(' / ')}，在「${label}」记 ${result.score} 分；当前 ${computeTotalScore(aiScores)} 分。`;
+      const aiResult = playAiRound(aiScores, level);
+      aiScores[aiResult.key] = aiResult.score;
+      if (aiResult.extraBonus) aiScores.extraYahtzee = (aiScores.extraYahtzee ?? 0) + aiResult.extraBonus;
+      const label = CATEGORIES.find((item) => item.key === aiResult.key)?.label ?? aiResult.key;
+      aiSummary = `${bonusNote}电脑本轮骰出 ${aiResult.dice.join(' / ')}，在「${label}」记 ${aiResult.score} 分；当前 ${computeTotalScore(aiScores)} 分。`;
     }
     if (round >= 13) {
       render();
@@ -239,7 +247,7 @@ export function createYahtzeeGame(root) {
                   ${pickable ? '' : 'disabled'}
                 >
                   <span class="score-name">${c.label}<small>${c.hint}</small></span>
-                  <strong>${filled ? scores[c.key] : pickable ? scoreCategory(dice, c.key) : '·'}</strong>
+                  <strong>${filled ? scores[c.key] : pickable ? scoreWithJoker(dice, c.key, scores).score : '·'}</strong>
                 </button>
               `;
             }).join('')}
@@ -249,6 +257,7 @@ export function createYahtzeeGame(root) {
       <div class="scorecard-summary">
         <span>上半区小计 <strong>${upperSubtotal()}</strong> / 63</span>
         <span>奖励 <strong>+${bonus()}</strong></span>
+        <span>额外快艇 <strong>+${scores.extraYahtzee ?? 0}</strong></span>
         <span>当前总分 <strong>${totalScore()}</strong></span>
       </div>
     `;
@@ -269,6 +278,11 @@ export function createYahtzeeGame(root) {
   }
 
   function resetGame() {
+    if (shakeTimer) {
+      clearInterval(shakeTimer);
+      shakeTimer = 0;
+    }
+    rolling = false;
     dice = [1, 2, 3, 4, 5];
     held = [false, false, false, false, false];
     rollsLeft = 3;
@@ -306,6 +320,7 @@ export function createYahtzeeGame(root) {
 
   return {
     destroy() {
+      if (shakeTimer) clearInterval(shakeTimer);
       modesEl.removeEventListener('click', onOptionClick);
       levelsEl.removeEventListener('click', onOptionClick);
       diceEl.removeEventListener('click', onDiceClick);
@@ -320,6 +335,7 @@ export function createYahtzeeGame(root) {
         won: Object.keys(scores).length >= CATEGORIES.length && (mode !== 'duel' || totalScore() > computeTotalScore(aiScores)),
         perfect: scores.yahtzee === 50,
         score: totalScore(),
+        extraYahtzee: scores.extraYahtzee ?? 0,
         opponentScore: mode === 'duel' ? computeTotalScore(aiScores) : null,
         mode,
         level

@@ -10,7 +10,7 @@ const mapGeoPromises = new Map();
 function loadMapGeo(id) {
   if (!mapGeoPromises.has(id)) {
     const hash = ASSET_HASHES['monopoly/maps-geo.js'] || 'geo';
-    mapGeoPromises.set(id, import(`./maps-geo.js?v=29a557f60f14`).then((module) => module.MAP_GEO[id]));
+    mapGeoPromises.set(id, import(`./maps-geo.js?v=ad4423e48f31`).then((module) => module.MAP_GEO[id]));
   }
   return mapGeoPromises.get(id);
 }
@@ -131,7 +131,7 @@ export const MAPS = [
     theme: {
       paperA: '#eadcbd', paperB: '#d3c096',
       landA: '#d9c49a', landB: '#b39a68', rim: 'rgba(59, 47, 35, 0.85)',
-      cartouche: [3, 88], compass: [91, 4],
+      cartouche: [2, 96], compass: [96, 4],
       subtitle: '五大洲六十地点 · 环球都会图'
     }
   },
@@ -161,7 +161,7 @@ export const MAPS = [
     theme: {
       paperA: '#eedab6', paperB: '#d7ba8b',
       landA: '#d4a378', landB: '#a97a52', rim: 'rgba(59, 47, 35, 0.85)',
-      cartouche: [3, 4], compass: [91, 88],
+      cartouche: [2, 4], compass: [96, 96],
       subtitle: '高铁纵横 · 神州六十地点'
     }
   },
@@ -191,7 +191,7 @@ export const MAPS = [
     theme: {
       paperA: '#e7e1cf', paperB: '#c8bfa2',
       landA: '#c8bfae', landB: '#9d9277', rim: 'rgba(59, 47, 35, 0.85)',
-      cartouche: [3, 88], compass: [91, 4],
+      cartouche: [2, 96], compass: [96, 4],
       subtitle: '海岸到海岸 · 铁路商路图'
     }
   },
@@ -221,7 +221,7 @@ export const MAPS = [
     theme: {
       paperA: '#f0e1d6', paperB: '#dbc3b4',
       landA: '#d9b8b0', landB: '#b08a82', rim: 'rgba(59, 47, 35, 0.85)',
-      cartouche: [62, 88], compass: [91, 4],
+      cartouche: [2, 96], compass: [96, 4],
       subtitle: '新干线纵贯 · 列岛南北'
     }
   },
@@ -251,7 +251,7 @@ export const MAPS = [
     theme: {
       paperA: '#f0dcbb', paperB: '#d9c28e',
       landA: '#e0be85', landB: '#b58f52', rim: 'rgba(59, 47, 35, 0.85)',
-      cartouche: [3, 4], compass: [91, 88],
+      cartouche: [2, 4], compass: [96, 96],
       subtitle: '次大陆纵深 · 南北商路'
     }
   },
@@ -276,13 +276,12 @@ export const MAPS = [
       tianxi: '苏黎世', 'royal-bay': '伦敦'
     }),
     close: ' Z',
-    ring: true,
 
     landmarks: [['🏰', 40, 38], ['🗼', 30, 46], ['🎡', 30, 30], ['⛪', 56, 56], ['🏛️', 62, 62]],
     theme: {
       paperA: '#e6dec2', paperB: '#cbbe96',
       landA: '#c9c39a', landB: '#a39a6e', rim: 'rgba(59, 47, 35, 0.85)',
-      cartouche: [50, 31], compass: [88, 88],
+      cartouche: [2, 96], compass: [96, 4],
       subtitle: '环形铁路 · 欧罗巴名城'
     }
   }
@@ -403,7 +402,9 @@ export function getMap(id) {
   if (!pack.coords) {
     const staticMap = MAP_STATIC[pack.id] ?? MAP_STATIC.world;
     pack.coords = staticMap.coords;
-    pack.labelAbove = staticMap.labelAbove;
+    pack.aspect = staticMap.aspect ?? 0.625;
+    pack.width = staticMap.width ?? 100;
+    pack.tileSize = staticMap.tileSize ?? 3;
   }
   return pack;
 }
@@ -414,6 +415,10 @@ export function hydrateMap(id) {
   return loadMapGeo(pack.id).then((geo) => {
     pack.land = geo.land;
     pack.context = geo.context;
+    if (geo.landmarks?.length) pack.landmarks = geo.landmarks;
+    pack.rivers = geo.rivers ?? [];
+    pack.lakes = geo.lakes ?? [];
+    pack.regions = geo.regions ?? [];
     return pack;
   });
 }

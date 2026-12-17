@@ -1,5 +1,5 @@
-import { CHANCE_CARDS, COMMUNITY_CARDS, CHARACTERS, EVENTS, GROUPS, ITEMS, ITEM_CAP, LOAN_AMOUNT, LOAN_INSTALLMENT, LOAN_INSTALLMENTS, STOCKS, createBoard } from './data.js?v=1051a77dd1e0';
-import { getMap } from './maps.js?v=715ba55b1574';
+import { CHANCE_CARDS, COMMUNITY_CARDS, CHARACTERS, EVENTS, GROUPS, ITEMS, ITEM_CAP, LOAN_AMOUNT, LOAN_INSTALLMENT, LOAN_INSTALLMENTS, STOCKS, createBoard } from './data.js?v=5338b3d2fa5d';
+import { getMap } from './maps.js?v=4f07dfb43c22';
 
 export const START_CASH = 1500;
 export const GO_SALARY = 200;

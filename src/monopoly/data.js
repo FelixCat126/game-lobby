@@ -1,4 +1,4 @@
-import { getMap } from './maps.js?v=715ba55b1574';
+import { getMap } from './maps.js?v=4f07dfb43c22';
 
 export const GROUPS = {
   brown: { name: '东南亚', color: '#9b6a4b', size: 2 },

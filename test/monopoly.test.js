@@ -807,7 +807,8 @@ test('map packs reskin tiles and groups without touching rules', async () => {
     const assembled = getMap(pack.id);
     assert.equal(assembled.coords.length, 100, `${pack.id} needs 100 coordinates`);
     for (const [x, y] of assembled.coords) {
-      assert.ok(x >= 3 && x <= 97 && y >= 3 && y <= 95, `${pack.id} coordinate in bounds`);
+      // 外环带半径起伏，贴边留出地块半宽即可（与 scripts/build-map-static.mjs 的出界检查一致）
+      assert.ok(x >= 1.8 && x <= 98.2 && y >= 2.5 && y <= 97.5, `${pack.id} coordinate in bounds`);
     }
   }
   assert.equal(getMap('nope').id, 'world');

@@ -112,3 +112,17 @@ test('缩放倍率与屏幕位移成正比（无倾角）', () => {
   const b = projectPoint({ ...flat, zoom: 1, bx: 1600, by: 1000 });
   assert.ok(close(b.scale / a.scale, 2));
 });
+
+test('透视深度不随缩放倍率变化（CSS 的 scale() 不缩放 z）', () => {
+  const a = projectPoint({ ...base, bx: 0, by: 2000 });
+  const b = projectPoint({ ...base, zoom: 0.25, bx: 0, by: 2000 });
+  assert.ok(close(a.depth, b.depth), 'z 来自未缩放的 rotateX，与 zoom 无关');
+  assert.ok(close(a.depth, 1000 * Math.sin(base.tilt * Math.PI / 180)));
+  // 浏览器实测（1440×900 全屏、3200×1856 棋盘、斜角 36°/-14°、zoom 0.2895、perspective 2400）：
+  // 棋盘左上角与右上角分别投影到视口 (246, 232) 与 (995, 103)。早期模型把 z 也乘了 zoom，这里会差出 40px 以上。
+  const measured = { zoom: 0.2895, cx: 702, cy: 345, tilt: 36, yaw: -14, perspective: 2400, width: 3200, height: 1856, ox: 702, oy: 289.8 };
+  const near = projectPoint({ ...measured, bx: 0, by: 0 });
+  const far = projectPoint({ ...measured, bx: 3200, by: 0 });
+  assert.ok(Math.abs(near.x - 246) <= 1.5 && Math.abs(near.y - 232) <= 1.5, `左上角 ${near.x.toFixed(1)},${near.y.toFixed(1)}`);
+  assert.ok(Math.abs(far.x - 995) <= 1.5 && Math.abs(far.y - 103) <= 1.5, `右上角 ${far.x.toFixed(1)},${far.y.toFixed(1)}`);
+});

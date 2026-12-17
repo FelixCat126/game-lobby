@@ -104,9 +104,6 @@
     inset 0 0 50px rgba(15, 74, 87, 0.18);
 }
 
-/* 世界图使用更宽的横向展开比例，其他城市保持原比例。 */
-.mnp-board.mnp-diorama[data-map-id="world"] { aspect-ratio: 2.2 / 1; }
-
 .mnp-diorama .mnp-map { border-radius: 16px; }
 .mnp-diorama .mnp-map-grid,
 .mnp-diorama .mnp-hatch { display: none; }
@@ -114,14 +111,13 @@
 .mnp-diorama .mnp-waves path {
   fill: none;
   stroke: rgba(255, 255, 255, 0.3);
-  stroke-width: 0.42;
+  stroke-width: calc(var(--u, 1) * 0.16);
   stroke-linecap: round;
 }
 
 .mnp-diorama .mnp-continent-context {
-  fill: rgba(104, 139, 107, 0.3);
-  stroke: rgba(236, 240, 193, 0.35);
-  stroke-width: 0.35;
+  fill: rgba(146, 156, 112, 0.82);
+  stroke: none;
 }
 
 .mnp-diorama .mnp-continent-foundation {
@@ -136,42 +132,28 @@
   opacity: 0.8;
 }
 
-.mnp-diorama .mnp-continent-coast {
-  fill: none;
-  stroke: rgba(249, 239, 186, 0.88);
-  stroke-width: 1.4;
-  stroke-linejoin: round;
-}
+.mnp-diorama .mnp-continent-coast { fill: none; stroke: none; }
 
 .mnp-diorama .mnp-continent-rim {
   fill: none;
   stroke: var(--land-rim, #3f765d);
-  stroke-width: 0.5;
+  stroke-width: calc(var(--u, 1) * 0.2);
   stroke-linejoin: round;
 }
 
 .mnp-board.mnp-diorama .mnp-map path[fill="url(#mnpLand)"] { fill-opacity: 1; }
 
-/* 有实际宽度的棋盘道路：路基、路缘、路面、中央虚线四层。 */
-.mnp-diorama .mnp-route-cast,
-.mnp-diorama .mnp-route-verge,
-.mnp-diorama .mnp-route-asphalt,
-.mnp-diorama .mnp-route-lane {
+/* 旅行线路：深色衬底 + 浅色虚线，线宽由 monopolyGame.js 按棋盘像素内联给出，随棋盘一起缩放 */
+.mnp-diorama .mnp-route-casing,
+.mnp-diorama .mnp-route-line {
   fill: none;
   stroke-linejoin: round;
   stroke-linecap: round;
 }
 
-/* 线宽与虚线周期由 monopolyGame.js 按棋盘像素尺寸内联给出，随棋盘一起缩放 */
-.mnp-diorama .mnp-route-cast { stroke: rgba(30, 64, 63, 0.28); }
-.mnp-diorama .mnp-route-verge { stroke: #e6d7ae; }
-.mnp-diorama .mnp-route-asphalt { stroke: #71827e; }
-.mnp-diorama .mnp-route-lane {
-  stroke: rgba(255, 246, 211, 0.88);
-  animation: mnp-diorama-road 5s linear infinite;
-}
-
-@keyframes mnp-diorama-road { to { stroke-dashoffset: calc(var(--lane-period, 10px) * -1); } }
+.mnp-diorama .mnp-route-casing { stroke: rgba(16, 44, 52, 0.16); }
+.mnp-diorama .mnp-route-line { stroke: rgba(255, 252, 236, 0.5); }
+.mnp-diorama .mnp-route-air { stroke: rgba(255, 214, 120, 0.8); }
 
 .mnp-diorama .mnp-decor,
 .mnp-diorama .mnp-ship {
@@ -540,7 +522,7 @@ body.mnp-zooming .mnp-diorama-mode .mnp-pawn-tag { font-size: 9px; }
   -webkit-backdrop-filter: blur(8px);
 }
 
-.mnp-diorama-mode .mnp-minimap { display: block; }
+.mnp-minimap { display: block; }
 .mnp-minimap > svg { position: absolute; inset: 4px; width: calc(100% - 8px); height: calc(100% - 8px); }
 .mnp-mini-land { opacity: 0.46; }
 .mnp-mini-route { fill: none; stroke: rgba(255, 245, 205, 0.74); stroke-width: 1.1px; stroke-linejoin: round; }
@@ -703,7 +685,6 @@ body.mnp-zooming .mnp-diorama-mode .mnp-pawn-tag { font-size: 9px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .mnp-diorama .mnp-route-lane,
   .mnp-diorama .mnp-ship,
   .mnp-diorama .mnp-tile.mnp-dest .mnp-lot,
   .mnp-diorama .mnp-tile.mnp-group-complete .mnp-lot,
@@ -756,8 +737,7 @@ body.mnp-zooming .mnp-diorama-mode .mnp-pawn-tag { font-size: 9px; }
 }
 
 .mnp-cam-view[data-board-size="100"] { height: clamp(320px, calc(100dvh - 330px), 2000px); }
-.mnp-cam-view[data-board-size="100"] .mnp-board-frame { width: 3200px; }
-.mnp-cam-view[data-board-size="100"] .mnp-pawn-body { width: 72px; }
+.mnp-cam-view .mnp-pawn-body { width: 68px; }
 
 /* 棋盘本体：薄板 + 印刷边（侧壁由底衬层按真实透视绘制） */
 .mnp-cam-view .mnp-board.mnp-diorama {
@@ -789,64 +769,81 @@ body.mnp-zooming .mnp-diorama-mode .mnp-pawn-tag { font-size: 9px; }
 
 .mnp-board-under .mnp-board-cast { fill: rgba(0, 0, 0, 0.58); }
 
-/* ---------- 格位卡：印在棋盘上的地块 ---------- */
+/* ---------- 地块：带色边的草坪/铺装小院，建筑立在院子中央 ---------- */
 .mnp-cam-view .mnp-tile.mnp-card {
-  width: clamp(72px, 4.7%, 150px);
+  width: var(--tile-px, 72px);
   aspect-ratio: 1 / 1;
   display: block;
   transform: translate(-50%, -50%);
-  border-radius: 7px;
-  border: 1px solid rgba(84, 62, 34, 0.62);
-  background: linear-gradient(180deg, #fdf6e3, #efe1bf);
+  border: 0;
+  border-radius: 16%;
+  background:
+    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.07) 0 7px, rgba(255, 255, 255, 0) 7px 14px),
+    radial-gradient(circle at 50% 38%, #cfe9a3, #93cc78 68%, #7fb966);
   box-shadow:
-    inset 0 0 0 1px rgba(255, 255, 255, 0.78),
-    0 2px 4px rgba(0, 0, 0, 0.34);
-  /* 内城地块很密：按 y 排序，近处的卡片盖住远处的下沿（路名在卡片上半部，不受影响） */
+    inset 0 0 0 3px color-mix(in srgb, var(--group-color) 78%, #1c3a2c),
+    inset 0 0 0 5px rgba(255, 255, 255, 0.55),
+    0 2px 4px rgba(0, 0, 0, 0.3);
+  /* 内城地块很密：按 y 排序，近处的地块盖住远处的下沿 */
   z-index: var(--plot-z, 2);
   cursor: pointer;
   transition: box-shadow 160ms ease, filter 160ms ease;
 }
 
-.mnp-cam-view .mnp-card .mnp-card-band {
+.mnp-cam-view .mnp-card::before {
+  content: "";
   position: absolute;
-  left: 3px;
-  right: 3px;
-  top: 3px;
-  height: 24%;
-  border-radius: 4px;
-  background: linear-gradient(180deg, color-mix(in srgb, var(--group-color) 86%, #fff), var(--group-color));
-  box-shadow: inset 0 -1px 0 rgba(0, 0, 0, 0.28);
+  left: 22%;
+  right: 22%;
+  top: 20%;
+  height: 46%;
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 35%, #f1e8d0, #d9cca8);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.6);
 }
+
+/* 已购入：院子铺装，显得「开发过了」 */
+.mnp-cam-view .mnp-card.owned {
+  background:
+    repeating-linear-gradient(0deg, rgba(90, 70, 50, 0.08) 0 1px, transparent 1px 9px),
+    repeating-linear-gradient(90deg, rgba(90, 70, 50, 0.08) 0 1px, transparent 1px 9px),
+    linear-gradient(180deg, #efe6cf, #dccfab);
+}
+
+.mnp-cam-view .mnp-card.owned::before { background: linear-gradient(180deg, #fbf4e2, #eadcb9); }
+
+.mnp-cam-view .mnp-card .mnp-card-band { display: none; }
 
 .mnp-cam-view .mnp-card .mnp-marker {
   position: absolute;
-  left: 50%;
-  top: 15%;
-  width: 28%;
+  left: 7%;
+  top: 7%;
+  width: 26%;
   height: auto;
   aspect-ratio: 1;
-  transform: translate(-50%, -50%);
-  font-size: calc(var(--tile-font, 12px) * 0.95);
+  font-size: calc(var(--tile-font, 12px) * 0.9);
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
 }
 
 .mnp-cam-view .mnp-card:hover .mnp-marker,
-.mnp-cam-view .mnp-card.selected .mnp-marker { transform: translate(-50%, -50%) scale(1.15); }
+.mnp-cam-view .mnp-card.selected .mnp-marker { transform: scale(1.15); }
 
 .mnp-cam-view .mnp-card .mnp-tile-name {
   position: absolute;
-  left: 3px;
-  right: 3px;
-  top: 31%;
+  left: 6%;
+  right: 6%;
+  bottom: 4%;
+  z-index: 2;
   max-width: none;
-  padding: 0;
-  background: none;
-  color: #3a2813;
+  padding: 1px 0;
+  border-radius: 5px;
+  background: rgba(22, 46, 40, 0.82);
+  color: #fff9e6;
   font-size: var(--tile-font, 12px);
   font-weight: 800;
-  line-height: 1.12;
+  line-height: 1.15;
   text-align: center;
-  text-shadow: none;
+  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.4);
   transform: none;
   overflow: hidden;
   display: -webkit-box;
@@ -854,26 +851,36 @@ body.mnp-zooming .mnp-diorama-mode .mnp-pawn-tag { font-size: 9px; }
   -webkit-box-orient: vertical;
 }
 
-.mnp-cam-view .mnp-card.selected .mnp-tile-name { background: none; color: #3a2813; }
+.mnp-cam-view .mnp-card.selected .mnp-tile-name { background: rgba(22, 46, 40, 0.82); color: #fff9e6; }
 
 .mnp-cam-view .mnp-card .mnp-tile-price {
   position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 4px;
-  padding: 0;
-  background: none;
+  left: 50%;
+  top: calc(100% + 3px);
+  bottom: auto;
+  z-index: 3;
+  display: none;
+  padding: 1px 6px;
+  transform: translateX(-50%);
+  border-radius: 5px;
+  background: rgba(255, 246, 211, 0.97);
   color: #6a4d27;
-  font-size: calc(var(--tile-font, 12px) * 0.84);
-  font-weight: 700;
+  box-shadow: 0 2px 4px rgba(30, 51, 47, 0.3);
+  font-size: calc(var(--tile-font, 12px) * 0.9);
+  font-weight: 800;
+  line-height: 1.2;
   text-align: center;
+  white-space: nowrap;
 }
+
+.mnp-cam-view .mnp-card:hover .mnp-tile-price,
+.mnp-cam-view .mnp-card.selected .mnp-tile-price { display: block; }
 
 .mnp-cam-view .mnp-card .mnp-card-owner {
   position: absolute;
-  right: -6px;
-  top: -6px;
-  width: 28%;
+  right: 5%;
+  top: 5%;
+  width: 24%;
   max-width: 22px;
   aspect-ratio: 1;
   border-radius: 50%;
@@ -882,25 +889,27 @@ body.mnp-zooming .mnp-diorama-mode .mnp-pawn-tag { font-size: 9px; }
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
 }
 
-.mnp-cam-view .mnp-card .mnp-mortgage { left: 4px; top: 4px; font-size: calc(var(--tile-font, 12px) * 0.7); }
-.mnp-cam-view .mnp-card .mnp-trap { right: 4px; bottom: 4px; top: auto; left: auto; }
-.mnp-cam-view .mnp-card.mortgaged { filter: grayscale(0.75) brightness(0.92); }
+.mnp-cam-view .mnp-card .mnp-mortgage { left: 6%; top: auto; bottom: 34%; z-index: 4; font-size: calc(var(--tile-font, 12px) * 0.7); }
+.mnp-cam-view .mnp-card .mnp-trap { right: 6%; bottom: 34%; top: auto; left: auto; font-size: calc(var(--tile-font, 12px) * 1.3); }
+.mnp-cam-view .mnp-card.mortgaged { filter: grayscale(0.8) brightness(0.9); }
 
 .mnp-cam-view .mnp-card:hover,
 .mnp-cam-view .mnp-card.selected { z-index: 200; }
 
 .mnp-cam-view .mnp-card.selected {
   box-shadow:
+    inset 0 0 0 3px color-mix(in srgb, var(--group-color) 78%, #1c3a2c),
+    inset 0 0 0 5px rgba(255, 255, 255, 0.55),
     0 0 0 3px var(--map-accent, #ffd166),
-    0 4px 10px rgba(0, 0, 0, 0.42);
+    0 4px 12px rgba(0, 0, 0, 0.42);
 }
 
 .mnp-cam-view .mnp-card.mnp-group-complete { animation: mnp-card-complete 900ms ease-out both; }
 
 @keyframes mnp-card-complete {
   0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--group-color) 70%, transparent); }
-  45% { box-shadow: 0 0 0 6px color-mix(in srgb, var(--group-color) 40%, transparent), 0 0 22px var(--group-color); }
-  100% { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.78), 0 2px 4px rgba(0, 0, 0, 0.34); }
+  45% { box-shadow: 0 0 0 8px color-mix(in srgb, var(--group-color) 40%, transparent), 0 0 24px var(--group-color); }
+  100% { box-shadow: inset 0 0 0 3px color-mix(in srgb, var(--group-color) 78%, #1c3a2c), inset 0 0 0 5px rgba(255, 255, 255, 0.55), 0 2px 4px rgba(0, 0, 0, 0.3); }
 }
 
 /* ---------- 立牌层：建筑与棋子 ---------- */
@@ -1005,6 +1014,7 @@ body.mnp-zooming .mnp-diorama-mode .mnp-pawn-tag { font-size: 9px; }
 }
 
 .mnp-camtools[hidden] { display: none; }
+.mnp-camtools.mnp-camtools-atlas button:not([data-action="cam-focus"]) { display: none; }
 
 .mnp-camtools button {
   width: 34px;
@@ -1056,20 +1066,90 @@ body.mnp-zooming .mnp-diorama-mode .mnp-pawn-tag { font-size: 9px; }
   .mnp-cam-view .mnp-card.mnp-group-complete { animation: none; }
 }
 
+
+/* ---------- 真实水系与自然地理分区（Natural Earth）：山脉 / 高原 / 沙漠 / 平原着色，湖泊与河流 ---------- */
+.mnp-regions path { stroke: none; }
+.mnp-region-range { fill: rgba(118, 128, 92, 0.3); }
+.mnp-region-plateau { fill: rgba(170, 150, 102, 0.3); }
+.mnp-region-desert { fill: rgba(236, 208, 142, 0.66); }
+.mnp-region-plain { fill: rgba(198, 228, 150, 0.36); }
+.mnp-region-basin { fill: rgba(146, 194, 128, 0.3); }
+.mnp-region-tundra { fill: rgba(216, 224, 210, 0.55); }
+.mnp-region-wetland { fill: rgba(116, 186, 170, 0.42); }
+.mnp-region-lowland { fill: rgba(168, 214, 140, 0.28); }
+
+.mnp-lakes path {
+  fill: #7fc3dc;
+  stroke: rgba(255, 255, 255, 0.6);
+  stroke-width: calc(var(--u, 1) * 0.1);
+  stroke-linejoin: round;
+}
+
+.mnp-water-layer .mnp-river {
+  fill: none;
+  stroke: #63add0;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.mnp-water-layer .mnp-river-1 { stroke-width: 3.4px; }
+.mnp-water-layer .mnp-river-2 { stroke-width: 2.8px; }
+.mnp-water-layer .mnp-river-3 { stroke-width: 2.3px; }
+.mnp-water-layer .mnp-river-4 { stroke-width: 1.8px; }
+.mnp-water-layer .mnp-river-5 { stroke-width: 1.4px; }
+.mnp-water-layer .mnp-river-6 { stroke-width: 1.1px; }
+
+/* ---------- v3 地形层：浅海、海滩、山林田野、云影 ---------- */
+.mnp-shallows path {
+  fill: none;
+  stroke: rgba(214, 246, 240, 0.3);
+  stroke-width: calc(var(--u, 1) * 1.6);
+  stroke-linejoin: round;
+}
+
+.mnp-beaches path {
+  fill: none;
+  stroke: #f3e6b6;
+  stroke-width: calc(var(--u, 1) * 0.55);
+  stroke-linejoin: round;
+}
+
+.mnp-diorama .mnp-waves path { stroke: rgba(255, 255, 255, 0.22); }
+
+.mnp-clouds { fill: #fff; opacity: 0.2; filter: blur(1.6px); pointer-events: none; }
+
+.mnp-cloud {
+  animation: mnp-cloud-drift var(--drift, 80s) ease-in-out var(--delay, 0s) infinite alternate;
+}
+
+@keyframes mnp-cloud-drift {
+  from { transform: translateX(-9%); }
+  to { transform: translateX(9%); }
+}
+
+.mnp-minimap .mnp-mini-air {
+  stroke: rgba(255, 255, 255, 0.7);
+  stroke-dasharray: 2px 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mnp-cloud { animation: none !important; }
+}
+
 /* ---------- 质感补强：方向性投影 + 棋盘纸纹 ---------- */
 
 /* 建筑站在卡片上沿，影子顺着统一光向（右下）落在棋盘平面上 */
 .mnp-cam-view .mnp-card::after {
   content: "";
   position: absolute;
-  left: 44%;
-  top: -8%;
-  width: 86%;
-  height: 52%;
-  transform: skewX(40deg);
+  left: 30%;
+  top: 14%;
+  width: 70%;
+  height: 46%;
+  transform: skewX(38deg);
   transform-origin: 0 0;
   border-radius: 42%;
-  background: linear-gradient(100deg, rgba(18, 28, 24, 0.36), rgba(18, 28, 24, 0.14) 55%, rgba(18, 28, 24, 0));
+  background: linear-gradient(100deg, rgba(18, 28, 24, 0.3), rgba(18, 28, 24, 0.12) 55%, rgba(18, 28, 24, 0));
   pointer-events: none;
 }
 
@@ -1102,3 +1182,19 @@ body.mnp-zooming .mnp-diorama-mode .mnp-pawn-tag { font-size: 9px; }
 @media (prefers-reduced-motion: reduce) {
   .mnp-cam-view .mnp-board-intro .mnp-card { animation: none; }
 }
+
+/* ---------- 图纸模式：大地图同样按布局单位定宽，靠滚动浏览 ---------- */
+.mnp-board-viewport:not(.mnp-cam-view) {
+  height: clamp(320px, calc(100dvh - 330px), 1100px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+
+.mnp-atlas .mnp-tile { width: var(--atlas-tile, 9.5%); }
+.mnp-atlas .mnp-map-emoji { font-size: calc(var(--u, 1) * 3.6px); }
+.mnp-atlas .mnp-map-start { font-size: calc(var(--u, 1) * 3px); }
+
+/* 图纸模式的线路同样只是顺序提示：一百段线 criss-cross，床线要淡、细，不做流动动画 */
+.mnp-atlas .mnp-route-bed { stroke: rgba(59, 47, 35, 0.18); stroke-width: 2.2; }
+.mnp-atlas .mnp-route { stroke: rgba(250, 240, 214, 0.7); stroke-width: 0.8; animation: none; }

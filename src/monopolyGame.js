@@ -43,7 +43,7 @@ import {
   unmortgageProperty,
   useItem,
   useJailCard
-} from './monopoly/engine.js?v=24d63eae504c';
+} from './monopoly/engine.js?v=a221cb27ad0c';
 import {
   aiBid,
   aiChooseCardOption,
@@ -55,18 +55,33 @@ import {
   evaluateTrade,
   executeAiToAiTrade,
   shouldBuy
-} from './monopoly/ai.js?v=f32dfcf11c44';
-import { hardPropertyAssessment } from './monopoly/ai-strategy.js?v=e594ff9c2e19';
-import { CHARACTERS, GROUPS, ITEMS, STOCKS } from './monopoly/data.js?v=1051a77dd1e0';
-import { MAPS, getMap, hydrateMap } from './monopoly/maps.js?v=715ba55b1574';
+} from './monopoly/ai.js?v=6150b53304e8';
+import { hardPropertyAssessment } from './monopoly/ai-strategy.js?v=7a1095e423a3';
+import { CHARACTERS, GROUPS, ITEMS, STOCKS } from './monopoly/data.js?v=5338b3d2fa5d';
+import { MAPS, getMap, hydrateMap } from './monopoly/maps.js?v=4f07dfb43c22';
 import {
   getDioramaTheme,
+  setDioramaStyle,
   renderDioramaBuilding,
   renderDioramaDecor,
   renderDioramaLot,
   renderPawnAvatar
-} from './monopoly/diorama.js?v=10bd2cad577b';
-import { createCamera, CAMERA_PRESETS } from './monopoly/camera.js?v=6e238ad026e0';
+} from './monopoly/diorama.js?v=1a5b4d256cf5';
+import { createCamera, CAMERA_PRESETS } from './monopoly/camera.js?v=a4b61af36930';
+import { buildRoute, buildScenery, placeBoats, placeLandmarks, routePath } from './monopoly/scenery.js?v=955216a679f5';
+
+/** 棋盘上 1 个布局单位（地块边长的 1/3）对应多少像素 */
+const PX_PER_UNIT = 24;
+
+// 地表颗粒：一块 7×7 单位的图案里散点草叶与亮点（固定种子，保证每次渲染一致）
+const GRAIN_MARKS = (() => {
+  let seed = 20261217;
+  const next = () => {
+    seed = (seed * 1103515245 + 12345) % 2147483648;
+    return seed / 2147483648;
+  };
+  return Array.from({ length: 22 }, () => [0.4 + next() * 6.2, 0.4 + next() * 6.2, next() < 0.6 ? 0 : 1]);
+})();
 
 const PHASE_LABELS = {
   roll: '等待掷骰',
@@ -290,6 +305,8 @@ export function createMonopolyGame(root) {
   const camToolsEl = root.querySelector('[data-role="camtools"]');
   const camera = createCamera({ viewportEl: boardViewportEl, frameEl });
   let cameraReady = false;
+  let cameraFrameKey = '';
+  let boardScrollPending = false;
   const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
   // 地契浮卡与回合横幅在 render() 前创建（见 renderBoard 区域）
   const modalEl = document.createElement('div');
@@ -329,21 +346,80 @@ export function createMonopolyGame(root) {
     return `left:${x}%;top:${y}%;--lx:${lx}px;--ly:${ly}px;${plotZ}`;
   }
   
+  // 完整行进路线、地标/帆船落位与地形装饰只取决于 地图/规模，按 key 缓存
+  const worldCache = new Map();
+  function worldLayer() {
+    const pack = activePack();
+    const count = state.board.length;
+    const key = `${pack.id}:${count}:${pack.land ? 'full' : 'routes'}`;
+    if (worldCache.has(key)) return worldCache.get(key);
+    const coords = activeCoords();
+    const width = pack.width ?? 100;
+    const height = width * (pack.aspect ?? 0.625);
+    const route = buildRoute(coords, count);
+    const [cx, cy] = pack.theme?.cartouche ?? [2, 96];
+    const [rx, ry] = pack.theme?.compass ?? [96, 4];
+    const landmarks = pack.land
+      ? placeLandmarks({ landmarks: pack.landmarks, coords, route: route.road, width, height, land: pack.land })
+      : pack.landmarks;
+    const boats = pack.land ? placeBoats({ coords, route: route.road, width, height, land: pack.land }) : [];
+    const scenery = pack.land
+      ? buildScenery({
+        mapId: pack.id,
+        width,
+        height,
+        densityCap: boardViewportEl.clientWidth < 700 ? 2.2 : 4,
+        land: pack.land,
+        coords,
+        route: route.road,
+        reserve: [[cx, cy, 12, 7], [rx, ry, 6, 6], ...landmarks.map(([, , x, y]) => [x, y, 4, 4])],
+        regions: pack.regions ?? []
+      })
+      : { land: '', villas: '', blocks: '', sprigs: '', islands: '', clouds: '' };
+    const world = { route, scenery, landmarks, boats, width, height, rivers: pack.rivers ?? [], lakes: pack.lakes ?? [], regions: pack.regions ?? [] };
+    worldCache.set(key, world);
+    return world;
+  }
+
+  /** 旅行线路：按棋盘顺序把相邻两格连成略微弯曲的虚线，末格回起点单独画成返程航线 */
+  function routeSvg(route) {
+    const boardW = boardEl.offsetWidth || 1600;
+    const boardH = boardEl.offsetHeight || 1000;
+    const toPx = ([x, y]) => [(x / 100) * boardW, (y / 100) * boardH];
+    const px = boardW / (activePack().width ?? 100);
+    const path = routePath(route.road.map(toPx));
+    const air = route.hasAir ? routePath(route.air.map(toPx)) : '';
+    // 线路只是「旅行顺序」的提示，不能抢地图和地块的戏：细、淡、短虚线
+    const line = (px * 0.075).toFixed(1);
+    const dash = (px * 0.55).toFixed(1);
+    return `
+      <svg class="mnp-route-layer" x="0" y="0" width="100" height="100" viewBox="0 0 ${boardW} ${boardH}" preserveAspectRatio="none">
+        <path class="mnp-route-casing" d="${path}${air}" style="stroke-width:${(px * 0.2).toFixed(1)}px"/>
+        <path class="mnp-route-line" d="${path}" style="stroke-width:${line}px;stroke-dasharray:${dash}px ${dash}px"/>
+        ${air ? `<path class="mnp-route-line mnp-route-air" d="${air}" style="stroke-width:${line}px;stroke-dasharray:${(px * 0.3).toFixed(1)}px ${(px * 0.3).toFixed(1)}px"/>` : ''}
+      </svg>`;
+  }
+
   function mapSvg() {
     const pack = activePack();
     const coords = activeCoords();
     const diorama = visualMode === 'diorama';
     const theme = diorama ? { ...pack.theme, ...getDioramaTheme(pack.id) } : (pack.theme ?? {});
+    const world = worldLayer();
     const route = coords.map(([x, y], index) => `${index === 0 ? 'M' : 'L'}${x},${y}`).join(' ') + pack.close;
     const graticule = [];
     for (const n of [12.5, 25, 37.5, 50, 62.5, 75, 87.5]) {
       graticule.push(`<path d="M-2,${n} Q50,${n - 5} 102,${n}"/>`);
       graticule.push(`<path d="M${n},-2 Q${n - 5},50 ${n},102"/>`);
     }
+    // 1 个布局单位 = 多少个百分点：描边、图案、海浪都按它换算，地图放大后海岸线和浪花不会变成巨型色带
+    const unit = 100 / world.width;
+    const unitY = 100 / world.height;
     const waves = [];
-    for (let wy = 10; wy < 96; wy += 9) {
-      for (let wx = 4 + (wy % 18 ? 0 : 5); wx < 97; wx += 10) {
-        waves.push(`<path d="M${wx},${wy} q1.2,-1 2.4,0"/>`);
+    for (let row = 0; row * 7 < world.height; row += 1) {
+      const wy = 4 + row * 7;
+      for (let wx = 3 + (row % 2 ? 0 : 4); wx < world.width - 2; wx += 8) {
+        waves.push(`<path d="M${(wx * unit).toFixed(2)},${(wy * unitY).toFixed(2)} q${(1.2 * unit).toFixed(3)},${(-1 * unitY).toFixed(3)} ${(2.4 * unit).toFixed(3)},0"/>`);
       }
     }
     const hatch = [];
@@ -351,12 +427,10 @@ export function createMonopolyGame(root) {
       hatch.push(`<line x1="${x}" y1="-8" x2="${x - 46}" y2="108"/>`);
     }
     const hatchGroup = hatch.join('');
+    // 海滩描边画在陆地填充之下：只有临海的一侧露出来，与邻国的陆地边界不会出现白边
     const landLayer = (paths, cls) => paths.map((d, i) => {
       if (cls !== 'main') return `<path d="${d}" class="${cls}"/>`;
       if (diorama) return `
-        <path d="${d}" class="mnp-continent-foundation" transform="translate(0, 2.35)"/>
-        <path d="${d}" class="mnp-continent-depth" transform="translate(0, 1.25)"/>
-        <path d="${d}" class="mnp-continent-coast"/>
         <g clip-path="url(#mnpClip${i})">
           <path d="${d}" fill="url(#mnpLand)"/>
           <path d="${d}" fill="url(#mnpTerrain)"/>
@@ -372,30 +446,30 @@ export function createMonopolyGame(root) {
         <path d="${d}" class="mnp-continent-rim"/>
       `;
     }).join('');
+    const beaches = diorama ? `<g class="mnp-beaches">${(pack.land ?? []).map((d) => `<path d="${d}"/>`).join('')}</g>` : '';
     const landmarks = diorama
-      ? renderDioramaDecor(pack)
-      : pack.landmarks.map(([icon, x, y]) => `<text x="${x}" y="${y}" class="mnp-map-emoji">${icon}</text>`).join('');
-    // 道路画在嵌套 SVG 里：viewBox 用棋盘实际像素尺寸，保证线宽各向同性且随棋盘缩放
-    // （旧实现用 non-scaling-stroke 的固定像素，100 格棋盘上路只有 12px，像根头发丝）
+      ? renderDioramaDecor(pack, world.landmarks, world.boats)
+      : pack.landmarks.map(([model, emoji, x, y]) => `<text x="${x}" y="${y}" class="mnp-map-emoji" font-size="${(3.6 * unit).toFixed(3)}">${emoji ?? model}</text>`).join('');
+    const routeLayer = diorama
+      ? routeSvg(world.route)
+      : `
+        <path d="${route}" class="mnp-route-bed" vector-effect="non-scaling-stroke"/>
+        <path d="${route}" class="mnp-route" vector-effect="non-scaling-stroke"/>
+        <g class="mnp-stations">${coords.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="${(0.32 * unit).toFixed(3)}"/>`).join('')}</g>
+        <text x="94" y="90" class="mnp-map-start" font-size="${(3 * unit).toFixed(3)}">✈</text>
+      `;
+    const scenery = diorama ? world.scenery : null;
+    // 水系：河流线宽要各向同性，所以画在按棋盘像素建坐标系的嵌套 SVG 里，再靠 non-scaling-stroke 固定线宽
     const boardW = boardEl.offsetWidth || 1600;
     const boardH = boardEl.offsetHeight || 1000;
-    const tileW = clamp(boardW * 0.047, 72, 150);
-    const lane = Math.max(1.5, tileW * 0.012);
-    const lanePeriod = lane * 2.6;
-    const routePx = coords.map(([x, y], index) => `${index === 0 ? 'M' : 'L'}${(x / 100 * boardW).toFixed(1)},${(y / 100 * boardH).toFixed(1)}`).join(' ') + pack.close;
-    const routeLayer = diorama ? `
-      <svg class="mnp-route-layer" x="0" y="0" width="100" height="100" viewBox="0 0 ${boardW} ${boardH}" preserveAspectRatio="none" style="--lane-period:${lanePeriod.toFixed(2)}px">
-        <path d="${routePx}" class="mnp-route-cast" style="stroke-width:${(tileW * 0.3).toFixed(1)}px" transform="translate(0, ${(tileW * 0.035).toFixed(1)})"/>
-        <path d="${routePx}" class="mnp-route-verge" style="stroke-width:${(tileW * 0.27).toFixed(1)}px"/>
-        <path d="${routePx}" class="mnp-route-asphalt" style="stroke-width:${(tileW * 0.19).toFixed(1)}px"/>
-        <path d="${routePx}" class="mnp-route-lane" style="stroke-width:${lane.toFixed(2)}px;stroke-dasharray:${lanePeriod.toFixed(2)}px ${lanePeriod.toFixed(2)}px"/>
-      </svg>
-    ` : `
-      <path d="${route}" class="mnp-route-bed" vector-effect="non-scaling-stroke"/>
-      <path d="${route}" class="mnp-route" vector-effect="non-scaling-stroke"/>
-      <g class="mnp-stations">${coords.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="0.7"/>`).join('')}</g>
-      <text x="94" y="90" class="mnp-map-start">✈</text>
-    `;
+    const water = scenery && world.rivers.length ? `
+      <svg class="mnp-water-layer" x="0" y="0" width="100" height="100" viewBox="0 0 ${boardW} ${boardH}" preserveAspectRatio="none">
+        <g transform="scale(${(boardW / 100).toFixed(3)} ${(boardH / 100).toFixed(3)})">${world.rivers.map((river) => `<path class="mnp-river mnp-river-${river.rank}" d="${river.d}" vector-effect="non-scaling-stroke"/>`).join('')}</g>
+      </svg>` : '';
+    const regions = scenery && world.regions.length
+      ? `<g class="mnp-regions" clip-path="url(#mnpLandClip)">${world.regions.map((region) => `<path class="mnp-region-${region.kind}" d="${region.d}"/>`).join('')}</g>`
+      : '';
+    const lakes = scenery && world.lakes.length ? `<g class="mnp-lakes">${world.lakes.map((d) => `<path d="${d}"/>`).join('')}</g>` : '';
     return `<svg class="mnp-map" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
       <defs>
         <linearGradient id="mnpPaper" x1="0" y1="0" x2="0.7" y2="1">
@@ -406,23 +480,51 @@ export function createMonopolyGame(root) {
           <stop offset="0%" stop-color="${theme.landA ?? '#d9c49a'}"/>
           <stop offset="100%" stop-color="${theme.landB ?? '#b39a68'}"/>
         </linearGradient>
-        <pattern id="mnpTerrain" width="5" height="5" patternUnits="userSpaceOnUse">
-          <circle cx="1" cy="1" r="0.22" fill="rgba(255,255,255,.28)"/>
-          <path d="M3 4 l1 -1 M4 4.5 l1 -1" stroke="rgba(45,91,61,.12)" stroke-width="0.22"/>
+        <radialGradient id="mnpHill" cx="38%" cy="32%" r="75%">
+          <stop offset="0%" stop-color="#d6eba8"/>
+          <stop offset="55%" stop-color="#a9cf86"/>
+          <stop offset="100%" stop-color="#6f9d5c"/>
+        </radialGradient>
+        <linearGradient id="mnpRock" x1="0" y1="0" x2="1" y2="0.25">
+          <stop offset="0%" stop-color="#c3c6b2"/>
+          <stop offset="45%" stop-color="#9a9e8a"/>
+          <stop offset="100%" stop-color="#5d655a"/>
+        </linearGradient>
+        <linearGradient id="mnpRidge" x1="0" y1="0" x2="1" y2="0.25">
+          <stop offset="0%" stop-color="#bcc493"/>
+          <stop offset="45%" stop-color="#8f9a6b"/>
+          <stop offset="100%" stop-color="#556747"/>
+        </linearGradient>
+        <pattern id="mnpGrain" width="${(7 * unit).toFixed(3)}" height="${(7 * unitY).toFixed(3)}" patternUnits="userSpaceOnUse">
+          ${GRAIN_MARKS.map(([gx, gy, kind]) => (kind === 0
+    ? `<path d="M${(gx * unit).toFixed(3)} ${(gy * unitY).toFixed(3)} l${(0.22 * unit).toFixed(3)} ${(-0.2 * unitY).toFixed(3)}" stroke="rgba(52,92,48,.2)" stroke-width="${(0.07 * unit).toFixed(3)}" stroke-linecap="round"/>`
+    : `<circle cx="${(gx * unit).toFixed(3)}" cy="${(gy * unitY).toFixed(3)}" r="${(0.09 * unit).toFixed(3)}" fill="rgba(255,255,255,.22)"/>`)).join('')}
+        </pattern>
+        <pattern id="mnpTerrain" width="${(3.5 * unit).toFixed(3)}" height="${(3.5 * unitY).toFixed(3)}" patternUnits="userSpaceOnUse">
+          <circle cx="${(0.7 * unit).toFixed(3)}" cy="${(0.7 * unitY).toFixed(3)}" r="${(0.16 * unit).toFixed(3)}" fill="rgba(255,255,255,0.28)"/>
+          <path d="M${(2.1 * unit).toFixed(3)} ${(2.8 * unitY).toFixed(3)} l${(0.7 * unit).toFixed(3)} ${(-0.7 * unitY).toFixed(3)} M${(2.8 * unit).toFixed(3)} ${(3.15 * unitY).toFixed(3)} l${(0.7 * unit).toFixed(3)} ${(-0.7 * unitY).toFixed(3)}" stroke="rgba(45,91,61,.12)" stroke-width="${(0.16 * unit).toFixed(3)}"/>
         </pattern>
         <radialGradient id="mnpVignette" cx="50%" cy="50%" r="72%">
           <stop offset="58%" stop-color="${diorama ? 'rgba(8,61,76,0)' : 'rgba(59,47,35,0)'}"/>
           <stop offset="100%" stop-color="${diorama ? 'rgba(8,61,76,.24)' : 'rgba(59,47,35,.28)'}"/>
         </radialGradient>
         ${(pack.land ?? []).map((d, i) => `<clipPath id="mnpClip${i}"><path d="${d}"/></clipPath>`).join('')}
+        ${diorama ? `<clipPath id="mnpLandClip">${(pack.land ?? []).map((d) => `<path d="${d}"/>`).join('')}</clipPath>` : ''}
       </defs>
       <rect x="0" y="0" width="100" height="100" fill="url(#mnpPaper)"/>
       ${diorama ? '' : `<g class="mnp-map-grid">${graticule.join('')}</g>`}
       <g class="mnp-waves">${waves.join('')}</g>
       ${landLayer(pack.context ?? [], 'mnp-continent-context')}
+      ${diorama ? `<g class="mnp-shallows">${(pack.land ?? []).map((d) => `<path d="${d}"/>`).join('')}</g>` : ''}
       ${landLayer(pack.land ?? [], 'main')}
+      ${diorama ? '<rect x="0" y="0" width="100" height="100" fill="url(#mnpGrain)" clip-path="url(#mnpLandClip)"/>' : ''}
+      ${regions}
+      ${scenery ? `<g class="mnp-scenery" clip-path="url(#mnpLandClip)">${scenery.land}</g>` : ''}
+      ${lakes}${water}
+      ${scenery ? `<g class="mnp-sprigs">${scenery.sprigs ?? ''}</g><g class="mnp-islands">${scenery.islands}</g><g class="mnp-villas">${scenery.villas}</g><g class="mnp-blocks">${scenery.blocks ?? ''}</g>` : ''}
       ${landmarks}
       ${routeLayer}
+      ${scenery ? `<g class="mnp-clouds" aria-hidden="true">${scenery.clouds}</g>` : ''}
       <rect x="0" y="0" width="100" height="100" fill="url(#mnpVignette)" pointer-events="none"/>
     </svg>`;
   }
@@ -644,7 +746,10 @@ export function createMonopolyGame(root) {
     if (minimapKey !== key) {
       minimapKey = key;
       const coords = activeCoords();
-      const route = coords.map(([x, y], index) => `${index === 0 ? 'M' : 'L'}${x},${y}`).join(' ') + pack.close;
+      const route = coords.map(([x, y], index) => `${index === 0 ? 'M' : 'L'}${x},${y}`).join(' ');
+      const air = coords.length > 1
+        ? `<path class="mnp-mini-route mnp-mini-air" d="M${coords[coords.length - 1]} L${coords[0]}"/>`
+        : '';
       const theme = getDioramaTheme(pack.id);
       const land = visualMode === 'diorama'
         ? (pack.land ?? []).map((d) => `<path d="${d}" fill="${theme.landB}"/>`).join('')
@@ -657,7 +762,7 @@ export function createMonopolyGame(root) {
       minimapEl.innerHTML = `
         <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
           <g class="mnp-mini-land">${land}</g>
-          <path class="mnp-mini-route" d="${route}" vector-effect="non-scaling-stroke"/>
+          <path class="mnp-mini-route" d="${route}" vector-effect="non-scaling-stroke"/>${air}
           <g class="mnp-mini-dots">${dots}</g>
           <polygon class="mnp-mini-view" points=""/>
         </svg>
@@ -982,9 +1087,8 @@ export function createMonopolyGame(root) {
     const tileTitle = tile.price
       ? `${tile.name} · ${money(tile.price)} · ${owner ? `业主：${owner.name}` : '待售'}${tile.mortgaged ? ' · 抵押中' : ''}`
       : `${tile.name} · ${tileDescription(tile)}`;
-    const above = activePack().labelAbove?.[index];
     return `
-        <div class="${classes} ${above ? 'mnp-tile-above' : ''}" data-tile="${index}" ${tile.group ? `data-group="${tile.group}"` : ''} style="${mapPosition(index)};--group-color:${group?.color || '#7d93b5'};--owner-color:${owner?.color || 'transparent'};--intro-order:${index}" title="${tileTitle}">
+        <div class="${classes}" data-tile="${index}" ${tile.group ? `data-group="${tile.group}"` : ''} style="${mapPosition(index)};--group-color:${group?.color || '#7d93b5'};--owner-color:${owner?.color || 'transparent'};--intro-order:${index}" title="${tileTitle}">
           <span class="mnp-marker">${markerIcon(tile)}</span>
           ${lot}
           ${diorama ? buildings : ''}
@@ -1003,8 +1107,9 @@ export function createMonopolyGame(root) {
   const bbSigs = [];
   let bbKey = null;
 
+  /** 地块边长（棋盘像素）：与地图大小无关，地图越大只是地块之间越稀疏 */
   function tileWidthPx() {
-    return clamp(boardEl.offsetWidth * 0.047, 72, 150);
+    return (activePack().tileSize ?? 3) * PX_PER_UNIT;
   }
 
   function billboardMarkup(tile) {
@@ -1028,9 +1133,9 @@ export function createMonopolyGame(root) {
         bbSigs[index] = '';
       }
       const width = tileWidthPx();
-      billboardsEl.style.setProperty('--bb-w', `${Math.round(width * 0.7)}px`);
-      billboardsEl.style.setProperty('--bb-h', `${Math.round(width * 0.74)}px`);
-      boardEl.style.setProperty('--tile-font', `${Math.max(9, Math.round(width * 0.075))}px`);
+      billboardsEl.style.setProperty('--bb-w', `${Math.round(width * 1.25)}px`);
+      billboardsEl.style.setProperty('--bb-h', `${Math.round(width * 1.3)}px`);
+      boardEl.style.setProperty('--tile-font', `${Math.max(10, Math.round(width * 0.17))}px`);
     }
     for (let index = 0; index < state.board.length; index += 1) {
       const tile = state.board[index];
@@ -1052,9 +1157,9 @@ export function createMonopolyGame(root) {
       const el = bbEls[index];
       if (!el) continue;
       const [x, y] = coords[index];
-      // 建筑站在格位卡的色带（卡片上沿）上，像实体桌游的房屋摆在色带上，路名与价格留在下方可读
-      const pt = camera.project(x / 100 * width, y / 100 * height - half);
-      el.style.transform = `translate3d(${pt.x.toFixed(1)}px, ${pt.y.toFixed(1)}px, 0) translate(-50%, -86%) scale(${pt.scale.toFixed(4)})`;
+      // 建筑立在地块中央的草坪上，路名留在地块下半部
+      const pt = camera.project(x / 100 * width, y / 100 * height);
+      el.style.transform = `translate3d(${pt.x.toFixed(1)}px, ${pt.y.toFixed(1)}px, 0) translate(-50%, -76%) scale(${pt.scale.toFixed(4)})`;
       el.style.zIndex = String(Math.round(y) + 10);
     }
   }
@@ -1084,6 +1189,14 @@ export function createMonopolyGame(root) {
       ${walls}`;
   }
 
+  /** 全景：先把棋盘中心对到视口中央，再缩放到整块棋盘刚好入镜 */
+  function fitWholeBoard() {
+    // 先重新量一次：棋盘比例/舞台尺寸可能刚变过，沿用旧尺寸会把画面算偏
+    camera.measure();
+    camera.centerOn(boardEl.offsetWidth / 2, boardEl.offsetHeight / 2, { smooth: false });
+    camera.zoomTo(camera.fitZoom() * 0.98, { smooth: true });
+  }
+
   /** 相机模式把棋子/地契浮卡移到视口层（屏幕空间），图纸模式放回棋盘帧 */
   function syncLayers(cam) {
     if (cam) {
@@ -1109,11 +1222,24 @@ export function createMonopolyGame(root) {
     boardViewportEl.classList.toggle('mnp-cam-view', cam);
     boardViewportEl.parentElement.classList.toggle('mnp-diorama-mode', diorama);
     shellEl.classList.toggle('mnp-cam-shell', cam);
+    // 先重建立牌层再挂棋子：syncBillboards 换地图时会 replaceChildren，棋子容器要是先挂进去会被一起清掉
+    if (cam) syncBillboards();
     syncLayers(cam);
     boardViewportEl.dataset.boardSize = String(state.board.length);
     if (zoomStage) zoomStage.dataset.boardSize = String(state.board.length);
     boardEl.setAttribute('aria-label', `${activePack().name}棋盘 · ${diorama ? '微缩立体景观' : '羊皮纸图纸'}`);
     boardEl.dataset.mapId = state.mapId;
+    // 棋盘长宽比跟着陆地的自然比例走，地图在屏幕上不变形；棋盘宽度按布局单位换算成像素（大地图需要拖动浏览）
+    const packWidth = activePack().width ?? 100;
+    boardEl.style.aspectRatio = `1 / ${activePack().aspect ?? 0.625}`;
+    // 图纸模式按 16px/单位排版（比立体模式小一号），同样靠滚动浏览
+    frameEl.style.width = `${Math.round(packWidth * (diorama ? PX_PER_UNIT : 16))}px`;
+    boardEl.style.setProperty('--tile-px', `${tileWidthPx()}px`);
+    // 1 个布局单位在地图 SVG（viewBox 0-100）里占多少，描边宽度用 calc(var(--u) * n) 写成布局单位
+    boardEl.style.setProperty('--u', `${(100 / packWidth).toFixed(4)}`);
+    boardEl.style.setProperty('--atlas-tile', `${((activePack().tileSize ?? 3) / packWidth * 100 * 1.6).toFixed(3)}%`);
+    camera.setViewHint({ tilePx: tileWidthPx(), targetPx: boardViewportEl.clientWidth < 700 ? 42 : 50 });
+    setDioramaStyle(state.mapId);
     boardEl.style.setProperty('--paper-a', theme.paperA ?? '#eadcbd');
     boardEl.style.setProperty('--paper-b', theme.paperB ?? '#d3c096');
     boardEl.style.setProperty('--ocean-a', theme.oceanA ?? '#8bd9dc');
@@ -1128,7 +1254,9 @@ export function createMonopolyGame(root) {
     tiltButton.setAttribute('aria-pressed', String(cameraPreset !== 2));
     tiltButton.title = `镜头：${preset.label}（点击在 俯视 / 斜角 / 正视 间切换）`;
     tiltButton.disabled = !diorama;
-    camToolsEl.hidden = !cam;
+    // 图纸模式没有镜头，但「回到当前行动玩家」和缩略地图仍然有用
+    camToolsEl.hidden = false;
+    camToolsEl.classList.toggle('mnp-camtools-atlas', !cam);
     if (!mapLayerEl.parentNode) {
       boardEl.replaceChildren(mapLayerEl, dynLayerEl);
     }
@@ -1160,11 +1288,30 @@ export function createMonopolyGame(root) {
         tileEls[index] = dynLayerEl.children[index];
       }
     }
+    if (!cam && boardScrollPending) {
+      // 图纸模式刚换过帧宽：立刻对准当前玩家，布局稳定后再补两次（视口尺寸此时才可信）
+      boardScrollPending = false;
+      scrollBoardToPlayer(state.current, true);
+      schedule(() => scrollBoardToPlayer(state.current, true), 120);
+      schedule(() => scrollBoardToPlayer(state.current, true), 400);
+    }
     if (cam) {
-      syncBillboards();
-      if (!cameraReady) {
+      // 透视距离跟着棋盘对角线走（约 4.2 倍半对角线）：CSS 的 scale() 不缩放 z，
+      // 固定 2400px 时 3200px 宽的棋盘近边会被放大 1.3 倍、远边缩到 0.8 倍，全景永远偏小
+      const perspective = Math.round(2.1 * Math.hypot(boardEl.offsetWidth, boardEl.offsetHeight));
+      const frameKey = `${boardEl.offsetWidth}x${boardEl.offsetHeight}:${perspective}`;
+      camera.setPerspective(perspective);
+      boardViewportEl.style.perspective = `${perspective}px`;
+      if (!cameraReady || cameraFrameKey !== frameKey) {
         cameraReady = true;
+        cameraFrameKey = frameKey;
         camera.setPreset(cameraPreset);
+        // 棋盘远大于视口（手机、窄窗口）时，开局先把镜头对准当前玩家，否则只看到一片田野
+        if (boardEl.offsetWidth * camera.state.zoom > boardViewportEl.clientWidth * 1.25) {
+          const player = state.players.find((p) => p.id === state.current);
+          const [px, py] = activePack().coords[player?.position ?? 0] ?? [50, 50];
+          camera.centerOn(px / 100 * boardEl.offsetWidth, py / 100 * boardEl.offsetHeight, { smooth: false });
+        }
       } else {
         camera.measure();
         camera.apply();
@@ -2105,6 +2252,7 @@ export function createMonopolyGame(root) {
     prevFullGroups.clear();
     boardIntroPlayed = false;
     cameraReady = false; // 新局（可能换了地图/规模）让相机重新按预设取景
+    boardScrollPending = true;
     aiOfferRound.clear();
     for (const el of pawnEls.values()) el.remove();
     pawnEls.clear();
@@ -2247,8 +2395,8 @@ export function createMonopolyGame(root) {
       window.localStorage.setItem('mnp-camera-preset', String(cameraPreset));
       hideDeed();
       camera.setPreset(cameraPreset);
+      boardScrollPending = true;
       renderBoard();
-      schedule(() => followPawn(state.current, true), 80);
       return;
     }
     if (action === 'cam-zoom-in') {
@@ -2260,7 +2408,7 @@ export function createMonopolyGame(root) {
       return;
     }
     if (action === 'cam-fit') {
-      camera.zoomTo(camera.fitZoom(), { smooth: true });
+      if (cameraActive()) fitWholeBoard();
       return;
     }
     if (action === 'cam-focus') {
@@ -2274,8 +2422,8 @@ export function createMonopolyGame(root) {
       zoomStage?.classList.toggle('mnp-cam-stage', cameraActive());
       mapLayer.key = null;
       hideDeed();
+      boardScrollPending = true;
       renderBoard();
-      schedule(() => followPawn(state.current, true), 80);
       return;
     }
     if (action === 'zoom') return toggleZoom();
@@ -2503,6 +2651,23 @@ export function createMonopolyGame(root) {
   let zoomStage = null;
   let zoomScroller = null;
   let followTimer = 0;
+  /**
+   * 图纸模式：把滚动视口对准某个玩家。按坐标算而不是读棋子元素的 offset，
+   * 因为大棋盘刚改过帧宽时布局还没稳定，读出来的视口尺寸可能是旧值。
+   */
+  function scrollBoardToPlayer(playerId = state.current, instant = false) {
+    if (cameraActive()) return;
+    const { maxLeft, maxTop } = boardScrollLimits(boardViewportEl);
+    if (maxLeft <= 0 && maxTop <= 0) return;
+    const player = state.players.find((p) => p.id === playerId);
+    const tile = visualPositions?.[playerId] ?? player?.position ?? 0;
+    const [x, y] = activePack().coords[tile] ?? [50, 50];
+    const targetLeft = Math.max(0, Math.min(maxLeft, (x / 100) * boardEl.offsetWidth - boardViewportEl.clientWidth / 2));
+    const targetTop = Math.max(0, Math.min(maxTop, (y / 100) * boardEl.offsetHeight - boardViewportEl.clientHeight / 2));
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    boardViewportEl.scrollTo({ left: targetLeft, top: targetTop, behavior: instant || reduced ? 'auto' : 'smooth' });
+  }
+
   function followPawn(playerId, instant = false) {
     const pawn = pawnEls.get(playerId);
     if (!pawn) return;
@@ -2519,12 +2684,7 @@ export function createMonopolyGame(root) {
       return;
     }
     if (!zoomStage || !zoomScroller) {
-      const { maxLeft, maxTop } = boardScrollLimits(boardViewportEl);
-      if (maxLeft <= 0 && maxTop <= 0) return;
-      const targetLeft = Math.max(0, Math.min(maxLeft, pawn.offsetLeft - boardViewportEl.clientWidth / 2));
-      const targetTop = Math.max(0, Math.min(maxTop, pawn.offsetTop - boardViewportEl.clientHeight / 2));
-      const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      boardViewportEl.scrollTo({ left: targetLeft, top: targetTop, behavior: instant || reduced ? 'auto' : 'smooth' });
+      scrollBoardToPlayer(playerId, instant);
       return;
     }
     // scrollIntoView 由浏览器处理嵌套滚动的坐标数学，比手算稳
@@ -2731,7 +2891,7 @@ export function createMonopolyGame(root) {
       camera.zoomTo(camera.state.zoom / 1.25, { smooth: true });
     } else if (event.key === '0') {
       event.preventDefault();
-      camera.zoomTo(camera.fitZoom(), { smooth: true });
+      fitWholeBoard();
     }
   }
 

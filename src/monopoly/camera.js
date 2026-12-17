@@ -27,29 +27,34 @@ export const ORIGIN_Y = 0.42;
 
 /**
  * 正向投影：棋盘坐标 → 视口坐标。
- * 变换链与 CSS 一致：p' = T·S·Rx(tilt)·Rz(yaw)·p，再做透视 f = d/(d − z)。
+ *
+ * 变换链与 CSS 完全一致：translate3d → scale(zoom) → rotateX(tilt) → rotateZ(yaw)，再做透视 f = d/(d − z)。
+ * 关键点：CSS 的 scale() 是 scale3d(zoom, zoom, 1)，**不缩放 z**，而 z 来自 rotateX，
+ * 所以透视强度取决于「未缩放」的 y：z = y·sinθ（与 zoom 无关）。早期版本把 z 也乘了 zoom，
+ * 透视被严重低估——大棋盘上模型与实际渲染能差出 20%，全景永远偏下被裁、立牌落不到地块上。
  */
 export function projectPoint({ bx, by, zoom, cx, cy, tilt, yaw, perspective, width, height, ox, oy }) {
   const t = tilt * DEG;
   const p = yaw * DEG;
   const dx = bx - width / 2;
   const dy = by - height / 2;
-  const x1 = zoom * (dx * Math.cos(p) - dy * Math.sin(p));
-  const y1 = zoom * (dx * Math.sin(p) + dy * Math.cos(p));
+  const x1 = dx * Math.cos(p) - dy * Math.sin(p);
+  const y1 = dx * Math.sin(p) + dy * Math.cos(p);
   const y2 = y1 * Math.cos(t);
-  const z2 = y1 * Math.sin(t);
-  const f = perspective / (perspective - z2);
+  const z = y1 * Math.sin(t);
+  const f = perspective / (perspective - z);
   return {
-    x: ox + (cx + x1 - ox) * f,
-    y: oy + (cy + y2 - oy) * f,
+    x: ox + (cx + zoom * x1 - ox) * f,
+    y: oy + (cy + zoom * y2 - oy) * f,
     scale: zoom * f,
-    depth: z2
+    depth: z
   };
 }
 
 /**
  * 反向投影：视口坐标 → 棋盘坐标。
- * 由 v = (cy + y2 − oy)·f 与 f = d/(d − y2·tanθ) 解出 y2 = d·(v − a)/(d + v·tanθ)。
+ * 记 Y' = zoom·y·cosθ、Z = y·sinθ = Y'·tanθ/zoom，则 v = (a + Y')·f、f = d/(d − Z)，
+ * 解得 Y' = d·(v − a)/(d + v·tanθ/zoom)。
  */
 export function unprojectPoint({ sx, sy, zoom, cx, cy, tilt, yaw, perspective, width, height, ox, oy }) {
   const t = tilt * DEG;
@@ -57,14 +62,14 @@ export function unprojectPoint({ sx, sy, zoom, cx, cy, tilt, yaw, perspective, w
   const d = perspective;
   const u = sx - ox;
   const v = sy - oy;
-  const tanT = Math.tan(t);
-  const y2 = (d * (v - (cy - oy))) / (d + v * tanT);
-  const f = d / (d - y2 * tanT);
-  const x1 = u / f - (cx - ox);
-  const y1 = y2 / Math.cos(t);
+  const tanT = Math.tan(t) / zoom;
+  const scaledY = (d * (v - (cy - oy))) / (d + v * tanT);
+  const f = d / (d - scaledY * tanT);
+  const x1 = (u / f - (cx - ox)) / zoom;
+  const y1 = scaledY / (zoom * Math.cos(t));
   return {
-    x: width / 2 + (x1 * Math.cos(p) + y1 * Math.sin(p)) / zoom,
-    y: height / 2 + (-x1 * Math.sin(p) + y1 * Math.cos(p)) / zoom
+    x: width / 2 + (x1 * Math.cos(p) + y1 * Math.sin(p)),
+    y: height / 2 + (-x1 * Math.sin(p) + y1 * Math.cos(p))
   };
 }
 
@@ -74,14 +79,12 @@ export function solveCenter({ bx, by, tx, ty, zoom, tilt, yaw, perspective, widt
   const p = yaw * DEG;
   const dx = bx - width / 2;
   const dy = by - height / 2;
-  const x1 = zoom * (dx * Math.cos(p) - dy * Math.sin(p));
-  const y1 = zoom * (dx * Math.sin(p) + dy * Math.cos(p));
-  const y2 = y1 * Math.cos(t);
-  const z2 = y1 * Math.sin(t);
-  const f = perspective / (perspective - z2);
+  const x1 = dx * Math.cos(p) - dy * Math.sin(p);
+  const y1 = dx * Math.sin(p) + dy * Math.cos(p);
+  const f = perspective / (perspective - y1 * Math.sin(t));
   return {
-    cx: ox + (tx - ox) / f - x1,
-    cy: oy + (ty - oy) / f - y2
+    cx: ox + (tx - ox) / f - zoom * x1,
+    cy: oy + (ty - oy) / f - zoom * y1 * Math.cos(t)
   };
 }
 
@@ -113,6 +116,9 @@ export function fitZoomFor({ width, height, tilt, yaw, viewWidth, viewHeight, pe
 
 export function createCamera({ viewportEl, frameEl, perspective = 2400 }) {
   const state = { preset: 0, zoom: 0.5, cx: 0, cy: 0 };
+  // 透视距离可以随棋盘尺寸调整（见 setPerspective），必须与视口的 CSS perspective 保持一致
+  let perspectiveDistance = perspective;
+  const viewHint = { tilePx: 72, targetPx: 60 };
   const listeners = new Set();
   const box = { left: 0, top: 0, width: 1, height: 1 };
   const view = { width: 1, height: 1, ox: 0.5, oy: 0.42 };
@@ -139,7 +145,7 @@ export function createCamera({ viewportEl, frameEl, perspective = 2400 }) {
       cy: state.cy,
       tilt,
       yaw,
-      perspective,
+      perspective: perspectiveDistance,
       width: box.width,
       height: box.height,
       ox: view.ox,
@@ -158,16 +164,18 @@ export function createCamera({ viewportEl, frameEl, perspective = 2400 }) {
 
   function fitZoom() {
     const { tilt, yaw } = preset();
-    return fitZoomFor({ width: box.width, height: box.height, tilt, yaw, viewWidth: view.width, viewHeight: view.height, perspective, ox: view.ox, oy: view.oy });
+    return fitZoomFor({ width: box.width, height: box.height, tilt, yaw, viewWidth: view.width, viewHeight: view.height, perspective: perspectiveDistance, ox: view.ox, oy: view.oy });
   }
 
   function zoomLimits() {
     const fit = fitZoom();
-    return { min: fit * 0.85, max: Math.max(1.8, fit * 2.2) };
+    return { min: fit * 0.9, max: Math.max(2.4, fit * 2.2) };
   }
 
+  // 默认缩放按「地块在屏幕上多大」来定，而不是按整块棋盘入镜：大地图默认只显示当前玩家周围
   function defaultZoom() {
-    return clamp(fitZoom() * 1.6, 0.45, 1);
+    const fit = fitZoom();
+    return clamp(viewHint.targetPx / viewHint.tilePx, fit, Math.max(2.4, fit * 2.2));
   }
 
   /** 棋盘四角 + 边中点投影后的包围盒，用于把棋盘留在视野里 */
@@ -252,6 +260,14 @@ export function createCamera({ viewportEl, frameEl, perspective = 2400 }) {
     preset,
     measure,
     apply,
+    /** 透视距离（px）。CSS 的 scale() 不缩放 z，棋盘越大透视越强，所以距离要跟着棋盘对角线走 */
+    setPerspective(value) {
+      perspectiveDistance = Math.max(600, Number(value) || perspectiveDistance);
+    },
+    /** 默认缩放提示：地块在棋盘上的像素宽度，以及希望它在屏幕上有多大 */
+    setViewHint(hint) {
+      Object.assign(viewHint, hint);
+    },
     project,
     unproject,
     fitZoom,

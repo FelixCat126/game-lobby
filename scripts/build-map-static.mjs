@@ -1,6 +1,7 @@
 import { writeFileSync } from 'node:fs';
-import { MAPS, getMap } from '../src/monopoly/maps.js';
+import { MAPS } from '../src/monopoly/maps.js';
 import { createBoard } from '../src/monopoly/data.js';
+import { layoutGeo, TILE_SIZE } from '../src/monopoly/layout.js';
 import { MAP_GEO } from '../src/monopoly/maps-geo.js';
 
 const INSTITUTION_ANCHORS = {
@@ -69,89 +70,37 @@ const METROPOLIS_ANCHORS = {
   }
 };
 
-const angleDistance = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
-const round = (value) => Math.round(value * 10) / 10;
+// 世界图更宽更扁：画布高一点、格子略小，内环才放得下 40 格
+/** 城市越密地图越大：从 200 起每次加 20，直到最挤的城市群被推开不超过 1.5 个地块边长 */
+const MAX_DISPLACEMENT = TILE_SIZE * 1.5;
 
-function layoutRing(tiles, startAngle, radiusX, radiusY, geo, anchors, board) {
-  const entries = tiles.map((tile) => {
-    const tileIndex = board.indexOf(tile);
-    const fallbackCity = board[60 + ((tileIndex - 60 + 24) % 24)]?.name;
-    const seedName = tile.type === 'street' ? tile.name : (anchors[tile.id] ?? fallbackCity);
-    const seed = geo.cities[seedName] ?? [50, 50];
-    return { tile, angle: Math.atan2(seed[1] - 50, seed[0] - 50) };
-  }).sort((a, b) => a.angle - b.angle);
-  let first = 0;
-  for (let i = 1; i < entries.length; i += 1) {
-    if (angleDistance(entries[i].angle, startAngle) < angleDistance(entries[first].angle, startAngle)) first = i;
+function bestLayout({ tiles, cities, anchors, aspect }) {
+  let best = null;
+  for (let width = 200; width <= 320; width += 20) {
+    const result = layoutGeo({ tiles, cities, anchors, aspect, width });
+    if (!best || result.maxDisplacement < best.result.maxDisplacement) best = { width, result };
+    if (result.maxDisplacement <= MAX_DISPLACEMENT && result.minDistance >= TILE_SIZE * 1.3 * 0.985) return { width, result };
   }
-  const ordered = [...entries.slice(first), ...entries.slice(0, first)];
-  const byId = {};
-  ordered.forEach((entry, rank) => {
-    const angle = startAngle + (rank / Math.max(1, ordered.length - 1)) * Math.PI * 1.9;
-    const rx = radiusX + Math.sin(rank * 1.7) * 0.65;
-    const ry = radiusY + Math.cos(rank * 1.3) * 0.65;
-    byId[entry.tile.id] = [
-      round(Math.max(3, Math.min(97, 50 + Math.cos(angle) * rx))),
-      round(Math.max(4, Math.min(95, 50 + Math.sin(angle) * ry)))
-    ];
-  });
-  return byId;
-}
-
-function layoutWorldBands(tiles, geo, anchors, board) {
-  const rowY = [10, 24, 38, 62, 76, 90];
-  const byId = {};
-  tiles.forEach((tile, index) => {
-    const tileIndex = board.indexOf(tile);
-    const fallbackCity = board[60 + ((tileIndex - 60 + 24) % 24)]?.name;
-    const seedName = tile.type === 'street' ? tile.name : (anchors[tile.id] ?? fallbackCity);
-    const seed = geo.cities[seedName] ?? [50, 50];
-    const row = Math.floor(index / 10);
-    const col = index % 10;
-    const laneCol = row % 2 === 0 ? col : 9 - col;
-    const x = 7 + (laneCol / 9) * 86 + (seed[0] - 50) / 50 * 0.65;
-    const y = rowY[row] + (seed[1] - 50) / 50 * 0.55;
-    byId[tile.id] = [
-      round(Math.max(3, Math.min(97, x))),
-      round(Math.max(4, Math.min(95, y)))
-    ];
-  });
-  return byId;
+  return best;
 }
 
 const staticMaps = Object.fromEntries(MAPS.map((pack) => {
-  const assembled = getMap(pack.id);
-  const baseCoords = assembled.coords.slice(0, 40);
-  const baseLabels = assembled.labelAbove?.slice(0, 40) ?? baseCoords.map(() => false);
   const board = createBoard(pack.id, 100);
   const geo = MAP_GEO[pack.id];
-  const anchors = { ...INSTITUTION_ANCHORS[pack.id], ...METROPOLIS_ANCHORS[pack.id] };
-  if (pack.id === 'world') {
-    const bands = layoutWorldBands(board.slice(40, 100), geo, anchors, board);
-    const expansion = board.slice(40, 100).map((tile) => bands[tile.id]);
-    return [pack.id, {
-      coords: [...baseCoords, ...expansion],
-      labelAbove: [...baseLabels, ...expansion.map((_, index) => Math.floor(index / 10) % 2 === 0)]
-    }];
-  }
-  const middleStart = Math.atan2(baseCoords[39][1] - 50, baseCoords[39][0] - 50) + Math.PI / 12;
-  const outerStart = middleStart + Math.PI / 8;
-  const middle = layoutRing(board.slice(40, 60), middleStart, 32, 31, geo, anchors, board);
-  const outer = layoutRing(board.slice(60, 100), outerStart, 47, 45, geo, anchors, board);
-  const middleCoords = board.slice(40, 60).map((tile) => middle[tile.id]);
-  const outerCoords = board.slice(60, 100).map((tile) => outer[tile.id]);
-  const coords = [...baseCoords, ...middleCoords, ...outerCoords];
-  const labelAbove = [
-    ...baseLabels,
-    ...middleCoords.map(([x, y]) => y < 25 || x > 91),
-    ...outerCoords.map(([x, y]) => y < 18 || x > 95)
-  ];
-  return [pack.id, { coords, labelAbove }];
+  const aspect = geo.aspect ?? 0.625;
+  const { width, result } = bestLayout({
+    tiles: board,
+    cities: geo.cities,
+    anchors: { ...INSTITUTION_ANCHORS[pack.id], ...METROPOLIS_ANCHORS[pack.id] },
+    aspect
+  });
+  process.stdout.write(`${pack.id}: aspect ${aspect}, board ${width}×${result.height.toFixed(0)}, minDistance ${result.minDistance}, max displacement ${result.maxDisplacement} (${result.placed} placed)\n`);
+  return [pack.id, { aspect, width, tileSize: result.tileSize, coords: result.coords }];
 }));
 
 writeFileSync(
   'src/monopoly/maps-static.js',
-  `// 此文件由 scripts/build-map-static.mjs 生成；世界图为横向六带，其他图为经典内城 40 + 都会中环 20 + 超级都会外环 40。\nexport const MAP_STATIC = ${JSON.stringify(staticMaps, null, 2)};\n`
+  `// 此文件由 scripts/build-map-static.mjs 生成，请勿手改。\n// 布局：地块落在城市的真实投影位置，由 src/monopoly/layout.js 计算。\n// aspect = 棋盘高/宽（按陆地自然比例）；width = 棋盘宽度（单位：地块边长的 1/3）；coords 为百分比坐标。\nexport const MAP_STATIC = ${JSON.stringify(staticMaps, null, 1)};\n`
 );
 
 console.log(`maps-static: ${Object.keys(staticMaps).length} maps × ${staticMaps.world.coords.length} tiles`);

@@ -405,7 +405,7 @@
   letter-spacing: 2px;
 }
 
-/* 立体骰子：3D 立方体 + 投掷翻滚 + 落停回弹 */
+/* 立体骰子：3D 立方体；投掷翻滚与静止朝向见 dice.css */
 .mnp-dice-stage {
   --die: clamp(28px, 4.2vw, 42px);
   position: absolute;
@@ -486,50 +486,6 @@
   filter: blur(1px);
 }
 
-.mnp-dice-stage.rolling .mnp-die3d-wrap {
-  animation: mnp-tumble-a 640ms cubic-bezier(0.25, 0.6, 0.35, 1) both;
-  will-change: transform;
-}
-.mnp-dice-stage.rolling .mnp-die3d-wrap.die-b { animation-name: mnp-tumble-b; }
-.mnp-dice-stage.rolling .mnp-die-shadow { animation: mnp-die-shadow 640ms cubic-bezier(0.25, 0.6, 0.35, 1) both; }
-
-.mnp-dice-stage.landed .mnp-die3d-wrap { animation: mnp-land 400ms cubic-bezier(0.25, 0.9, 0.35, 1.15) both; }
-.mnp-dice-stage.landed .mnp-die3d-wrap.die-b { animation-delay: 70ms; }
-
-@keyframes mnp-tumble-a {
-  0% { transform: rotateX(0deg) rotateY(0deg) rotateZ(0deg) translateY(8px) scale(0.92); }
-  14% { transform: rotateX(95deg) rotateY(-70deg) rotateZ(55deg) translateY(-14px) scale(1.06); }
-  30% { transform: rotateX(215deg) rotateY(-145deg) rotateZ(130deg) translateY(-20px) scale(1.13); }
-  46% { transform: rotateX(345deg) rotateY(-40deg) rotateZ(215deg) translateY(5px) scale(0.95); }
-  62% { transform: rotateX(480deg) rotateY(140deg) rotateZ(300deg) translateY(-10px) scale(1.05); }
-  78% { transform: rotateX(610deg) rotateY(430deg) rotateZ(345deg) translateY(-4px) scale(1.01); }
-  100% { transform: rotateX(720deg) rotateY(720deg) rotateZ(360deg) translateY(0) scale(1); }
-}
-
-@keyframes mnp-tumble-b {
-  0% { transform: rotateX(0deg) rotateY(0deg) rotateZ(0deg) translateY(8px) scale(0.92); }
-  16% { transform: rotateX(-90deg) rotateY(80deg) rotateZ(-60deg) translateY(-12px) scale(1.05); }
-  32% { transform: rotateX(-205deg) rotateY(155deg) rotateZ(-135deg) translateY(-18px) scale(1.12); }
-  48% { transform: rotateX(-335deg) rotateY(55deg) rotateZ(-225deg) translateY(5px) scale(0.95); }
-  64% { transform: rotateX(-475deg) rotateY(-145deg) rotateZ(-305deg) translateY(-9px) scale(1.04); }
-  82% { transform: rotateX(-620deg) rotateY(-445deg) rotateZ(-350deg) translateY(-3px) scale(1.01); }
-  100% { transform: rotateX(-720deg) rotateY(-720deg) rotateZ(-360deg) translateY(0) scale(1); }
-}
-
-@keyframes mnp-land {
-  0% { transform: rotateX(calc(var(--rx) - 30deg)) rotateY(calc(var(--ry) + 26deg)) translateY(-12px) scale(1.14); }
-  55% { transform: rotateX(calc(var(--rx) + 5deg)) rotateY(calc(var(--ry) - 4deg)) translateY(2px) scale(0.97); }
-  80% { transform: rotateX(calc(var(--rx) - 2deg)) rotateY(calc(var(--ry) + 1deg)) translateY(0) scale(1.01); }
-  100% { transform: rotateX(var(--rx)) rotateY(var(--ry)) translateY(0) scale(1); }
-}
-
-@keyframes mnp-die-shadow {
-  0% { transform: scale(0.9); opacity: 0.85; }
-  20% { transform: scale(1.2); opacity: 0.5; }
-  44% { transform: scale(0.85); opacity: 0.85; }
-  68% { transform: scale(1.1); opacity: 0.6; }
-  100% { transform: scale(1); opacity: 0.8; }
-}
 
 .mnp-phase {
   color: var(--accent);

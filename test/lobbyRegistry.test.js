@@ -74,6 +74,8 @@ test('nested versioned imports use the content hash of their actual target', () 
     const code = readFileSync(file, 'utf8');
     for (const match of code.matchAll(/(\.{1,2}\/[^'"`]+?\.js)\?v=([^'"`\s)]+)/g)) {
       const target = normalize(relative('src', join(dirname(file), match[1]))).replaceAll('\\', '/');
+      // 按变量拼出来的路径（如地图分片 ./maps-geo/${id}.js）无法逐个写哈希，统一跟整体资源版本
+      if (match[2] === '${ASSET_VERSION}') continue;
       assert.equal(match[2], assetHashes[target], `${file}: ${match[1]} 的 query 不是目标内容哈希`);
     }
   }

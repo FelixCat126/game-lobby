@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { MAP_STATIC } from '../src/monopoly/maps-static.js';
 import { MAP_GEO } from '../src/monopoly/maps-geo.js';
 import { createBoard } from '../src/monopoly/data.js';
+import { GEO_ROUTES } from '../src/monopoly/geo-routes.js';
 import { TILE_SIZE, layoutGeo } from '../src/monopoly/layout.js';
 import {
   buildRoute, buildScenery, createLandTest, parsePolygons, placeBoats, placeLandmarks, routePath
@@ -43,7 +44,7 @@ test('静态布局：城市地块离真实位置不超过 1.5 个地块边长', 
       const drift = distance(pack.coords[index], seed, pack.width, height);
       assert.ok(drift <= TILE_SIZE * 1.5, `${id} ${tile.name} 被推离真实位置 ${drift.toFixed(2)}`);
     });
-    assert.equal(placed, 60, `${id} 应有 60 个有真实位置的地块（扩建车站按参照城市落位）`);
+    assert.equal(placed, 61, `${id} 应有 61 个有真实位置的地块（街道 54 + 车站 5 + 公用事业 2）`);
   }
 });
 
@@ -132,4 +133,32 @@ test('地形：陆地判定、装饰确定性、海上小岛与地标/帆船落�
   const boats = placeBoats({ coords: pack.coords, route, width, height, land: geo.land });
   assert.ok(boats.length >= 1);
   for (const [x, y] of boats) assert.equal(isLand((x / 100) * width, (y / 100) * height), false, '帆船落在陆地上');
+});
+
+test('行进路线顺着地理走：相邻格之间的总路程不超过地图对角线的 8 倍，机构格各自锚定不同位置', () => {
+  const GEO_ANCHORS = new Set();
+  for (const [id, pack] of Object.entries(MAP_STATIC)) {
+    const board = createBoard(id, 100);
+    const aspect = pack.aspect;
+    let tour = 0;
+    for (let i = 0; i < board.length; i += 1) {
+      const a = pack.coords[i];
+      const b = pack.coords[(i + 1) % board.length];
+      tour += Math.hypot(a[0] - b[0], (a[1] - b[1]) * aspect);
+    }
+    const xs = pack.coords.map(([x]) => x);
+    const ys = pack.coords.map(([, y]) => y);
+    const diagonal = Math.hypot(Math.max(...xs) - Math.min(...xs), (Math.max(...ys) - Math.min(...ys)) * aspect);
+    assert.ok(tour / diagonal <= 8, `${id} 路线总长是对角线的 ${(tour / diagonal).toFixed(1)} 倍，行进顺序在地图上来回跳`);
+    // 地块要铺开到地图各处（美国图含阿拉斯加，本土占比小，下限放宽）
+    const [minX, minY] = id === 'usa' ? [45, 35] : [50, 50];
+    assert.ok(Math.max(...xs) - Math.min(...xs) > minX, `${id} 地块横向铺得不够开`);
+    assert.ok(Math.max(...ys) - Math.min(...ys) > minY, `${id} 地块纵向铺得不够开`);
+  }
+  for (const [id, route] of Object.entries(GEO_ROUTES)) {
+    const cities = new Set(Object.values(route.tiles).map(([name]) => name));
+    assert.equal(cities.size, Object.keys(route.tiles).length, `${id} 地图里有重名地块`);
+    const spots = Object.values(route.anchors).map(([, lon, lat]) => `${lon},${lat}`);
+    assert.equal(new Set(spots).size, spots.length, `${id} 有机构格锚定在同一位置`);
+  }
 });

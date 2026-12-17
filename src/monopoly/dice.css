@@ -1,4 +1,14 @@
-/* 大富翁骰子：双骰分离弧线、减速落停、无重影的六面立方体。 */
+/* 大富翁骰子：双骰分离弧线、减速落停、无重影的六面立方体。
+   静止时斜置（先转出目标点数面，再整体倾斜），始终露出顶面和侧面——立方体正对镜头看起来只是一张平面。 */
+
+.mnp-dice-stage {
+  pointer-events: auto;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.mnp-dice-stage.can-roll:hover .mnp-die3d-wrap { filter: brightness(1.08); }
+
 
 .mnp-dice-stage {
   --die: clamp(32px, 4vw, 44px);
@@ -6,9 +16,24 @@
 }
 
 .mnp-die3d-wrap {
-  transform: rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
+  --tx: -24deg;
+  --ty: -30deg;
+  transform: rotateX(var(--tx)) rotateY(var(--ty)) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
   transform-style: preserve-3d;
 }
+
+.mnp-die3d-wrap.die-b {
+  --tx: -27deg;
+  --ty: 26deg;
+}
+
+/* 受光（由 renderDice 按点数标在朝上 / 朝侧的面上）：顶面最亮、正面次之、侧面最暗，静止时也读得出立方体 */
+.mnp-face {
+  border: 1px solid rgba(84, 104, 132, 0.9);
+  background: linear-gradient(160deg, #fbfdff 0%, #eef3f9 60%, #d5dfeB 100%);
+}
+.mnp-face.lit-top { background: linear-gradient(160deg, #ffffff 0%, #f8fbff 100%); }
+.mnp-face.lit-side { background: linear-gradient(160deg, #c3cfdf 0%, #a9b8cc 100%); }
 
 .mnp-die3d {
   transform-style: preserve-3d;
@@ -68,49 +93,49 @@
 /* A 骰向左上方抛出，B 骰走镜像弧线；两骰不会穿过彼此的落点。 */
 @keyframes mnp-throw-a {
   0% {
-    transform: translate3d(-10px, 5px, 0) rotateX(var(--rx)) rotateY(var(--ry)) rotateZ(-5deg);
+    transform: translate3d(-10px, 5px, 0) rotateX(var(--tx)) rotateY(var(--ty)) rotateX(var(--rx)) rotateY(var(--ry)) rotateZ(-5deg);
   }
   14% {
-    transform: translate3d(-20px, -42px, 22px) rotateX(calc(var(--rx) + 105deg)) rotateY(calc(var(--ry) + 42deg)) rotateZ(3deg);
+    transform: translate3d(-20px, -42px, 22px) rotateX(var(--tx)) rotateY(var(--ty)) rotateX(calc(var(--rx) + 105deg)) rotateY(calc(var(--ry) + 42deg)) rotateZ(3deg);
   }
   30% {
-    transform: translate3d(-7px, 0, 0) rotateX(calc(var(--rx) + 205deg)) rotateY(calc(var(--ry) + 95deg)) rotateZ(-2deg);
+    transform: translate3d(-7px, 0, 0) rotateX(var(--tx)) rotateY(var(--ty)) rotateX(calc(var(--rx) + 205deg)) rotateY(calc(var(--ry) + 95deg)) rotateZ(-2deg);
   }
   46% {
-    transform: translate3d(2px, -18px, 11px) rotateX(calc(var(--rx) + 300deg)) rotateY(calc(var(--ry) + 150deg)) rotateZ(2deg);
+    transform: translate3d(2px, -18px, 11px) rotateX(var(--tx)) rotateY(var(--ty)) rotateX(calc(var(--rx) + 300deg)) rotateY(calc(var(--ry) + 150deg)) rotateZ(2deg);
   }
   62% {
-    transform: translate3d(1px, 0, 0) rotateX(calc(var(--rx) + 390deg)) rotateY(calc(var(--ry) + 220deg)) rotateZ(-1deg);
+    transform: translate3d(1px, 0, 0) rotateX(var(--tx)) rotateY(var(--ty)) rotateX(calc(var(--rx) + 390deg)) rotateY(calc(var(--ry) + 220deg)) rotateZ(-1deg);
   }
   78% {
-    transform: translate3d(0, -5px, 3px) rotateX(calc(var(--rx) + 520deg)) rotateY(calc(var(--ry) + 290deg)) rotateZ(0deg);
+    transform: translate3d(0, -5px, 3px) rotateX(var(--tx)) rotateY(var(--ty)) rotateX(calc(var(--rx) + 520deg)) rotateY(calc(var(--ry) + 290deg)) rotateZ(0deg);
   }
   100% {
-    transform: translate3d(0, 0, 0) rotateX(calc(var(--rx) + 720deg)) rotateY(calc(var(--ry) + 360deg)) rotateZ(0deg);
+    transform: translate3d(0, 0, 0) rotateX(var(--tx)) rotateY(var(--ty)) rotateX(calc(var(--rx) + 720deg)) rotateY(calc(var(--ry) + 360deg)) rotateZ(0deg);
   }
 }
 
 @keyframes mnp-throw-b {
   0% {
-    transform: translate3d(10px, 5px, 0) rotateX(var(--rx)) rotateY(var(--ry)) rotateZ(5deg);
+    transform: translate3d(10px, 5px, 0) rotateX(var(--tx)) rotateY(var(--ty)) rotateX(var(--rx)) rotateY(var(--ry)) rotateZ(5deg);
   }
   14% {
-    transform: translate3d(20px, -38px, 18px) rotateX(calc(var(--rx) - 80deg)) rotateY(calc(var(--ry) + 55deg)) rotateZ(-3deg);
+    transform: translate3d(20px, -38px, 18px) rotateX(var(--tx)) rotateY(var(--ty)) rotateX(calc(var(--rx) - 80deg)) rotateY(calc(var(--ry) + 55deg)) rotateZ(-3deg);
   }
   30% {
-    transform: translate3d(9px, 0, 0) rotateX(calc(var(--rx) - 175deg)) rotateY(calc(var(--ry) + 115deg)) rotateZ(2deg);
+    transform: translate3d(9px, 0, 0) rotateX(var(--tx)) rotateY(var(--ty)) rotateX(calc(var(--rx) - 175deg)) rotateY(calc(var(--ry) + 115deg)) rotateZ(2deg);
   }
   46% {
-    transform: translate3d(-2px, -16px, 10px) rotateX(calc(var(--rx) - 255deg)) rotateY(calc(var(--ry) + 175deg)) rotateZ(-2deg);
+    transform: translate3d(-2px, -16px, 10px) rotateX(var(--tx)) rotateY(var(--ty)) rotateX(calc(var(--rx) - 255deg)) rotateY(calc(var(--ry) + 175deg)) rotateZ(-2deg);
   }
   62% {
-    transform: translate3d(-1px, 0, 0) rotateX(calc(var(--rx) - 350deg)) rotateY(calc(var(--ry) + 240deg)) rotateZ(1deg);
+    transform: translate3d(-1px, 0, 0) rotateX(var(--tx)) rotateY(var(--ty)) rotateX(calc(var(--rx) - 350deg)) rotateY(calc(var(--ry) + 240deg)) rotateZ(1deg);
   }
   78% {
-    transform: translate3d(0, -5px, 3px) rotateX(calc(var(--rx) - 490deg)) rotateY(calc(var(--ry) + 300deg)) rotateZ(0deg);
+    transform: translate3d(0, -5px, 3px) rotateX(var(--tx)) rotateY(var(--ty)) rotateX(calc(var(--rx) - 490deg)) rotateY(calc(var(--ry) + 300deg)) rotateZ(0deg);
   }
   100% {
-    transform: translate3d(0, 0, 0) rotateX(calc(var(--rx) - 720deg)) rotateY(calc(var(--ry) + 360deg)) rotateZ(0deg);
+    transform: translate3d(0, 0, 0) rotateX(var(--tx)) rotateY(var(--ty)) rotateX(calc(var(--rx) - 720deg)) rotateY(calc(var(--ry) + 360deg)) rotateZ(0deg);
   }
 }
 
@@ -132,9 +157,9 @@
 .mnp-dice-stage.landed .mnp-die3d-wrap.die-b { animation-delay: 35ms; }
 
 @keyframes mnp-contact {
-  0% { transform: translateY(-2px) rotateX(var(--rx)) rotateY(var(--ry)); }
-  55% { transform: translateY(1px) rotateX(var(--rx)) rotateY(var(--ry)); }
-  100% { transform: translateY(0) rotateX(var(--rx)) rotateY(var(--ry)); }
+  0% { transform: translateY(-3px) rotateX(var(--tx)) rotateY(var(--ty)) rotateX(var(--rx)) rotateY(var(--ry)); }
+  55% { transform: translateY(1px) rotateX(var(--tx)) rotateY(var(--ty)) rotateX(var(--rx)) rotateY(var(--ry)); }
+  100% { transform: translateY(0) rotateX(var(--tx)) rotateY(var(--ty)) rotateX(var(--rx)) rotateY(var(--ry)); }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -145,6 +170,6 @@
   }
 
   .mnp-dice-stage.rolling .mnp-die3d-wrap {
-    transform: rotateX(var(--rx)) rotateY(var(--ry));
+    transform: rotateX(var(--tx)) rotateY(var(--ty)) rotateX(var(--rx)) rotateY(var(--ry));
   }
 }

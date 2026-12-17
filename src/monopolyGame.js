@@ -43,7 +43,7 @@ import {
   unmortgageProperty,
   useItem,
   useJailCard
-} from './monopoly/engine.js?v=a221cb27ad0c';
+} from './monopoly/engine.js?v=242f30aae59d';
 import {
   aiBid,
   aiChooseCardOption,
@@ -55,10 +55,10 @@ import {
   evaluateTrade,
   executeAiToAiTrade,
   shouldBuy
-} from './monopoly/ai.js?v=6150b53304e8';
-import { hardPropertyAssessment } from './monopoly/ai-strategy.js?v=7a1095e423a3';
-import { CHARACTERS, GROUPS, ITEMS, STOCKS } from './monopoly/data.js?v=5338b3d2fa5d';
-import { MAPS, getMap, hydrateMap } from './monopoly/maps.js?v=4f07dfb43c22';
+} from './monopoly/ai.js?v=92344c3c61d6';
+import { hardPropertyAssessment } from './monopoly/ai-strategy.js?v=6487f52dea17';
+import { CHARACTERS, GROUPS, ITEMS, STOCKS } from './monopoly/data.js?v=29214fc112a0';
+import { MAPS, getMap, hydrateMap } from './monopoly/maps.js?v=40d7b3ba7aa1';
 import {
   getDioramaTheme,
   setDioramaStyle,
@@ -137,6 +137,12 @@ const DICE_ORIENT = {
   6: [0, 180]
 };
 
+// 静止姿态下每种点数的受光面：[顶面, 侧面]（立方体面号）。骰子整体斜置后，这两个面朝上 / 朝侧，
+// 要比正面更亮 / 更暗才看得出是立方体——三面一样白会糊成一块斜方块。
+const DICE_LIGHT = {
+  a: { 1: [2, 3], 2: [6, 3], 3: [2, 6], 4: [2, 1], 5: [1, 3], 6: [2, 4] },
+  b: { 1: [2, 4], 2: [6, 4], 3: [2, 1], 4: [2, 6], 5: [1, 4], 6: [2, 3] }
+};
 const DICE_THROW_MS = 900;
 const DICE_SETTLE_MS = 160;
 
@@ -920,7 +926,8 @@ export function createMonopolyGame(root) {
     diceEl.setAttribute('aria-label', `骰子 ${a} 和 ${b}`);
     diceEl.innerHTML = [a, b].filter((value) => value >= 1).map((value, index) => {
       const [rx, ry] = DICE_ORIENT[value] || [0, 0];
-      return `<span class="mnp-die-col"><span class="mnp-die3d-wrap ${index === 1 ? 'die-b' : 'die-a'}" style="--rx:${rx}deg;--ry:${ry}deg"><span class="mnp-die3d">${[1, 2, 3, 4, 5, 6].map((face) => `<span class="mnp-face f${face}">${pipSvg(face)}</span>`).join('')}</span></span><span class="mnp-die-shadow"></span></span>`;
+      const lit = (DICE_LIGHT[index === 1 ? 'b' : 'a'] || {})[value] || [];
+      return `<span class="mnp-die-col"><span class="mnp-die3d-wrap ${index === 1 ? 'die-b' : 'die-a'}" style="--rx:${rx}deg;--ry:${ry}deg"><span class="mnp-die3d">${[1, 2, 3, 4, 5, 6].map((face) => `<span class="mnp-face f${face}${face === lit[0] ? ' lit-top' : face === lit[1] ? ' lit-side' : ''}">${pipSvg(face)}</span>`).join('')}</span></span><span class="mnp-die-shadow"></span></span>`;
     }).join('');
   }
 
@@ -1357,6 +1364,8 @@ export function createMonopolyGame(root) {
     for (const group of completedGroups) prevFullGroups.add(group);
 
     renderDice();
+    // 轮到玩家掷骰时，骰子盘才给出「可以点」的反馈
+    diceEl.classList.toggle('can-roll', !!root.querySelector('[data-action="roll"]:not([disabled])'));
     renderPawns();
     if (!deedEl.hidden && deedTileIndex >= 0) {
       const tileEl = boardEl.querySelector(`[data-tile="${deedTileIndex}"]`);
@@ -2376,6 +2385,11 @@ export function createMonopolyGame(root) {
     const playerEl = event.target.closest('[data-player]');
     if (playerEl && !modal) {
       openModal({ type: 'inspect', player: Number(playerEl.dataset.player) });
+      return;
+    }
+    // 点击骰子盘等同于按「掷骰子」
+    if (event.target.closest('.mnp-dice-stage')) {
+      document.querySelector('[data-action="roll"]:not([disabled])')?.click();
       return;
     }
     const button = event.target.closest('[data-action]');

@@ -6,8 +6,8 @@ import {
   getRedeemCost,
   getRent,
   stockValue
-} from './engine.js?v=a221cb27ad0c';
-import { GROUPS } from './data.js?v=5338b3d2fa5d';
+} from './engine.js?v=242f30aae59d';
+import { GROUPS } from './data.js?v=29214fc112a0';
 
 export const AI_LEVELS = Object.freeze(['easy', 'normal', 'hard']);
 

@@ -798,11 +798,11 @@ test('map packs reskin tiles and groups without touching rules', async () => {
   const { MAPS, getMap } = await import('../src/monopoly/maps.js');
   const china = game({ mapId: 'china' });
   assert.equal(china.board[1].name, '成都');
-  assert.equal(china.board[37].name, '北京');
+  assert.equal(china.board[32].name, '北京');
   assert.equal(china.groupNames.brown, '成渝');
   assert.equal(china.board[1].price, 60); // 规则骨架不变
   const japan = game({ mapId: 'japan' });
-  assert.equal(japan.board[39].name, '银座');
+  assert.equal(japan.board[39].name, '函馆');
   for (const pack of MAPS) {
     const assembled = getMap(pack.id);
     assert.equal(assembled.coords.length, 100, `${pack.id} needs 100 coordinates`);
@@ -817,7 +817,7 @@ test('map packs reskin tiles and groups without touching rules', async () => {
 test('expanded board has 60 playable tiles and wraps through the new district', () => {
   const state = game({ boardSize: 60 });
   assert.equal(state.board.length, 60);
-  assert.equal(state.board[40].name, '雅加达');
+  assert.equal(state.board[40].name, '洛杉矶');
   assert.equal(state.board[59].name, '中央公园');
   assert.equal(state.board.filter((tile) => tile.type === 'institution').length, 9);
   state.players[0].position = 58;

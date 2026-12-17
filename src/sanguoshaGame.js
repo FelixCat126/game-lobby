@@ -9,7 +9,7 @@ import { runGame } from './sanguosha/actions.js';
 import { cardLabel, CARD_NAMES } from './sanguosha/cards.js';
 import { GENERALS, SKILL_INFO, findGeneral } from './sanguosha/generals.js';
 import { generalPortraitSvg, cardIconSvg, cardStyleType } from './sanguosha/art.js';
-import { OFFICIAL_ART } from './sanguosha/artwork-assets.js?v=98725fe713f8';
+import { OFFICIAL_ART } from './sanguosha/artwork-assets.js?v=3aceb745a119';
 
 // ---------- 自定义美术探测（只加载当前可见武将/卡牌，默认素材先渲染） ----------
 
@@ -17,14 +17,25 @@ const ART_BASE = './src/sanguosha/artwork';
 const ART_EXTS = ['png', 'jpg', 'webp'];
 const artUrls = { general: new Map(), card: new Map() };
 const artPending = { general: new Set(), card: new Set() };
+// 原画加载完成后要触发重绘。queueArtwork 是模块级函数，拿不到 createSanguoshaGame 闭包里的
+// scheduleRender / destroyed，所以由每个游戏实例注册一个回调（销毁时注销）。
+let onArtworkReady = () => {};
 
-function probeImage(url) {
-  return new Promise((resolve) => {
+// 下载一次后转成本地对象地址：同一张图会同时出现在手牌、出牌区、弃牌堆等多个 <img> 里，
+// 共用同一个地址就不会各下一遍（与服务器缓存头无关）。
+async function probeImage(url) {
+  const response = await fetch(url);
+  if (!response.ok) return null;
+  const objectUrl = URL.createObjectURL(await response.blob());
+  const decoded = await new Promise((resolve) => {
     const img = new Image();
-    img.onload = () => resolve(url);
-    img.onerror = () => resolve(null);
-    img.src = url;
+    img.onload = () => resolve(true);
+    img.onerror = () => resolve(false);
+    img.src = objectUrl;
   });
+  if (decoded) return objectUrl;
+  URL.revokeObjectURL(objectUrl);
+  return null;
 }
 
 async function probeFirst(paths) {
@@ -35,7 +46,21 @@ async function probeFirst(paths) {
   return null;
 }
 
-function queueArtwork(kind, id) {
+// 开局后在浏览器空闲时把全部游戏牌原画预先取好（共 35 类、几百 KB），
+// 这样摸到牌时图已经在缓存里，不会先空一下再冒出来。预取期间不触发重绘，取完统一重绘一次。
+function prefetchCardArt() {
+  const keys = Object.keys(OFFICIAL_ART.cards);
+  let next = 0;
+  const idle = (fn) => (window.requestIdleCallback || ((task) => setTimeout(task, 120)))(fn);
+  const step = () => {
+    for (const end = Math.min(next + 3, keys.length); next < end; next += 1) queueArtwork('card', keys[next], true);
+    if (next < keys.length) idle(step);
+    else onArtworkReady();
+  };
+  idle(step);
+}
+
+function queueArtwork(kind, id, silent = false) {
   const official = kind === 'general' ? OFFICIAL_ART.generals[id]?.path : OFFICIAL_ART.cards[id]?.path;
   const candidates = [official, ...ART_EXTS.map((ext) => `${ART_BASE}/${kind === 'general' ? 'generals' : 'cards'}/${id}.${ext}`)].filter(Boolean);
   if (!candidates.length || artUrls[kind].has(id) || artPending[kind].has(id)) return;
@@ -44,9 +69,11 @@ function queueArtwork(kind, id) {
     artPending[kind].delete(id);
     if (url) {
       artUrls[kind].set(id, url);
-      if (!destroyed) scheduleRender();
     }
-  }).catch(() => artPending[kind].delete(id));
+  })
+    // 网络错误之外的异常不能被吞掉：重绘失败会让原画下载完了也不显示
+    .then(() => { if (!silent) return onArtworkReady(); })
+    .catch(() => artPending[kind].delete(id));
 }
 
 const IDENTITY_LABEL = { lord: '主公', loyal: '忠臣', rebel: '反贼', spy: '内奸' };
@@ -128,6 +155,8 @@ export function createSanguoshaGame(root, options = {}) {
   let state = null;
   let pending = null;          // { question, resolve }
   let renderQueued = false;
+  onArtworkReady = scheduleArtworkRender;
+  let cardArtPrefetched = false;
   const sel = { cards: [], targets: [], skill: null, respondOpt: null };
   let logLines = [];
   let inspectSeat = null;
@@ -263,6 +292,11 @@ export function createSanguoshaGame(root, options = {}) {
 
   // ----- 渲染 -----
 
+  function scheduleArtworkRender() {
+    if (destroyed) return;
+    scheduleRender();
+  }
+
   function scheduleRender() {
     if (renderQueued || destroyed) return;
     renderQueued = true;
@@ -384,7 +418,7 @@ export function createSanguoshaGame(root, options = {}) {
 
   function generalArtHtml(generalId) {
     const art = generalId ? artUrls.general.get(generalId) : null;
-    if (art) return `<img class="sg-art-img" src="${art}" alt="" draggable="false">`;
+    if (art) return `<img class="sg-art-img" src="${art}" alt="" draggable="false" decoding="async">`;
     if (generalId) queueArtwork('general', generalId);
     return generalId ? generalPortraitSvg(generalId) : `<div class="sg-portrait-empty">?</div>`;
   }
@@ -403,7 +437,7 @@ export function createSanguoshaGame(root, options = {}) {
     const red = card.suit === '♥' || card.suit === '♦';
     const art = artUrls.card.get(cardArtworkKey(card));
     if (art) {
-      const picture = `<img src="${art}" alt="" draggable="false">`;
+      const picture = `<img src="${art}" alt="" draggable="false" decoding="async">`;
       return `
         <span class="sg-cf-corner sg-over-art ${red ? 'sg-red' : 'sg-black'}">${card.suit}${rankText(card)}</span>
         <span class="sg-cf-art">${picture}</span>
@@ -452,6 +486,10 @@ export function createSanguoshaGame(root, options = {}) {
       for (const p of state.players) presentedHp.set(p.seat, p.hp);
     }
     if (!state) return;
+    if (!cardArtPrefetched) {
+      cardArtPrefetched = true;
+      prefetchCardArt();
+    }
     const me = state.players[0];
 
     // 无待答问题时清掉覆盖层保留标记
